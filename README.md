@@ -1,0 +1,156 @@
+# SlimLLM
+
+Local AI workspace for Windows and NVIDIA graphics cards.
+
+**[Download the Windows version 1.0.0](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.0)** (`slimllm-1.0.0-windows.zip`): one zip, no installer. Unpack it and double-click `slimllm-app.exe`.
+
+**Will it run on my PC?**
+- You need Windows and an NVIDIA graphics card. AMD and Intel cards are not supported yet, and a Mac version comes later.
+- Version 1.0.0 was tested on Windows 10 (22H2) with an RTX 3090; other setups are untested, so tell us how it goes.
+- 1.0.0 is not code-signed, so Windows may show a "protected your PC" warning the first time.
+
+## Quickstart
+
+1. Download the zip from the [releases page](../../releases) and unpack it into a folder of your own (159 MB unpacked).
+2. Double-click `slimllm-app.exe`.
+3. On first run the app offers to fetch the chat engine and a starter chat model that fits your card. Say yes and wait for the download (about 3.7 GB for the starter model).
+4. Type a message in **Chat**.
+
+![The Images screen: a finished picture, a second one being made, and two reference pictures](docs/images/readme-screenshot.png)
+
+*The Images screen in SlimLLM 1.0.0 (demo content: the pictures are drawn placeholders, not real model output).*
+
+## What you can do
+
+- **Chat**: talk to language models that run on your own graphics card, in the desktop app or in a terminal.
+- **Voice**: speak to the model and hear it answer out loud, sentence by sentence.
+- **Audiobooks**: turn text into narrated audio with your choice of voices, and export it.
+- **Images**: describe a picture and have it made on your graphics card, then edit it.
+
+## First chat in 5 steps
+
+This is the same path as a fresh unpack of the release zip, with the command line (the app does the same on first run). It took about a minute (56 s on our PC) on a fast connection, almost all of it downloading.
+
+1. Unpack the zip into an empty folder and open a terminal there.
+2. `slimllm setup --model small` downloads the chat engine (678 MB) and the starter model (Qwen3.5 4B, 3.03 GB, Apache-2.0; for 6 GB cards and up).
+3. `slimllm start` starts the engine in the background (a few seconds).
+4. `slimllm chat "Say hello in five words"` prints the answer.
+5. `slimllm stop` stops the engine and frees the graphics card.
+
+Prefer a window? Double-click `slimllm-app.exe` instead; see [docs/GUI.md](docs/GUI.md) and [docs/SETUP.md](docs/SETUP.md).
+
+## Hardware and disk
+
+Sizes use MB = 1,000,000 bytes and GB = 10^9 bytes. "Measured" means timed or counted on our own PC; "estimated" means not tested on real hardware.
+
+**Program size**
+
+| What | Size | Date | Status |
+|---|---|---|---|
+| Download (the release zip, no models) | 62.9 MB | 2026-12-15 | measured |
+| Installed (unpacked zip, no models) | 159 MB (includes about 8.5 MB of voice clips) | 2026-12-15 | measured |
+
+**Models (downloaded separately, none are in the zip)**
+
+| Model | Disk size | Date | Status |
+|---|---|---|---|
+| Chat engine (llama.cpp with CUDA) | 678 MB | 2026-12-08 | measured (pinned file sizes) |
+| Chat "small" (Qwen3.5 4B), for 6 GB cards and up | 3.03 GB | 2026-12-08 | measured |
+| Chat "medium" (Qwen3 8B), for 12 GB cards and up | 8.71 GB | 2026-12-08 | measured |
+| Chat "large" (Qwen3.6 35B-A3B), for 24 GB cards | 20.54 GB | 2026-12-08 | measured |
+| Picture engine | 442 MB | 2026-12-08 | measured |
+| Picture model | 24.05 GB | 2026-12-15 | measured |
+| Voice (speak, listen, speech detector, all three) | 645 MB | 2026-12 | measured |
+| Audio: Kokoro 82M (default) / Qwen3-TTS 0.6B Base / VibeVoice 1.5B | 330 MB / 2.53 GB / 5.42 GB | 2026-12 | measured |
+
+Extra NVIDIA libraries for Audio and Images add 459 MB. Some Audio models have no pinned size yet, so none is quoted.
+
+**Speed** (one PC: NVIDIA GeForce RTX 3090, 24 GB, driver 576.57, release zip, 2026-12-15)
+
+| Step | Time | Settings | Status |
+|---|---|---|---|
+| Fresh unpack to first chat answer | 56 s, of which 46.6 s is download (a slower line changes only that) | `setup --model small`, 3.71 GB | measured, one PC |
+| First chat answer after `start` | 5.9 s (`start` itself 2.8 s) | small model | measured |
+| First picture (model loads for the first time from disk) | 47.9 s | 1024x1024, 8 steps | measured |
+| Second picture | 19.2 s | 1024x1024, 8 steps | measured |
+| One spoken Voice line | 2.05 s, model load included | stock voice | measured |
+| Audiobook, 3 lines | about 13 s to generate | Kokoro | measured |
+| Audiobook export to MP3 | under 1 s for 10.1 s of audio | needs ffmpeg, which the zip does not include | measured |
+
+**Graphics memory**
+
+| Your card | What we know | Status |
+|---|---|---|
+| 24 GB | Everything above, including pictures, was run on a 24 GB card | measured, 2026-12-15 |
+| 8, 12 and 16 GB | The picture planner was given each memory size on the 24 GB card and made real pictures at about 13 s (new) and 16 s (change); a real card may be slower | estimated, simulated only, not tested on real cards (2026-12) |
+| Under 8 GB | Picture plans were not tried at this size. Chat "small" is meant for 6 GB and up, but that is also not tested on such a card | not tested |
+
+Help us: send a hardware report (the form is `.github/ISSUE_TEMPLATE/hardware_report.yml`).
+
+## For developers
+
+SlimLLM runs an OpenAI-compatible server on your own computer, at `http://127.0.0.1:8080/v1` by default, and acts as an MCP server so tools such as Claude Code can use your local models. One thing to try (after `slimllm setup --images`, which downloads the 442 MB picture engine):
+
+```text
+slimllm image create "a red cube on a blue ball, studio lighting" --size 1024x1024
+```
+
+Guides: [HTTP API](docs/API.md), [MCP tools and setup](docs/MCP.md), all documents. Pictures, Voice and Audio have their own guides: [docs/IMAGES.md](docs/IMAGES.md), [docs/VOICE.md](docs/VOICE.md), [docs/AUDIO.md](docs/AUDIO.md).
+
+## Privacy and network
+
+SlimLLM only connects to the internet for the jobs below. Nothing else leaves this computer, and there is no telemetry: the code has no analytics, crash-report or usage-tracking library or address (checked by searching all source and dependency lists for telemetry, analytics, Sentry, PostHog and Mixpanel, and by listing every web address the program contains). Your chats, pictures, voice recordings and audiobooks stay on this PC unless you yourself use a remote or search tool.
+
+| What | When | Where it connects (host names only) | Can be turned off? |
+|---|---|---|---|
+| Model downloads (chat, picture, voice and audio models) | Only when you ask for a model | `huggingface.co` (an optional Hugging Face token is sent only there, and is never logged) | Yes: nothing downloads unless you start it; models you already have work offline |
+| Chat engine download (llama.cpp) and its NVIDIA runtime files | During setup, or when you ask for it | `github.com`, `developer.download.nvidia.com` | Yes: only on request; you can place the files yourself |
+| Picture engine download (stable-diffusion.cpp) and the picture upscaler model | When you set up pictures or upscaling | `github.com` | Yes: only on request |
+| Update check | **On by default** (Windows). Once each time the window opens, and when an assistant uses the update tools | `api.github.com` (this project's releases). Only the version information is fetched; the new program files come from `github.com` and are downloaded only if you accept | Yes: set `feed = ""` under `[updates]` in `slimllm.toml` to turn it off (no check, no update); delete that line to turn it back on. The Mac build has it off |
+| Internet search tool | Only while the **Internet** button is on | Your own SearXNG server if set, `api.tavily.com` (only with your key), `html.duckduckgo.com`, `en.wikipedia.org` | Yes: leave the Internet button off |
+| Internet fetch tool | Only while the **Internet** button is on and the model asks for a page | Whatever web address the model is asked to read | Yes: leave the Internet button off |
+| MCP servers you add | When you configure one and it is used | The address you gave (plain `http://` only) | Yes: remove it from the configuration |
+| Remote access | Only if you set a non-local `host` and `allow_remote = true` | None outgoing. SlimLLM opens a port on your network; other computers need an API key to use the models | Yes: off by default (local computer only) |
+| Our own GitHub release copies of downloads | Not used yet: every download above comes from its original source | - | - |
+
+## FAQ
+
+**Why "SlimLLM"? Is it the SliM-LLM paper or the `slimllm` Python package?**
+No, it is a different thing from both. They only share a similar name.
+
+**Does it work on AMD or Intel graphics?**
+Not yet. SlimLLM needs an NVIDIA graphics card.
+
+**Is it offline?**
+Chat, pictures, Voice and Audio run on your computer once their files are downloaded. The downloads, and the optional Internet search and remote access features, use the network; see [Privacy and network](#privacy-and-network).
+
+**Windows says "unknown publisher" or SmartScreen blocks the file.**
+Version 1.0.0 is not code-signed, so Windows may warn. To check you have the right file, compare its SHA-256 with the one in the release notes: run `Get-FileHash .\slimllm-1.0.0-windows.zip` in PowerShell (details on the [releases page](../../releases)).
+
+**Where are my chats and models? How do I uninstall?**
+In `C:\Users\<you>\AppData\Local\slimllm\` (chats, models, engines, pictures), not in the program folder. To uninstall, close SlimLLM and delete the program folder; delete the data folder too if you want the downloads gone.
+
+**Does it run on Mac or Linux?**
+Windows for now. Mac is planned for later.
+
+**How do I report a problem or my hardware?**
+Open an issue on the GitHub Issues page and pick a form: one for problems, one for hardware reports.
+
+## Help and licence
+
+Something wrong? Run `slimllm doctor`, which checks your setup and says how to fix what it finds, and `slimllm errors`, which shows the error log. Please report problems on the GitHub Issues page of this repository. SlimLLM is released under the MIT licence, see [LICENSE](LICENSE).
+
+## Contributing
+
+To build SlimLLM from source you need [Rust](https://rustup.rs) (stable), Git and an NVIDIA driver. The build includes the CUDA speech engines, so it also needs the CUDA toolkit and the Visual Studio C++ build tools (paths in `.cargo/config.toml`).
+
+1. `cargo build --release` in a clone of this repository.
+2. `target/release/slimllm setup` fetches the pinned chat engine and a starter model; `target/release/slimllm doctor` checks everything.
+3. `bash scripts/check.sh` runs format, Clippy, tests and doc tests (`--full` adds `cargo audit` and `cargo deny`).
+
+The settings are listed in [config/slimllm.example.toml](config/slimllm.example.toml). The rules and build plan are in the project plan.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Borrowed code, fonts, the dictionary and the models keep their
+own licences: [DEPENDENCIES.md](DEPENDENCIES.md), [THIRD_PARTY_MODELS.md](THIRD_PARTY_MODELS.md).

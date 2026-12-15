@@ -1,0 +1,195 @@
+# Explicit license policy for the locked third-party dependency graph.
+# Derived on 2026-11-04 with `cargo deny list --format tsv --layout crate`.
+# Review this list whenever Cargo.lock changes; do not replace it with a wildcard.
+[licenses]
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "Unicode-3.0",
+]
+include-dev = true
+confidence-threshold = 0.8
+
+# `directories` brings in option-ext 0.2.0, which is MPL-2.0 licensed.
+# Keep this approval limited to that exact package version.
+[[licenses.exceptions]]
+name = "option-ext"
+version = "=0.2.0"
+allow = ["MPL-2.0"]
+
+# axum (approved for the test-only mock engine) brings in matchit 0.8.4, "MIT AND BSD-3-Clause".
+# The mock engine is never distributed. Keep this limited to that exact package version.
+[[licenses.exceptions]]
+name = "matchit"
+version = "=0.8.4"
+allow = ["BSD-3-Clause"]
+
+# ratatui (approved terminal UI) brings in foldhash 0.2.0 via hashbrown; foldhash is Zlib only.
+# Zlib is a short permissive license. Keep this limited to that exact package version.
+[[licenses.exceptions]]
+name = "foldhash"
+version = "=0.2.0"
+allow = ["Zlib"]
+
+
+# eframe/egui (approved desktop app, task 8.1) bring in the crates below. Each licence is
+# permissive; each exception is limited to that exact package version (the project plan Section 8).
+# The fonts bundled with egui: Ubuntu font licence and SIL Open Font License (fonts only).
+[[licenses.exceptions]]
+name = "epaint_default_fonts"
+version = "=0.37.0"
+allow = ["OFL-1.1", "Ubuntu-font-1.0"]
+
+# Windows clipboard (via arboard): Boost Software License 1.0.
+[[licenses.exceptions]]
+name = "clipboard-win"
+version = "=5.4.3"
+allow = ["BSL-1.0"]
+
+[[licenses.exceptions]]
+name = "error-code"
+version = "=3.4.0"
+allow = ["BSL-1.0"]
+
+# Zlib, as for foldhash 0.2.0 above.
+[[licenses.exceptions]]
+name = "slotmap"
+version = "=1.1.1"
+allow = ["Zlib"]
+
+[[licenses.exceptions]]
+name = "foldhash"
+version = "=0.1.5"
+allow = ["Zlib"]
+
+# Loads OpenGL/Wayland libraries at run time (glutin, wayland-sys): ISC.
+[[licenses.exceptions]]
+name = "libloading"
+version = "=0.8.9"
+allow = ["ISC"]
+
+# Internal workspace packages are not published and have no selected license.
+# This excludes only unpublished workspace members; registry dependencies remain checked.
+[licenses.private]
+ignore = true
+
+# HTTPS for the internet tools (user request 2026-11-11, the project plan Section 8): reqwest's
+# `rustls` feature brings rustls with the aws-lc-rs crypto provider. Each licence below is
+# permissive; each exception is limited to that exact package version.
+[[licenses.exceptions]]
+name = "aws-lc-rs"
+version = "=1.19.0"
+allow = ["ISC"]
+
+[[licenses.exceptions]]
+name = "aws-lc-sys"
+version = "=0.47.0"
+allow = ["ISC", "BSD-3-Clause"]
+
+[[licenses.exceptions]]
+name = "rustls-webpki"
+version = "=0.103.16"
+allow = ["ISC"]
+
+[[licenses.exceptions]]
+name = "untrusted"
+version = "=0.9.0"
+allow = ["ISC"]
+
+[[licenses.exceptions]]
+name = "subtle"
+version = "=2.6.1"
+allow = ["BSD-3-Clause"]
+
+# Mozilla's root certificates as data (Community Data License Agreement, permissive).
+[[licenses.exceptions]]
+name = "webpki-root-certs"
+version = "=1.0.12"
+allow = ["CDLA-Permissive-2.0"]
+
+# --- Audio (Phase 9, task 9.3; the project plan Section 8, 2026-11-13, "any-tts dependency gate") ---
+# `any-tts` (the speech engines) and candle bring the crates below. Every licence is permissive;
+# each exception is limited to the exact version Cargo.lock resolves, so a new version is
+# looked at again. Re-check at every any-tts or candle upgrade.
+
+# Japanese text handling inside any-tts' Kokoro feature: any-tts -> lindera -> lindera-dictionary
+# -> encoding. CC0-1.0 is a public-domain dedication.
+[[licenses.exceptions]]
+name = "encoding-index-japanese"
+version = "=1.20141219.5"
+allow = ["CC0-1.0"]
+
+[[licenses.exceptions]]
+name = "encoding-index-korean"
+version = "=1.20141219.5"
+allow = ["CC0-1.0"]
+
+[[licenses.exceptions]]
+name = "encoding-index-simpchinese"
+version = "=1.20141219.5"
+allow = ["CC0-1.0"]
+
+[[licenses.exceptions]]
+name = "encoding-index-singlebyte"
+version = "=1.20141219.5"
+allow = ["CC0-1.0"]
+
+[[licenses.exceptions]]
+name = "encoding-index-tradchinese"
+version = "=1.20141219.5"
+allow = ["CC0-1.0"]
+
+[[licenses.exceptions]]
+name = "encoding_index_tests"
+version = "=0.1.4"
+allow = ["CC0-1.0"]
+
+# Text decoding (the plan's TXT import uses it too): "(Apache-2.0 OR MIT) AND BSD-3-Clause".
+[[licenses.exceptions]]
+name = "encoding_rs"
+version = "=0.8.44"
+allow = ["BSD-3-Clause"]
+
+# any-tts -> lindera-dictionary -> flate2 -> zlib-rs: the zlib licence, as foldhash above.
+[[licenses.exceptions]]
+name = "zlib-rs"
+version = "=0.6.8"
+allow = ["Zlib"]
+
+# The CUDA build (`cuda` feature of slimllm-audio): candle-core -> cudarc -> libloading, which
+# loads the CUDA libraries at run time. ISC, as libloading 0.8.9 above.
+[[licenses.exceptions]]
+name = "libloading"
+version = "=0.9.1"
+allow = ["ISC"]
+
+# Check the graph with every feature on, so the `cuda` build is covered too.
+[graph]
+all-features = true
+
+[advisories]
+ignore = [
+    # zip 7.4.0 (candle-core 0.10.2 and any-tts 0.2.0 both require zip ^7, so it cannot be
+    # upgraded without forking candle). All four advisories are about `extract()`, which neither
+    # candle nor any-tts calls (source read 2026-11-13); our own code never calls it either
+    # (the test in crates/slimllm-audio/tests/no_extract.rs fails the build if it does), and our
+    # own readers use zip 9.
+    { id = "RUSTSEC-2026-0367", reason = "zip 7 extract() keeps SUID/SGID bits; extract() is never called" },
+    { id = "RUSTSEC-2026-0368", reason = "zip 7 extract() symlinks; extract() is never called" },
+    { id = "RUSTSEC-2026-0369", reason = "zip 7 extract() permissions through symlinks; extract() is never called" },
+    { id = "RUSTSEC-2026-0429", reason = "zip 7 extract() aborts on a large symlink entry; extract() is never called" },
+    # Reviewed 2026-11-17 against the advisory database, dependency source and cargo tree.
+    { id = "RUSTSEC-2026-0545", reason = "zip 7 aes-crypto feature is disabled; no encrypted archive reads" },
+    { id = "RUSTSEC-2026-0547", reason = "zip 7 legacy-zip feature is disabled" },
+    { id = "RUSTSEC-2026-0546", reason = "zip 7 archive extraction is never called by us, candle or any-tts" },
+    { id = "RUSTSEC-2026-0548", reason = "zip 7 ZipStreamReader and stream extraction are never used" },
+    # Unmaintained, no known vulnerability. `encoding` and `unsafe-libyaml` come from lindera
+    # (Japanese tokenizer in any-tts' Kokoro feature); `paste` is a build-time macro in candle's gemm.
+    { id = "RUSTSEC-2021-0153", reason = "encoding is unmaintained (via lindera); no vulnerability" },
+    { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml is unmaintained (via lindera); no vulnerability" },
+    { id = "RUSTSEC-2024-0436", reason = "paste is unmaintained (build-time macro in candle's gemm); no vulnerability" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono via rmcp/schemars is unmaintained; no vulnerability or patched version; revisit with SDK upgrade" },
+    # RUSTSEC-2026-0097 (rand 0.7.3, a build-time macro dependency of kana2phone) is only
+    # reported by `cargo audit`, because cargo-deny skips "unsound" advisories for dependencies;
+    # it is ignored in .cargo/audit.toml.
+]

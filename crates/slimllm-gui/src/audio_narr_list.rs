@@ -1,0 +1,327 @@
+//! The right bar's narrator list: the chosen model's narrators only, with search and one
+//! Filter button (sort, accent, gender, voice kind). Renaming lives in Manage Narrators.
+
+use eframe::egui::{self, Button, Color32, PopupCloseBehavior, RichText, Sense, TextEdit};
+use slimllm_audio::narrators::{AccentTag, GenderTag, Narrator};
+
+use crate::audio_narr::{AudioNarratorState, NarratorSort, VoiceKind};
+use crate::audio_narr_view_ids::{
+    filter_button_id, manage_button_id, narrator_entry_id, search_id,
+};
+use crate::state::GuiState;
+use crate::theme;
+
+/// True when the right bar has something to offer: at least one narrator for the chosen
+/// speech model. With none, the whole card hides.
+pub(crate) fn has_narrator_options(state: &GuiState) -> bool {
+    !state.audio.narrators.usable().is_empty()
+}
+
+/// What the Filter menu can offer for the current list; unknown ("Other") tags are left out.
+struct Choices {
+    accents: Vec<AccentTag>,
+    genders: Vec<GenderTag>,
+    kinds: Vec<VoiceKind>,
+    many: bool,
+}
+
+impl Choices {
+    fn of(usable: &[Narrator]) -> Self {
+        Self {
+            accents: distinct(
+                usable
+                    .iter()
+                    .map(|n| n.accent)
+                    .filter(|a| *a != AccentTag::Other),
+            ),
+            genders: distinct(
+                usable
+                    .iter()
+                    .map(|n| n.gender)
+                    .filter(|g| *g != GenderTag::Other),
+            ),
+            kinds: distinct(usable.iter().map(VoiceKind::of)),
+            many: usable.len() > 1,
+        }
+    }
+
+    fn tags_differ(&self) -> bool {
+        self.accents.len() > 1 || self.genders.len() > 1
+    }
+}
+
+/// The right bar's Narrators card.
+pub(crate) fn narrators_section(ui: &mut egui::Ui, state: &mut GuiState) {
+    let (entries, show_tags) = {
+        let narrators = &mut state.audio.narrators;
+        let usable: Vec<Narrator> = narrators.usable().into_iter().cloned().collect();
+        let choices = Choices::of(&usable);
+        drop_stale_filters(narrators, &choices);
+        if choices.many {
+            // Filter on the right; with a long list, search fills the rest of the row.
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    filter_button(ui, narrators, &choices);
+                    if usable.len() > 8 {
+                        let search = ui.add(
+                            TextEdit::singleline(&mut narrators.search)
+                                .hint_text("Search narrators")
+                                .desired_width(f32::INFINITY),
+                        );
+                        ui.interact(search.rect, search_id(), Sense::hover());
+                    }
+                });
+            });
+        }
+        let entries: Vec<Narrator> = narrators.visible().into_iter().cloned().collect();
+        (entries, choices.tags_differ())
+    };
+    ui.add_space(theme::SP1);
+    if entries.is_empty() {
+        ui.label(theme::muted(
+            ui,
+            "No narrator matches. Clear the search or filters.",
+        ));
+    }
+    ui.label(theme::muted(
+        ui,
+        "Select lines, then click a narrator to assign it.",
+    ));
+    for narrator in &entries {
+        let loaded_engine = state.audio.narrators.loaded_engine.as_deref();
+        let needs = narrator.needs_engine(loaded_engine);
+        let selected = assigned_to_selection(state, &narrator.name);
+        if narrator_row(ui, narrator, show_tags, selected, needs.as_deref()) {
+            assign_to_selection(state, &narrator.name);
+        }
+    }
+    ui.add_space(theme::SP1);
+    let manage =
+        ui.add(Button::new("Manage Narrators…").min_size(egui::vec2(ui.available_width(), 26.0)));
+    ui.interact(manage.rect, manage_button_id(), Sense::hover());
+    if manage.clicked() {
+        state.audio.narrators.manager_open = true;
+    }
+}
+
+/// A choice that no longer matches anything must not leave an empty list behind.
+fn drop_stale_filters(narrators: &mut AudioNarratorState, choices: &Choices) {
+    if narrators
+        .accent_filter
+        .is_some_and(|f| !choices.accents.contains(&f))
+    {
+        narrators.accent_filter = None;
+    }
+    if narrators
+        .gender_filter
+        .is_some_and(|f| !choices.genders.contains(&f))
+    {
+        narrators.gender_filter = None;
+    }
+    if narrators.kind_filter.is_some() && choices.kinds.len() < 2 {
+        narrators.kind_filter = None;
+    }
+}
+
+fn active_filters(narrators: &AudioNarratorState) -> usize {
+    usize::from(narrators.accent_filter.is_some())
+        + usize::from(narrators.gender_filter.is_some())
+        + usize::from(narrators.kind_filter.is_some())
+}
+
+/// One small button; its menu stays open while choices are picked.
+fn filter_button(ui: &mut egui::Ui, narrators: &mut AudioNarratorState, choices: &Choices) {
+    let active = active_filters(narrators);
+    let label = if active == 0 {
+        "Filter".to_owned()
+    } else {
+        format!("Filter · {active}")
+    };
+    let config = egui::containers::menu::MenuConfig::new()
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside);
+    let (response, _) = egui::containers::menu::MenuButton::new(label)
+        .config(config)
+        .ui(ui, |ui| filter_menu(ui, narrators, choices));
+    ui.interact(response.rect, filter_button_id(), Sense::hover());
+}
+
+fn filter_menu(ui: &mut egui::Ui, narrators: &mut AudioNarratorState, choices: &Choices) {
+    ui.set_min_width(160.0);
+    ui.label(theme::section(ui, "SORT BY"));
+    ui.radio_value(&mut narrators.sort, NarratorSort::Name, "Name");
+    if !choices.genders.is_empty() {
+        ui.radio_value(&mut narrators.sort, NarratorSort::Gender, "Gender");
+    }
+    if !choices.accents.is_empty() {
+        ui.radio_value(&mut narrators.sort, NarratorSort::Accent, "Accent");
+    }
+    if choices.genders.len() > 1 {
+        ui.separator();
+        ui.label(theme::section(ui, "GENDER"));
+        ui.radio_value(&mut narrators.gender_filter, None, "All");
+        for gender in &choices.genders {
+            ui.radio_value(
+                &mut narrators.gender_filter,
+                Some(*gender),
+                gender_word(*gender),
+            );
+        }
+    }
+    if choices.accents.len() > 1 {
+        ui.separator();
+        ui.label(theme::section(ui, "ACCENT"));
+        ui.radio_value(&mut narrators.accent_filter, None, "All");
+        for accent in &choices.accents {
+            ui.radio_value(
+                &mut narrators.accent_filter,
+                Some(*accent),
+                accent_name(Some(*accent)),
+            );
+        }
+    }
+    if choices.kinds.len() > 1 {
+        ui.separator();
+        ui.label(theme::section(ui, "VOICE"));
+        ui.radio_value(&mut narrators.kind_filter, None, "All");
+        ui.radio_value(
+            &mut narrators.kind_filter,
+            Some(VoiceKind::BuiltIn),
+            "Built-in",
+        );
+        ui.radio_value(
+            &mut narrators.kind_filter,
+            Some(VoiceKind::MyVoice),
+            "My voices",
+        );
+    }
+    if active_filters(narrators) > 0 {
+        ui.separator();
+        if ui.button("Clear filters").clicked() {
+            narrators.accent_filter = None;
+            narrators.gender_filter = None;
+            narrators.kind_filter = None;
+        }
+    }
+}
+
+fn distinct<T: PartialEq + Copy>(items: impl Iterator<Item = T>) -> Vec<T> {
+    let mut out = Vec::new();
+    for item in items {
+        if !out.contains(&item) {
+            out.push(item);
+        }
+    }
+    out
+}
+
+/// One narrator: click its name to assign the voice to selected book lines.
+fn narrator_row(
+    ui: &mut egui::Ui,
+    narrator: &Narrator,
+    show_tags: bool,
+    selected: bool,
+    needs_engine: Option<&str>,
+) -> bool {
+    let color = Color32::from_rgb(narrator.color[0], narrator.color[1], narrator.color[2]);
+    let mut clicked = false;
+    ui.horizontal_wrapped(|ui| {
+        let button = ui.add_enabled(
+            needs_engine.is_none(),
+            Button::selectable(selected, RichText::new(&narrator.name).color(color)),
+        );
+        let hint = needs_engine
+            .map(str::to_owned)
+            .unwrap_or_else(|| "Assign this voice to the selected lines".to_owned());
+        let button = if needs_engine.is_some() {
+            button.on_disabled_hover_text(hint)
+        } else {
+            button.on_hover_text(hint)
+        };
+        let response = ui.interact(
+            button.rect,
+            narrator_entry_id(&narrator.name),
+            if needs_engine.is_none() {
+                Sense::click()
+            } else {
+                Sense::hover()
+            },
+        );
+        clicked = needs_engine.is_none() && response.clicked();
+        // Unknown ("Other") accent or gender is left out, not shown.
+        let known: Vec<&str> = [
+            (narrator.accent != AccentTag::Other).then(|| accent_name(Some(narrator.accent))),
+            (narrator.gender != GenderTag::Other).then(|| gender_name(Some(narrator.gender))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if show_tags && !known.is_empty() {
+            ui.label(theme::muted(ui, known.join(" · ")));
+        }
+    });
+    clicked
+}
+
+fn assigned_to_selection(state: &GuiState, name: &str) -> bool {
+    let selected = state
+        .audio
+        .book
+        .rows
+        .iter()
+        .filter(|row| state.audio.book.selection.contains(&row.line_id))
+        .collect::<Vec<_>>();
+    !selected.is_empty()
+        && selected
+            .iter()
+            .all(|row| row.narrator.as_deref() == Some(name))
+}
+
+fn assign_to_selection(state: &mut GuiState, name: &str) {
+    let line_id = state
+        .audio
+        .book
+        .rows
+        .iter()
+        .find(|row| state.audio.book.selection.contains(&row.line_id))
+        .map(|row| row.line_id.clone());
+    let Some(line_id) = line_id else {
+        state.audio.book.message = Some(if state.audio.book.session.is_some() {
+            "Select one or more lines first.".into()
+        } else {
+            "Open a book first.".into()
+        });
+        return;
+    };
+    if let Err(error) = state
+        .audio
+        .pick_line_narrator(&line_id, Some(name.to_owned()))
+    {
+        state.audio.book.message = Some(error);
+    }
+}
+
+fn gender_word(gender: GenderTag) -> &'static str {
+    match gender {
+        GenderTag::Male => "Male",
+        GenderTag::Female => "Female",
+        GenderTag::Other => "Other",
+    }
+}
+
+pub(crate) fn accent_name(accent: Option<AccentTag>) -> &'static str {
+    match accent {
+        None => "All accents",
+        Some(AccentTag::Us) => "US",
+        Some(AccentTag::Uk) => "UK",
+        Some(AccentTag::Other) => "Other accent",
+    }
+}
+
+pub(crate) fn gender_name(gender: Option<GenderTag>) -> &'static str {
+    match gender {
+        None => "All genders",
+        Some(GenderTag::Male) => "M",
+        Some(GenderTag::Female) => "F",
+        Some(GenderTag::Other) => "Other gender",
+    }
+}

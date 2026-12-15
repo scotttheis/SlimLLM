@@ -1,0 +1,194 @@
+# SlimLLM example configuration, format version 1.
+# SlimLLM starts llama-server in router mode: one server process that lists the GGUF files in
+# models_dir and loads the model each request names. Every value below is the current default.
+
+# Version of the configuration format supported by this build.
+config_version = 1
+
+# Newer versions are looked for on GitHub when the window opens. To turn that off:
+# [updates]
+# feed = ""
+
+[paths]
+# Optional override for SlimLLM's own files (logs, chats, API key file, generated presets).
+# Default: the platform's local data folder plus "slimllm".
+# data_dir = "..."
+
+[engine]
+# Engine executable name or path. A bare name is resolved through PATH.
+command = "llama-server"
+# Address llama-server listens on. Loopback keeps it on this computer only.
+host = "127.0.0.1"
+# TCP port of the OpenAI-compatible API.
+port = 8080
+# Allow a non-loopback host. Also requires an API key (slimllm token create).
+allow_remote = false
+# Folder containing your .gguf files. Default: a "models" folder inside the data folder.
+# models_dir = "..."
+# How many models may be loaded at once (0 = unlimited). Others are unloaded, least recently used first.
+models_max = 1
+# MiB of GPU memory to keep free; idle models are unloaded until a new one fits (0 = off).
+memory_margin_mib = 0
+# Free GPU memory after this many seconds without requests; the next request reloads (0 = never).
+idle_sleep_secs = 0
+# Maximum time to wait for llama-server to answer /health after starting.
+startup_timeout_secs = 120
+# Extra llama-server arguments, one list item per argument, for example ["--parallel", "2"].
+extra_args = []
+
+# Profiles become llama-server model presets. Unset values use llama-server's own defaults.
+#  - name = "default" (no model): applies to every model.
+#  - name = "<model id>" (no model): applies to that model only. The id is the file name
+#    without ".gguf", as shown by `slimllm models`.
+#  - with model = "<file>.gguf": adds a new model id <name> that loads that file with these settings.
+[[profile]]
+name = "default"
+# Context window in tokens. Keep it set: without it llama-server uses the model's maximum,
+# which can fill the whole GPU.
+ctx_size = 32768
+# Model layers placed on the GPU (99 = all).
+gpu_layers = 99
+# Attention memory type: f16 (best), q8_0 or q4_0 (smaller, so a longer context fits).
+cache_type = "q8_0"
+# Flash attention: on, off or auto (an 8-bit cache needs on).
+flash_attn = "on"
+# Thinking tokens a reasoning model may use before it must answer: -1 = no limit,
+# 0 = no thinking. The GUI's Smart button sets -1; Default and Length set 512.
+reasoning_budget = 512
+# CPU threads; leave unset for llama-server's automatic choice.
+# threads = 8
+# true only for an embedding model (search by meaning; docs/EMBEDDINGS.md).
+# embedding = true
+
+# Example of a second profile:
+# [[profile]]
+# name = "llama-small"
+# model = "Llama-3.2-3B-Instruct.Q6_K.gguf"
+# ctx_size = 1024
+# gpu_layers = 20
+
+[client]
+# Where `slimllm tui` and `slimllm chat` connect. Default: the engine above on this computer
+# (with the first key from the local key file, if any). The command-line options --url/--key
+# and the variables SLIMLLM_URL/SLIMLLM_KEY take priority over these lines.
+# url = "http://192.168.0.10:8080"
+# API key for that server. Prefer the SLIMLLM_KEY variable to keeping it in this file.
+# key = "sl-..."
+# Model id a new chat starts with (`slimllm models` lists the ids).
+# model = "chimera-apex-7b.Q5_K_M"
+# Most tool-call rounds per question when MCP tools are on (default 8).
+# max_tool_rounds = 8
+# Largest MCP resource the TUI attaches to a message, in KiB (default 256).
+# max_resource_kib = 256
+# Folder the full-access CLI (the app's CLI button) starts in; its AGENTS.md is read first.
+# Default: your home folder.
+# work_dir = "/path/to/folder"
+# SearXNG server the GUI's Internet search tries first (docs/SEARCH.md). Its JSON output
+# must be on. The variable SLIMLLM_SEARXNG takes priority. Unset: Tavily (if a key is in
+# tavily_key.txt), then DuckDuckGo, then Wikipedia.
+# searxng_url = "http://192.168.0.20:8888"
+# Internet search asks Exa, then Firecrawl (both free, no key). false leaves them out.
+# free_search = true
+
+# --- MCP examples start (docs/MCP.md; remove the "# " in front to use them) ---
+# `slimllm mcp`: what SlimLLM offers to MCP hosts such as Claude Code.
+# [mcp_server]
+# # Offer only these tools (default: all of them).
+# enabled_tools = ["list_models", "engine_status", "chat"]
+# # Offer start_engine, stop_engine, load_model and unload_model (default false).
+# allow_engine_control = false
+# # Game chat: maximum request duration and simultaneous tool chats (max 300 s / 2).
+# request_secs = 300
+# max_chats = 2
+# # Remote tools granted to each named API key; other keys receive no tools.
+# [mcp_server.grants]
+# game-pc = ["chat", "files__read_file"]
+#
+# MCP servers the local models may use in `slimllm tui` and `slimllm chat --tools`.
+# A server started as a program (stdio):
+# [[mcp]]
+# name = "files"
+# command = "my-mcp-server"
+# args = ["--root", 'C:\Users\me\Documents']
+# # Secrets come from environment variables, never from this file:
+# env = { API_TOKEN = "${MY_TOKEN}" }
+# # Tools that run without asking (default: none; every call asks first):
+# auto_approve = ["read_file"]
+# # tools_allow = ["read_file", "list_dir"]   # only these tools (default: all)
+# # tools_deny = ["delete_file"]               # never these tools
+# timeout_secs = 60
+# # Let the server ask the local model for completions (each request is shown first):
+# sampling = false
+# # Let the server ask you for input through a form:
+# elicitation = true
+# # Folders the server may know about (MCP roots):
+# roots = ['C:\Users\me\Documents']
+# # logging/setLevel sent after start:
+# log_level = "warning"
+#
+# A server reached over Streamable HTTP (plain http; use a VPN for other machines):
+# [[mcp]]
+# name = "web"
+# transport = "http"
+# url = "http://127.0.0.1:9000/mcp"
+# headers = { Authorization = "Bearer ${WEB_MCP_KEY}" }
+# enabled = false
+# --- MCP examples end ---
+
+# --- Audio example start (the design notes §3.9; remove the "# " in front to use it) ---
+# The Audio tool: book narration with local speech models. Every key shown is the default.
+# [audio]
+# enabled = true
+# # Folders; unset means <data dir>/audio/models, /voices and /books. The model picker
+# # downloads into models_dir. Not set here: a Hugging Face token you save in the app
+# # (<data dir>/hf_token.txt, only for gated models) and your own model folders
+# # (<data dir>/audio_own_models.json), both managed by the picker.
+# models_dir = 'C:\Models\Audio'
+# # voices_dir = 'C:\Audio\voices'
+# # books_dir = 'C:\Audio\books'
+# # "gpu" takes the whole GPU (Chat pauses); "cpu" never does.
+# device = "gpu"
+# # Ask before loading an Audio model unloads Chat's model.
+# confirm_unload = true
+# # ffmpeg program for export; empty = look on PATH.
+# ffmpeg = ""
+# # "mp3" or "m4b".
+# export_format = "mp3"
+# # Longer lines are split at sentence boundaries before synthesis (40 to 2000).
+# max_line_chars = 300
+# --- Audio example end ---
+
+# --- Voice example start (the design notes §3; remove the "# " in front to use it) ---
+# Voice: speak replies and listen to the microphone, all on this PC (CPU). Every key shown is the default
+# unless a comment says otherwise. The Chat GUI's Voice switch is available in Voice-capable
+# builds even when enabled is false; this setting gates Voice CLI and MCP tools.
+# [voice]
+# enabled = false
+# listen = true
+# speak = true
+# # Folders; unset means <data dir>/voice/models and /voices.
+# models_dir = 'C:\Models\Voice'
+# # voices_dir = 'C:\Models\Voice\voices'
+# # Your own folder of .wav voice recordings (Chat's Folder button writes this).
+# # clips_dir = 'C:\My voice samples'
+# # Voice used for speaking (a prepared voice file name, or a stock voice such as alba).
+# voice = "alba"
+# stt_model = "moonshine-base-en"
+# # Empty = the default device. input_device = "file:C:\clips\test.wav" feeds a WAV file as the microphone.
+# input_device = ""
+# output_device = ""
+# tts_threads = 2
+# stt_threads = 2
+# # Speech probability (above 0, below 1) from which a frame counts as speech.
+# vad_threshold = 0.5
+# # Silence that ends what you said, and the shortest thing worth hearing (milliseconds).
+# silence_ms = 700
+# min_speech_ms = 250
+# max_utterance_secs = 30
+# # The microphone stays muted this long after speech ends, so it does not hear itself.
+# resume_after_ms = 300
+# # Send what was heard at once; otherwise it goes into the input box.
+# auto_send = true
+# # Longer replies are read only up to this many characters.
+# max_speak_chars = 4000
+# --- Voice example end ---

@@ -1,0 +1,31 @@
+# Extra transformers for the Improve side-by-side test (card 21.13; download: card 21.14).
+# Same repo commit as image_models.toml (still the newest on 2026-12-12). Public, no sign-in.
+# Licence "other" (qwen-research). `path` is relative to `<image models dir>/qwen-image-2.1-omni-improve/`.
+# Engine master-1221-9e2415c: both load with --diffusion-model (its GGUF reader takes any ggml
+# type with a known size, BF16 included; src/model_io/gguf_io.cpp). Text encoder, VAE and Turbo
+# LoRA come from the existing bundle folder.
+# skip: qwen-image-2.1-step90000-BF16/diffusion_pytorch_model.safetensors (14230284680 bytes,
+#   sha256 97b3ad25796fc4b7d5e2572ffb3bd8560e3c343d79623e2711fabe9ebcf3cfe3): same BF16 weights as
+#   the GGUF below. Single file, so the engine reads the format, but it is not needed twice.
+
+total_gb = 21.92
+
+[[part]]
+role = "transformer-q8"
+repo = "chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized"
+revision = "79d823a994650dd1d9ba3222f2950a4cc088570a"
+path = "qwen-image-2.1-step90000-Q8_0.gguf"
+url = "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/79d823a994650dd1d9ba3222f2950a4cc088570a/qwen-image-2.1-step90000-Q8_0.gguf"
+bytes = 7687183136
+sha256 = "58ab4d7baaa58ad7bdda18e6aafc22eebce1f494932d08c34667b88ab4fee5ca"
+licence = "other"
+
+[[part]]
+role = "transformer-bf16"
+repo = "chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized"
+revision = "79d823a994650dd1d9ba3222f2950a4cc088570a"
+path = "qwen-image-2.1-step90000-BF16.gguf"
+url = "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/79d823a994650dd1d9ba3222f2950a4cc088570a/qwen-image-2.1-step90000-BF16.gguf"
+bytes = 14230297376
+sha256 = "027501fd6abb571a2415e9728c128e96acdf3271222ea4fbf69f9efad4f136d3"
+licence = "other"

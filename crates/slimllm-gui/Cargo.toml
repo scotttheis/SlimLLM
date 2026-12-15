@@ -1,0 +1,38 @@
+[package]
+name = "slimllm-gui"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["audio", "voice"]
+audio = ["dep:slimllm-audio", "dep:slimllm-sound"]
+voice = ["dep:slimllm-voice"]
+
+[dependencies]
+slimllm-core = { path = "../slimllm-core" }
+slimllm-mcp = { path = "../slimllm-mcp" }
+slimllm-image = { path = "../slimllm-image" }
+# Decodes finished pictures for the Images view (already used by slimllm-image).
+image.workspace = true
+slimllm-audio = { path = "../slimllm-audio", optional = true, default-features = false }
+slimllm-sound = { path = "../slimllm-sound", optional = true }
+slimllm-voice = { path = "../slimllm-voice", optional = true }
+rmcp.workspace = true
+eframe.workspace = true
+tokio.workspace = true
+# Speech model downloads in the Audio picker (task 9.18).
+reqwest.workspace = true
+tracing.workspace = true
+serde_json.workspace = true
+directories.workspace = true
+serde.workspace = true
+
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+mock-engine = { path = "../mock-engine" }
+tempfile.workspace = true

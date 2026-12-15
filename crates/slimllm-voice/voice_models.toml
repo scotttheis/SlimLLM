@@ -1,0 +1,79 @@
+# Voice models SlimLLM knows about (task 8.19; read by 8.20's manifest.rs and checked by doctor in 8.30).
+#
+# - `dir` is a folder under `[voice] models_dir`.
+# - `sha256` is the file's content hash. For Hugging Face LFS files it equals the
+#   `X-Linked-ETag` / LFS oid of the pinned revision (checked 2026-11-19); for the others it is the
+#   hash of the downloaded file. A file that does not match is never loaded (VOICE_PLAN §3 Safety).
+# - Only .safetensors, .onnx and .json files are loaded; pickle files are refused (Rule 16).
+# - `url` is the exact pinned download address; `scripts/fetch-voice-models.sh` uses curl and sha256sum.
+# - `gated = true` needs HF_TOKEN in the environment of the fetch script only (never stored).
+format_version = 1
+
+[[model]]
+id = "pocket-tts"
+name = "Pocket TTS (speaking, stock voices)"
+dir = "pocket-tts"
+role = "tts"
+source = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+source_revision = "a7056f505a4a8ca72d8b5fb1440071d6f1a35739"
+licence = "CC-BY-4.0"
+licence_note = "Weights CC-BY-4.0 (attribution in THIRD_PARTY_MODELS.md). Code MIT. This variant has the voice-cloning encoder zeroed."
+gated = false
+files = [
+  { path = "model.safetensors", bytes = 235738732, sha256 = "58aa704a88faad35f22c34ea1cb55c4c5629de8b8e035c6e4936e2673dc07617", url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/tts_b6369a24.safetensors" },
+  { path = "tokenizer.json", bytes = 245020, sha256 = "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687", url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/tokenizer.json" },
+  { path = "config.json", bytes = 1178, sha256 = "893645dcdd37b92a03493e94b1d6cc95003ee967d1aaab7cfbe048b2079b6f97", source_in_repo = "crates/slimllm-voice/assets/pocket-tts-config.json" },
+  { path = "embeddings/alba.safetensors", bytes = 512088, sha256 = "ad234695323e4030336b6afc8a050c97e3110603e11ecd8226d9562488300a50", url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/embeddings/alba.safetensors" },
+  { path = "embeddings/marius.safetensors", bytes = 512088, sha256 = "33f75e45fac0005630671f4b1bb632d51b6a083b18417de94855bbd7596a0630", url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/embeddings/marius.safetensors" },
+  { path = "embeddings/javert.safetensors", bytes = 512088, sha256 = "2e857904ee76657e083b0e92664d21bd133e37df320af6eb04f752e679422d91", url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/embeddings/javert.safetensors" },
+  { path = "embeddings/jean.safetensors", bytes = 512088, sha256 = "329530f87ce503061acefca8669300963420ff97e43647a326aa46bd987b983c", url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/embeddings/jean.safetensors" },
+  { path = "embeddings/fantine.safetensors", bytes = 540760, sha256 = "b6918a2ece002d2d9037ff53c4ea38730175e8798786658b0958443edf49d355", url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/embeddings/fantine.safetensors" },
+]
+
+[[model]]
+id = "pocket-tts-cloning"
+name = "Pocket TTS with the voice-cloning encoder (only for 'voice prepare')"
+dir = "pocket-tts-cloning"
+role = "tts-cloning"
+source = "https://huggingface.co/kyutai/pocket-tts"
+source_revision = "427e3d61b276ed69fdd03de0d185fa8a8d97fc5b"
+licence = "CC-BY-4.0"
+licence_note = "Gated on Hugging Face; the terms prohibit voice impersonation or cloning without explicit and lawful consent (user accepted them 2026-11-13; the voices are the user's own AI-made or consented clips). Used once to turn .wav files into voice files; the running app never loads it."
+gated = true
+status = "hash pinned 2026-11-19 from the first verified download"
+files = [
+  { path = "model.safetensors", bytes = 235738732, sha256 = "a4246e239af0f35a1c495b6d180961a6f10b379dc24dd537f64c695c08e4e216", url = "https://huggingface.co/kyutai/pocket-tts/resolve/427e3d61b276ed69fdd03de0d185fa8a8d97fc5b/tts_b6369a24.safetensors" },
+  { path = "tokenizer.json", bytes = 245020, sha256 = "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687", url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/a7056f505a4a8ca72d8b5fb1440071d6f1a35739/tokenizer.json" },
+  { path = "config.json", bytes = 1177, sha256 = "a18493719d6789c728fb608069ba714cd83268e77858a32a57cda8a24eedbd63", source_in_repo = "crates/slimllm-voice/assets/pocket-tts-cloning-config.json" },
+]
+
+[[model]]
+id = "moonshine-base-en"
+name = "Moonshine base EN (listening)"
+dir = "moonshine-base-en"
+role = "stt"
+source = "https://huggingface.co/onnx-community/moonshine-base-ONNX"
+source_revision = "b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad"
+licence = "MIT"
+licence_note = "Licence stated on the model page (UsefulSensors Moonshine, MIT, English)."
+gated = false
+files = [
+  { path = "encoder_model.onnx", bytes = 80818781, sha256 = "153e128e7abd64a74ee47f2c3f585c3171c4d46cbb368b032827934c4e01e779", url = "https://huggingface.co/onnx-community/moonshine-base-ONNX/resolve/b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad/onnx/encoder_model.onnx" },
+  { path = "decoder_model.onnx", bytes = 165786949, sha256 = "d957c6418d65baee2842373c6842846c3ed6c9d9fc0ef48d790b110665e18063", url = "https://huggingface.co/onnx-community/moonshine-base-ONNX/resolve/b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad/onnx/decoder_model.onnx" },
+  { path = "decoder_with_past_model.onnx", bytes = 154634914, sha256 = "2d8740fb19673870125ed6f15370dd316c8c43d266e0846a6f456b354cebf169", url = "https://huggingface.co/onnx-community/moonshine-base-ONNX/resolve/b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad/onnx/decoder_with_past_model.onnx" },
+  { path = "tokenizer.json", bytes = 3761754, sha256 = "7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f", url = "https://huggingface.co/onnx-community/moonshine-base-ONNX/resolve/b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad/tokenizer.json" },
+]
+
+[[model]]
+id = "silero-vad"
+name = "Silero VAD v5 (16 kHz, no If node)"
+dir = "silero-vad"
+role = "vad"
+source = "https://github.com/snakers4/silero-vad"
+source_revision = "1a26f187f9dbc77d9dcaee0bfefafcc092ef7970"
+licence = "MIT"
+licence_note = "MIT (snakers4/silero-vad). The current upstream silero_vad.onnx does not load in tract; this 16 kHz export does."
+gated = false
+files = [
+  { path = "silero_vad_openvino_16k.onnx", bytes = 1288203, sha256 = "7776b81ad1b0350c15d7f1555943b9232eb53e9ca5d989c6d0cea9ebc8664d87", url = "https://github.com/snakers4/silero-vad/raw/1a26f187f9dbc77d9dcaee0bfefafcc092ef7970/src/silero_vad/data/silero_vad_openvino_16k.onnx" },
+]

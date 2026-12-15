@@ -1,0 +1,8 @@
+# SlimLLM is NVIDIA/CUDA-only (decided 2026-11-20). Building the speech engines needs nvcc to find
+# the CUDA toolkit and the Visual Studio C++ compiler. These paths are for one Windows PC;
+# change them if your toolkit or Visual Studio lives elsewhere (or set the same variables yourself:
+# a variable already set in your environment wins over this file).
+[env]
+CUDA_PATH = "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v12.6"
+NVCC_CCBIN = "C:/Program Files (x86)/Microsoft Visual Studio/2019/BuildTools/VC/Tools/MSVC/14.29.30133/bin/Hostx64/x64/cl.exe"
+

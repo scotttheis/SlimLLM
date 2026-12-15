@@ -1,0 +1,84 @@
+[workspace]
+members = [
+    "crates/slimllm-core",
+    "crates/slimllm-tui",
+    "crates/slimllm-cli",
+    "crates/slimllm-mcp",
+    "crates/slimllm-gui",
+    "crates/slimllm-audio",
+    "crates/slimllm-image",
+    "crates/slimllm-sound",
+    "crates/slimllm-voice",
+    "crates/mock-engine",
+]
+# Upstream code kept verbatim (17.3 design, the project plan Section 8); our lint and test rules do not run over it.
+exclude = ["third_party/any-tts"]
+resolver = "3"
+
+# tract-core's debug-only graph-compaction check rejects the bundled Silero/Moonshine
+# inference graphs on macOS, while the optimized graph runs without that check in release.
+# Keep the development GUI on the same tract graph path as release builds.
+[profile.dev.package.tract-core]
+debug-assertions = false
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.99.1"
+
+[workspace.dependencies]
+clap = { version = "4", features = ["derive"] }
+directories = "6"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+thiserror = "2"
+tracing = "0.1"
+anyhow = "1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tempfile = "3"
+axum = "0.8"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "io-util", "io-std", "process", "sync", "signal", "fs"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls"] }
+rand = "0.10"
+hex = "0.4"
+time = { version = "0.3", features = ["local-offset", "formatting"] }
+ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
+crossterm = { version = "0.29", features = ["event-stream"] }
+arboard = { version = "3.7", default-features = false }
+futures-util = "0.3"
+rmcp = { version = "=3.13.0", default-features = false, features = ["server", "client", "macros", "transport-io", "transport-child-process", "transport-streamable-http-client-reqwest", "transport-streamable-http-server", "elicitation"] }
+# Desktop app (task 8.1): OpenGL renderer only; no wgpu, no persistence.
+eframe = { version = "=0.37.0", default-features = false, features = ["default_fonts", "glow", "clipboard", "x11", "wayland"] }
+# Audio (Phase 9, task 9.3). The speech engine crate and the candle pickle reader stay behind
+# slimllm-audio's `candle` feature, so a `--no-default-features` build has none of them.
+any-tts = { version = "=0.2.0", default-features = false, features = ["qwen3-tts", "kokoro", "omnivoice", "vibevoice"] }
+candle-core = { version = "=0.10.2", default-features = false }
+candle-nn = { version = "=0.10.2", default-features = false }
+candle-transformers = { version = "=0.10.2", default-features = false }
+# Our own zip reader (pickle files now, EPUB in 9.6). Version 9 on purpose: candle and any-tts
+# pull zip 7, which has advisories that only affect `extract()`; our code never calls it.
+zip = { version = "9", default-features = false, features = ["deflate"] }
+sha2 = "0.10"
+# 9.5: the safetensors files the engines read (same version candle uses) and WAV files.
+safetensors = "=0.7.0"
+hound = "3"
+rustfft = "6"
+# 9.10: sound output (cpal) and resampling (rubato), shared by Audio and Voice in slimllm-sound.
+cpal = "0.18"
+# Windows Open dialog called in-process (native_open.rs); cpal already pulls this version.
+# Performance + ToolHelp: per-process GPU memory for the status bar (core gpu_memory.rs).
+windows = { version = "=0.62.2", default-features = false, features = ["Win32_UI_Controls_Dialogs", "Win32_Foundation", "Win32_System_Performance", "Win32_System_Diagnostics_ToolHelp", "Win32_System_LibraryLoader", "Win32_Storage_FileSystem", "Win32_System_SystemInformation"] }
+rubato = "5"
+# 9.6: text import (TXT decoding, EPUB and pasted HTML).
+encoding_rs = "0.8"
+quick-xml = "0.42"
+html5ever = "0.40"
+markup5ever_rcdom = "=0.40.1"
+# Images (19.B): read and write pictures; both already in Cargo.lock through eframe/any-tts.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+base64 = "0.22"
+
+# any-tts 0.2.0 vendored with a small hook patch for voice cloning (the design notes 7.1, 7.3).
+[patch.crates-io]
+any-tts = { path = "third_party/any-tts" }

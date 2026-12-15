@@ -1,0 +1,55 @@
+[package]
+name = "slimllm-audio"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = ["candle"]
+# The pickle converter and speech engines use the graphics backend for the target OS.
+candle = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "dep:any-tts", "dep:safetensors", "dep:tokenizers"]
+
+[dependencies]
+slimllm-core = { path = "../slimllm-core" }
+slimllm-sound = { path = "../slimllm-sound" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+time.workspace = true
+hex.workspace = true
+sha2.workspace = true
+rand.workspace = true
+# Model downloads (task 9.18); already a workspace dependency (approved, the project plan Section 6).
+reqwest.workspace = true
+zip.workspace = true
+safetensors = { workspace = true, optional = true }
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"], optional = true }
+hound.workspace = true
+rustfft.workspace = true
+encoding_rs.workspace = true
+quick-xml.workspace = true
+html5ever.workspace = true
+markup5ever_rcdom.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+any-tts = { workspace = true, optional = true, features = ["cuda"] }
+candle-core = { workspace = true, optional = true, features = ["cuda"] }
+candle-nn = { workspace = true, optional = true, features = ["cuda"] }
+candle-transformers = { workspace = true, optional = true, features = ["cuda"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+any-tts = { workspace = true, optional = true, features = ["metal"] }
+candle-core = { workspace = true, optional = true, features = ["metal"] }
+candle-nn = { workspace = true, optional = true, features = ["metal"] }
+candle-transformers = { workspace = true, optional = true, features = ["metal"] }
+
+[dev-dependencies]
+axum.workspace = true

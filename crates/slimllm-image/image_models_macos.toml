@@ -1,0 +1,42 @@
+# FLUX.2 Klein 4B, distilled for four steps. Text-to-image and reference-image editing.
+id = "flux2-klein-4b-q4"
+name = "FLUX.2 Klein 4B (Q4)"
+total_gb = 5.294
+
+[generation]
+sampler = "euler"
+steps = 4
+custom_sigmas = []
+txt_cfg = 1.0
+lora_file = ""
+lora_multiplier = 1.0
+
+[[part]]
+role = "transformer"
+repo = "leejet/FLUX.2-klein-4B-GGUF"
+revision = "3b1f5a9dc3abb32238b053aeb3d823c30afdacbd"
+path = "flux-2-klein-4b-Q4_0.gguf"
+url = "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/3b1f5a9dc3abb32238b053aeb3d823c30afdacbd/flux-2-klein-4b-Q4_0.gguf"
+bytes = 2460378560
+sha256 = "d1023499ef3f2f82ff7c50e6778495195c1b6cc34835741778868428111f9ff4"
+licence = "Apache-2.0"
+
+[[part]]
+role = "text-encoder"
+repo = "unsloth/Qwen3-4B-GGUF"
+revision = "22c9fc8a8c7700b76a1789366280a6a5a1ad1120"
+path = "Qwen3-4B-Q4_K_M.gguf"
+url = "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf"
+bytes = 2497281312
+sha256 = "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a"
+licence = "Apache-2.0"
+
+[[part]]
+role = "vae"
+repo = "Comfy-Org/Flux-2-Klein-4B"
+revision = "5b3abca5c0dc1ecd4eaf3340868d09063fc1c965"
+path = "flux2-vae.safetensors"
+url = "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors"
+bytes = 336211292
+sha256 = "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3"
+licence = "Apache-2.0"

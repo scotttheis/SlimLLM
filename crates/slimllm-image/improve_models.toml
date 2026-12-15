@@ -1,0 +1,27 @@
+# Pinned Improve model (from docs/build/improve_files.toml, card 21.17). One BF16 transformer; the VAE
+# and text encoder come from the bundle named by `uses_parts_of`. Licence "other" (qwen-research).
+# `path` is relative to `<models_dir>/<id>`.
+
+id = "qwen-image-2.1-omni-improve"
+name = "Qwen-Image 2.1 Omni BF16 (for Improve)"
+total_gb = 14.23
+uses_parts_of = "qwen-image-2.1-omni-q4km-turbo8"
+
+[generation]
+sampler = "euler"
+steps = 35
+custom_sigmas = []
+txt_cfg = 5.0
+lora_file = ""
+lora_multiplier = 0.0
+negative_prompt = " "
+
+[[part]]
+role = "transformer"
+repo = "chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized"
+revision = "79d823a994650dd1d9ba3222f2950a4cc088570a"
+path = "qwen-image-2.1-step90000-BF16.gguf"
+url = "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/79d823a994650dd1d9ba3222f2950a4cc088570a/qwen-image-2.1-step90000-BF16.gguf"
+bytes = 14230297376
+sha256 = "027501fd6abb571a2415e9728c128e96acdf3271222ea4fbf69f9efad4f136d3"
+licence = "other"

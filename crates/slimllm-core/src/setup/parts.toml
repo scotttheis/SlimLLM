@@ -1,0 +1,122 @@
+# SlimLLM first-run parts (task 18.1), format version 1. Built into the program.
+# Every file is pinned by size and SHA-256; a download that does not match is thrown away.
+# Sizes and hashes were read from the GitHub release API ("digest") and the Hugging Face
+# tree API (LFS oid) on 2026-12-08. To move to a newer engine: change every field together,
+# run `slimllm setup` on a clean data folder, and record it in docs/ENVIRONMENT.md.
+
+format_version = 1
+
+[engine]
+# llama.cpp release the rest of SlimLLM was tested against (docs/ENVIRONMENT.md).
+release = "b12069"
+# Folder under <data>/engine that holds the unpacked engine.
+dir = "llama.cpp-b12069"
+licence = "MIT"
+page = "https://github.com/ggml-org/llama.cpp/releases/tag/b12069"
+
+# The engine: llama-server and the libraries it loads. Later URLs are copies tried when the
+# first one fails (our own GitHub release copy is added by task 18.3).
+[[engine.asset]]
+platform = "windows-x86_64"
+file = "llama-b12069-bin-win-cuda-12.4-x64.zip"
+bytes = 286851724
+sha256 = "870d91ec1e87deea2ca347d2ccd3d99a2ee3dd3c76c9f3de7c33bf31f5f00d63"
+urls = ["https://github.com/ggml-org/llama.cpp/releases/download/b12069/llama-b12069-bin-win-cuda-12.4-x64.zip"]
+
+# NVIDIA's CUDA runtime libraries for that build (cudart, cuBLAS), so no CUDA toolkit is needed.
+[[engine.asset]]
+platform = "windows-x86_64"
+file = "cudart-llama-bin-win-cuda-12.4-x64.zip"
+bytes = 391443627
+sha256 = "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"
+urls = ["https://github.com/ggml-org/llama.cpp/releases/download/b12069/cudart-llama-bin-win-cuda-12.4-x64.zip"]
+
+[[engine.asset]]
+platform = "macos-aarch64"
+file = "llama-b12069-bin-macos-arm64.tar.gz"
+bytes = 16548295
+sha256 = "91023146fab641e15d429c84002bf2e614a7a127992eedb443872fb23ba69439"
+urls = ["https://github.com/ggml-org/llama.cpp/releases/download/b12069/llama-b12069-bin-macos-arm64.tar.gz"]
+
+# NVIDIA's CUDA libraries that Audio needs on the graphics card (task 18.5). They must be the
+# CUDA version slimllm.exe was built with (.cargo/config.toml CUDA_PATH; a test checks it).
+# Offered when Audio on the GPU is chosen and the libraries are not found; installed into
+# <data>/cuda/<dir>. Sizes and SHA-256 from NVIDIA's redistrib_12.6.0.json (read 2026-12-08).
+[cuda]
+version = "12.6.0"
+dir = "12.6.0"
+licence = "NVIDIA CUDA Toolkit End User License Agreement (https://docs.nvidia.com/cuda/eula/)"
+page = "https://developer.download.nvidia.com/compute/cuda/redist/redistrib_12.6.0.json"
+# The files kept from the archives (their bin folders); everything else is left out.
+files = ["cublas64_12.dll", "cublasLt64_12.dll", "curand64_10.dll"]
+
+[[cuda.asset]]
+platform = "windows-x86_64"
+file = "libcublas-windows-x86_64-12.6.0.22-archive.zip"
+bytes = 404037803
+sha256 = "4f38ba0ab036296bcc48727cc3ed27e633911c0fc5dccb60d5131657b1a58002"
+urls = ["https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-12.6.0.22-archive.zip"]
+
+[[cuda.asset]]
+platform = "windows-x86_64"
+file = "libcurand-windows-x86_64-10.3.7.37-archive.zip"
+bytes = 55078901
+sha256 = "5db79007bde6f0cb2d1f062c1c4d51465f6b6a56173e575b140eeae0f9c5ee4f"
+urls = ["https://developer.download.nvidia.com/compute/cuda/redist/libcurand/windows-x86_64/libcurand-windows-x86_64-10.3.7.37-archive.zip"]
+
+# Starter chat models, smallest first. `min_vram_mib` is the graphics memory the model is
+# recommended for (whole model on the GPU with room for a normal chat). Files go straight
+# into the models folder. Repositories are llama.cpp's own (ggml-org), Apache-2.0.
+[[model]]
+id = "small"
+name = "Qwen3.5 4B"
+about = "Quick and light. Good for cards with 6 GB or more."
+file = "Qwen3.5-4B-Q4_K_M.gguf"
+bytes = 3032091584
+sha256 = "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14"
+url = "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 6000
+
+[[model]]
+id = "medium"
+name = "Qwen3 8B"
+about = "A good everyday helper. Good for cards with 12 GB or more."
+file = "Qwen3-8B-Q8_0.gguf"
+bytes = 8709518656
+sha256 = "2f98cff159bcdf01431829406d43363ccacb76ed6b76d18bd9d6ab20976792c0"
+url = "https://huggingface.co/ggml-org/Qwen3-8B-GGUF/resolve/f437082300e3441b3c9247d181dfa1c27fc13eed/Qwen3-8B-Q8_0.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 12000
+
+[[model]]
+id = "large"
+name = "Qwen3.6 35B-A3B"
+about = "Smart and still fast. Needs a 24 GB card."
+file = "Qwen3.6-35B-A3B-Q4_K_M.gguf"
+bytes = 20542732576
+sha256 = "f4ffe03c9139e6a905a5d346f77d9fabdd179367c3280dfd005d1e75ca5ed8c8"
+url = "https://huggingface.co/ggml-org/Qwen3.6-35B-A3B-GGUF/resolve/52f9f9b8052fb9c8b69bba4a95eda0f319ac3d2a/Qwen3.6-35B-A3B-Q4_K_M.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 23000
+
+[image_engine]
+release = "master-1221-9e2415c"
+dir = "sd.cpp-master-1221-9e2415c"
+licence = "MIT"
+page = "https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1221-9e2415c"
+
+[[image_engine.asset]]
+platform = "windows-x86_64"
+file = "sd-master-9e2415c-bin-win-cuda12-x64.zip"
+bytes = 441745528
+sha256 = "d1113ee454c9f4304b27096e98c2b276bf3b3b69c7dcc504bd45512fb36e30ad"
+urls = ["https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1221-9e2415c/sd-master-9e2415c-bin-win-cuda12-x64.zip"]
+
+# The arm64 slice in this universal binary requires macOS 26 or later.
+[[image_engine.asset]]
+platform = "macos-aarch64"
+file = "sd-master-9e2415c-bin-Darwin-macOS-26.7.3-arm64.zip"
+bytes = 48482591
+sha256 = "558b0c3712e6158b0c27eedac4410d194a241b460f00161d175271e518e653b4"
+urls = ["https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1221-9e2415c/sd-master-9e2415c-bin-Darwin-macOS-26.7.3-arm64.zip"]

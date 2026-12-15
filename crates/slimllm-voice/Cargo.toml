@@ -1,0 +1,31 @@
+[package]
+name = "slimllm-voice"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+# Task 8.20 is the skeleton: configuration, settings, traits with fakes, the model list and the
+# WAV-file microphone. The real engines (ptts, tract, cpal) arrive in tasks 8.21 to 8.26 behind
+# this crate's own dependencies; a build without the `voice` feature never compiles any of this.
+[dependencies]
+slimllm-core = { path = "../slimllm-core" }
+slimllm-sound = { path = "../slimllm-sound" }
+serde.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+sha2.workspace = true
+hex.workspace = true
+serde_json.workspace = true
+ptts = { version = "=0.7.1", default-features = false, features = ["hf"] }
+xn = "0.2.14"
+tract-onnx = "0.23.10"
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+hound.workspace = true

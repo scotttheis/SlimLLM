@@ -1,0 +1,134 @@
+use std::time::Duration;
+
+use slimllm_core::engine::lease;
+use slimllm_core::paths::AppPaths;
+use slimllm_image::fakes::{FakeEngine, fake_images};
+use slimllm_image::ops::Images;
+use slimllm_image::ops_types::State;
+use tokio::runtime::Handle;
+
+use super::*;
+use crate::backend::Backend;
+use crate::backend::tests::{setup, until};
+use crate::image_backend::ImageBackend;
+use crate::image_state::ImageAction;
+use crate::state::{Action, Role};
+
+struct Rig {
+    _dir: tempfile::TempDir,
+    paths: AppPaths,
+    state: GuiState,
+    window: Backend,
+}
+
+async fn rig(engine: FakeEngine) -> Rig {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let paths = AppPaths::from_roots(dir.path().join("config"), dir.path().join("data"), None);
+    std::fs::create_dir_all(dir.path().join("data")).expect("data dir");
+    let images = fake_images(&Handle::current(), paths.clone(), engine);
+    let (mut state, mut window, _) = setup(Some("chat-model")).await;
+    let images_dir = paths.data_dir().join("images");
+    let image = ImageBackend::from_images(Handle::current(), window.tx.clone(), images, images_dir);
+    window.set_image_backend(image, &mut state);
+    Rig {
+        _dir: dir,
+        paths,
+        state,
+        window,
+    }
+}
+
+impl Rig {
+    fn images(&self) -> std::sync::Arc<Images> {
+        self.window
+            .image_backend
+            .as_ref()
+            .expect("image backend")
+            .images()
+    }
+
+    async fn load(&mut self) {
+        let action = Action::Image(ImageAction::Load);
+        self.window.perform(&mut self.state, action);
+        until(&mut self.state, &mut self.window, |s| {
+            s.image.status.loaded && s.image.status.state == State::Idle
+        })
+        .await;
+    }
+
+    /// Types `text` and presses Send; false when Send does nothing.
+    fn send(&mut self, text: &str) -> bool {
+        self.state.input = text.into();
+        let Some(action) = self.state.submit() else {
+            return false;
+        };
+        self.window.perform(&mut self.state, action);
+        true
+    }
+}
+
+fn answered(state: &GuiState) -> bool {
+    state.streaming.is_none()
+        && state
+            .lines
+            .iter()
+            .any(|l| l.role == Role::Assistant && !l.text.is_empty())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn chat_never_unloads_the_picture_model_by_itself() {
+    let mut rig = rig(FakeEngine::new()).await;
+    rig.load().await;
+    assert!(!rig.send("hello"));
+    assert_eq!(rig.state.input, "hello");
+    let why = rig.state.chat_send_blocked();
+    assert_eq!(why.as_deref(), Some(PICTURE_LOADED));
+    assert!(rig.state.draw_this_blocked().is_some());
+    assert!(rig.images().status().holds_gpu);
+    // Asked for: Unload, then the message goes.
+    let unload = Action::Image(ImageAction::Unload);
+    rig.window.perform(&mut rig.state, unload);
+    until(&mut rig.state, &mut rig.window, |s| {
+        !s.image.status.holds_gpu && s.image.status.state == State::Idle
+    })
+    .await;
+    assert!(!lease::lease_file(&rig.paths).exists());
+    assert!(rig.send("hello"));
+    until(&mut rig.state, &mut rig.window, answered).await;
+    // Redo and Resume wait for the card in the same way.
+    rig.load().await;
+    let last = rig.state.lines.len() - 1;
+    assert_eq!(rig.state.redo_line_blocked(last), Some(PICTURE_LOADED));
+    assert_eq!(rig.state.resume_blocked(), Some(PICTURE_LOADED));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_picture_being_made_refuses_send_with_the_reason() {
+    let slow = FakeEngine::new().step_delay(Duration::from_millis(200));
+    let mut rig = rig(slow).await;
+    rig.state.image.input = "a fox".into();
+    let action = Action::Image(ImageAction::Send);
+    rig.window.perform(&mut rig.state, action);
+    until(&mut rig.state, &mut rig.window, |s| {
+        s.image.status.state == State::Working
+    })
+    .await;
+    rig.state.input = "hello".into();
+    assert!(rig.state.submit().is_none());
+    assert_eq!(rig.state.input, "hello");
+    assert_eq!(
+        rig.state.chat_send_blocked().as_deref(),
+        Some(PICTURE_RUNNING)
+    );
+    // The picture was not cancelled.
+    assert_eq!(rig.images().status().state, State::Working);
+    rig.images().stop();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_nothing_loaded_the_message_is_sent_at_once() {
+    let mut rig = rig(FakeEngine::new()).await;
+    assert!(rig.send("hello"));
+    assert!(rig.state.streaming.is_some());
+    assert!(rig.state.input.is_empty());
+}

@@ -1,0 +1,37 @@
+[package]
+name = "slimllm-mcp"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+audio = ["dep:slimllm-audio", "dep:slimllm-sound", "slimllm-audio/candle"]
+voice = ["dep:slimllm-voice"]
+
+[dependencies]
+slimllm-core = { path = "../slimllm-core" }
+slimllm-audio = { path = "../slimllm-audio", optional = true, default-features = false }
+slimllm-sound = { path = "../slimllm-sound", optional = true }
+slimllm-voice = { path = "../slimllm-voice", optional = true }
+slimllm-image = { path = "../slimllm-image" }
+rmcp.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+# 14.2 part (c): writes a tiny PyTorch file for audio_convert_models (already a dependency of slimllm-audio).
+zip.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+reqwest.workspace = true
+
+[dev-dependencies]
+mock-engine = { path = "../mock-engine" }
+tempfile.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+# 14.2 part (c): writes a tiny PyTorch file for audio_convert_models (already a dependency of slimllm-audio).
+zip.workspace = true

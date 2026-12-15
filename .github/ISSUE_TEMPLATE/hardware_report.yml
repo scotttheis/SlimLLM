@@ -1,0 +1,53 @@
+name: Hardware report
+description: Tell us how SlimLLM runs on your graphics card.
+labels: ["hardware"]
+body:
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and its memory
+      placeholder: "for example RTX 4070 12 GB"
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: NVIDIA driver version
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SlimLLM version
+      placeholder: "for example 1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: features
+    attributes:
+      label: What did you try?
+      multiple: true
+      options:
+        - Chat
+        - Images (picture engine and model)
+        - Audio (audiobook narration)
+        - Voice
+        - Other
+  - type: textarea
+    id: results
+    attributes:
+      label: Results
+      description: "For example: first chat answer took 3 s; a picture took about 20 s; the model used 9 GB of graphics memory. Say how you measured it, if you can."
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Problems, warnings or workarounds.

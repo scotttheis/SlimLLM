@@ -1,0 +1,38 @@
+[package]
+name = "slimllm-cli"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["audio", "voice"]
+# The Audio tool (Phase 9). Without it the build has no candle and no `slimllm audio` command.
+# Its engines use CUDA: building needs the CUDA toolkit and the Visual Studio C++ tools
+# (see .cargo/config.toml).
+audio = ["dep:slimllm-audio", "slimllm-audio/candle", "slimllm-gui/audio", "slimllm-mcp/audio"]
+# Speech in and out (Phase 8; engines arrive in tasks 8.21-8.26). Off = nothing of Voice is built.
+voice = ["dep:slimllm-voice", "slimllm-gui/voice", "slimllm-mcp/voice"]
+
+[[bin]]
+name = "slimllm"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+slimllm-core = { path = "../slimllm-core" }
+slimllm-tui = { path = "../slimllm-tui" }
+slimllm-gui = { path = "../slimllm-gui", default-features = false }
+slimllm-mcp = { path = "../slimllm-mcp" }
+slimllm-image = { path = "../slimllm-image" }
+slimllm-audio = { path = "../slimllm-audio", optional = true, default-features = false }
+slimllm-voice = { path = "../slimllm-voice", optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
+rmcp.workspace = true

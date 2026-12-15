@@ -1,0 +1,9 @@
+/target/
+/models/
+/vendor/llama.cpp/build/
+/vendor/llama.cpp-bin/
+*.db
+.env
+/config/slimllm.toml
+/.worktrees/
+/dist/

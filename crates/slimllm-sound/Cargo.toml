@@ -1,0 +1,19 @@
+[package]
+name = "slimllm-sound"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+cpal.workspace = true
+rubato.workspace = true
+hound.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
