@@ -81,7 +81,7 @@ pub enum VoiceCommand {
 
 pub fn run(ctx: &Ctx, args: VoiceArgs) -> anyhow::Result<()> {
     let data = ctx.paths.data_dir();
-    let models_dir = ctx.config.voice.resolve_models_dir(data);
+    let models_dir = ctx.config.voice.resolve_models_dir(ctx.paths.install_dir());
     let voices_dir = ctx.config.voice.resolve_voices_dir(data);
     let places = Places::load(data);
     match args.command {

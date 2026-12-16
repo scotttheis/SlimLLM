@@ -24,7 +24,7 @@ the book and narration tools. Audio appears when the build has the `audio` featu
 ## Files
 
 - `[audio] models_dir` contains the speech model folders. If unset, it is
-  `<data dir>/audio/models`.
+  `<install dir>/audio/models`; on a fresh Windows GUI start, this is the folder chosen for engines and models.
 - `[audio] voices_dir` defaults to `<data dir>/audio/voices`. Narrator settings are in
   `<data dir>/audio/narrators.json`.
 - `[audio] books_dir` defaults to `<data dir>/audio/books`. Each saved book is a folder with

@@ -129,7 +129,7 @@ fn real_audio_models_have_no_doctor_failures() {
         .expect("the real config path should be available");
     let config = Config::from_file(&real_config).expect("the real config should be readable");
     let real_paths = AppPaths::resolve(&config).expect("the real paths should resolve");
-    let audio_models = config.audio.resolve_models_dir(real_paths.data_dir());
+    let audio_models = config.audio.resolve_models_dir(real_paths.install_dir());
 
     // Doctor normally probes the data folder by writing a temporary file. Keep that probe and
     // any stale-lease cleanup inside the test tempdir while reading the configured models.
@@ -194,7 +194,7 @@ fn healthy_setup_passes() {
     for line in [
         "[OK  ] config",
         "[OK  ] models: 1 model(s)",
-        "mock-engine 1.0.0",
+        "mock-engine 1.0.1",
         "is writable",
         "is free",
         "this computer only",

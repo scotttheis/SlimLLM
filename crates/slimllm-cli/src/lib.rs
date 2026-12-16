@@ -24,7 +24,7 @@ mod token;
 #[cfg(feature = "voice")]
 mod voice_cmd;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use clap::{Parser, Subcommand};
@@ -166,7 +166,7 @@ fn open_error_log(config: Option<&Config>) {
 }
 
 fn execute(command: Command, config_path: Option<PathBuf>) -> anyhow::Result<()> {
-    let config = match Config::load(config_path.as_deref()) {
+    let mut config = match Config::load(config_path.as_deref()) {
         Ok(config) => config,
         Err(error) => {
             open_error_log(None);
@@ -178,6 +178,35 @@ fn execute(command: Command, config_path: Option<PathBuf>) -> anyhow::Result<()>
             return Err(anyhow::Error::new(error).context("cannot load the config"));
         }
     };
+    let install_prompt = if cfg!(target_os = "windows")
+        && matches!(&command, Command::Gui { .. })
+        && config.paths.install_dir.is_none()
+    {
+        let paths = AppPaths::resolve(&config)?;
+        let file = slimllm_core::config::config_file_path(config_path.as_deref());
+        let program_dir = std::env::current_exe()?
+            .parent()
+            .map(PathBuf::from)
+            .context("cannot find the app folder")?;
+        let fresh =
+            is_fresh_packaged_install(&config, file.as_deref(), &program_dir, paths.data_dir());
+        if fresh {
+            Some((
+                file.context("cannot find where SlimLLM saves its settings")?,
+                program_dir,
+            ))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some((file, program_dir)) = install_prompt {
+        let install_dir =
+            slimllm_gui::choose_install_location(&program_dir).map_err(anyhow::Error::msg)?;
+        slimllm_core::config::save_install_dir(&file, &install_dir)?;
+        config.paths.install_dir = Some(install_dir);
+    }
     open_error_log(Some(&config));
     let paths = AppPaths::resolve(&config)?;
     if let Command::Errors { lines } = command {
@@ -272,6 +301,18 @@ fn execute(command: Command, config_path: Option<PathBuf>) -> anyhow::Result<()>
     })
 }
 
+fn is_fresh_packaged_install(
+    config: &Config,
+    config_file: Option<&Path>,
+    program_dir: &Path,
+    data_dir: &Path,
+) -> bool {
+    config.paths.install_dir.is_none()
+        && program_dir.join("INSTALL.txt").is_file()
+        && config_file.is_some_and(|path| !path.exists())
+        && !data_dir.exists()
+}
+
 /// Resolves when the terminal window is closed (Windows) or hangs up (Unix).
 async fn console_closed() {
     #[cfg(windows)]
@@ -353,9 +394,13 @@ fn gui(
         voice: Some(slimllm_gui::voice_backend::VoiceOptions {
             config: ctx.config.voice.clone(),
             data_dir: ctx.paths.data_dir().to_path_buf(),
-            factory: std::sync::Arc::new(slimllm_voice::engines::RealFactory::new(
-                ctx.paths.data_dir(),
-            )),
+            install_dir: ctx.paths.install_dir().to_path_buf(),
+            factory: std::sync::Arc::new(
+                slimllm_voice::engines::RealFactory::new_with_install_dir(
+                    ctx.paths.data_dir(),
+                    ctx.paths.install_dir(),
+                ),
+            ),
             config_path: slimllm_core::config::config_file_path(ctx.config_path.as_deref()),
             encoder: slimllm_voice::encoder::real_encoder(ctx.paths.data_dir()),
         }),
@@ -377,7 +422,10 @@ fn audio_gui_options(ctx: &Ctx) -> anyhow::Result<slimllm_gui::audio_backend::Au
     Ok(slimllm_gui::audio_backend::AudioOptions {
         config: ctx.config.audio.clone(),
         paths: ctx.paths.clone(),
-        factory: std::sync::Arc::new(RealFactory::new(ctx.paths.data_dir())),
+        factory: std::sync::Arc::new(RealFactory::new_with_install_dir(
+            ctx.paths.data_dir(),
+            ctx.paths.install_dir(),
+        )),
         host: std::sync::Arc::new(SlimHost {
             config: ctx.config.clone(),
             config_path: ctx.config_path.clone(),
@@ -387,4 +435,65 @@ fn audio_gui_options(ctx: &Ctx) -> anyhow::Result<slimllm_gui::audio_backend::Au
         probe: std::sync::Arc::new(NvidiaSmi),
         clock: std::sync::Arc::new(TokioClock),
     })
+}
+
+#[cfg(test)]
+mod install_location_tests {
+    use std::fs;
+
+    use super::{Config, is_fresh_packaged_install};
+
+    #[test]
+    fn first_run_choice_is_only_for_a_fresh_packaged_install() {
+        let temp = tempfile::tempdir().unwrap();
+        let program_dir = temp.path().join("program");
+        let data_dir = temp.path().join("data");
+        let config_file = temp.path().join("config").join("slimllm.toml");
+        fs::create_dir_all(&program_dir).unwrap();
+        fs::write(program_dir.join("INSTALL.txt"), "packaged").unwrap();
+        let mut config = Config::default();
+
+        assert!(is_fresh_packaged_install(
+            &config,
+            Some(&config_file),
+            &program_dir,
+            &data_dir
+        ));
+
+        fs::create_dir_all(config_file.parent().unwrap()).unwrap();
+        fs::write(&config_file, "config_version = 1\n").unwrap();
+        assert!(!is_fresh_packaged_install(
+            &config,
+            Some(&config_file),
+            &program_dir,
+            &data_dir
+        ));
+        fs::remove_file(&config_file).unwrap();
+
+        fs::create_dir_all(&data_dir).unwrap();
+        assert!(!is_fresh_packaged_install(
+            &config,
+            Some(&config_file),
+            &program_dir,
+            &data_dir
+        ));
+        fs::remove_dir(&data_dir).unwrap();
+
+        config.paths.install_dir = Some(temp.path().join("chosen").to_path_buf());
+        assert!(!is_fresh_packaged_install(
+            &config,
+            Some(&config_file),
+            &program_dir,
+            &data_dir
+        ));
+
+        config.paths.install_dir = None;
+        fs::remove_file(program_dir.join("INSTALL.txt")).unwrap();
+        assert!(!is_fresh_packaged_install(
+            &config,
+            Some(&config_file),
+            &program_dir,
+            &data_dir
+        ));
+    }
 }

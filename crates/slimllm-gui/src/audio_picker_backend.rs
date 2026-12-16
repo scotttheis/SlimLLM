@@ -23,7 +23,7 @@ impl AudioBackend {
     }
 
     fn models_dir(&self) -> std::path::PathBuf {
-        self.config.resolve_models_dir(self.paths.data_dir())
+        self.config.resolve_models_dir(self.paths.install_dir())
     }
 
     /// The fresh lists sent back after anything the picker changed.
@@ -155,6 +155,7 @@ struct ListSource {
     factory: std::sync::Arc<dyn slimllm_audio::EngineFactory>,
     config: slimllm_core::audio_config::AudioConfig,
     data_dir: std::path::PathBuf,
+    install_dir: std::path::PathBuf,
 }
 
 impl ListSource {
@@ -163,6 +164,7 @@ impl ListSource {
             factory: std::sync::Arc::clone(&backend.factory),
             config: backend.config.clone(),
             data_dir: backend.paths.data_dir().to_path_buf(),
+            install_dir: backend.paths.install_dir().to_path_buf(),
         }
     }
 
@@ -171,7 +173,7 @@ impl ListSource {
             message,
             needs_sign_in,
             catalog: install::catalog(
-                &self.config.resolve_models_dir(&self.data_dir),
+                &self.config.resolve_models_dir(&self.install_dir),
                 &self.data_dir,
             ),
             installed: self.factory.installed(&self.config),

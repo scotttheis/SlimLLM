@@ -185,12 +185,11 @@ impl Images {
                 && held.pid != std::process::id()
                 && held.child_pid.is_some()
         };
-        // The cheap read first: checking that the owner still runs asks the system.
-        lease::read_lease(&self.paths).is_some_and(|held| foreign(&held))
-            && matches!(
-                lease::check_lease(&self.paths),
-                LeaseCheck::Held(held) if foreign(&held)
-            )
+        match lease::check_lease(&self.paths) {
+            LeaseCheck::Held(held) => foreign(&held),
+            LeaseCheck::Unavailable => true,
+            LeaseCheck::Free | LeaseCheck::Stale(_) => false,
+        }
     }
 
     /// Stops the engine and gives the GPU back; waits until done.
@@ -299,11 +298,13 @@ impl Images {
 
     /// Another living program holds the Images lease and a turn of `id` is still running.
     fn made_by_another_program(&self, id: &str) -> bool {
-        let other = matches!(
-            lease::check_lease(&self.paths),
-            LeaseCheck::Held(held) if held.owner == lease::Owner::Images.as_str()
-                && held.pid != std::process::id()
-        );
+        let other = match lease::check_lease(&self.paths) {
+            LeaseCheck::Held(held) => {
+                held.owner == lease::Owner::Images.as_str() && held.pid != std::process::id()
+            }
+            LeaseCheck::Unavailable => true,
+            LeaseCheck::Free | LeaseCheck::Stale(_) => false,
+        };
         other
             && self.handle.store.open(id, &|_| true, true).is_ok_and(|c| {
                 c.turns
@@ -313,9 +314,10 @@ impl Images {
     }
 
     fn lease_alive(&self) -> bool {
-        matches!(
-            lease::check_lease(&self.paths),
-            LeaseCheck::Held(held) if held.owner == lease::Owner::Images.as_str()
-        )
+        match lease::check_lease(&self.paths) {
+            LeaseCheck::Held(held) => held.owner == lease::Owner::Images.as_str(),
+            LeaseCheck::Unavailable => true,
+            LeaseCheck::Free | LeaseCheck::Stale(_) => false,
+        }
     }
 }

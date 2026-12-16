@@ -47,9 +47,12 @@ pub struct VoicePrepareParams {
 
 /// The real engines (Pocket TTS, Moonshine, cpal) and the cloning encoder.
 #[must_use]
-pub fn real_voice_options(data_dir: &Path) -> VoiceToolOptions {
+pub fn real_voice_options(data_dir: &Path, install_dir: &Path) -> VoiceToolOptions {
     VoiceToolOptions {
-        factory: Arc::new(slimllm_voice::engines::RealFactory::new(data_dir)),
+        factory: Arc::new(slimllm_voice::engines::RealFactory::new_with_install_dir(
+            data_dir,
+            install_dir,
+        )),
         encoder: slimllm_voice::encoder::real_encoder(data_dir),
         cloning_revision: slimllm_voice::encoder::cloning_revision(),
     }

@@ -437,6 +437,7 @@ fn closing_the_window_stops_the_runtime_and_frees_the_engines() {
     let options = VoiceOptions {
         config,
         data_dir: std::env::temp_dir(),
+        install_dir: std::env::temp_dir(),
         factory: Arc::new(FakeFactory::new()),
         config_path: None,
         encoder: Arc::new(|_: &std::path::Path| Err("no encoder in this test".into())),

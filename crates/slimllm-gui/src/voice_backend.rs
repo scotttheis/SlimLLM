@@ -19,6 +19,7 @@ use crate::voice_state::VoiceCommand;
 pub struct VoiceOptions {
     pub config: VoiceConfig,
     pub data_dir: PathBuf,
+    pub install_dir: PathBuf,
     pub factory: Arc<dyn EngineFactory>,
     /// The configuration file the chosen samples folder is saved in.
     pub config_path: Option<PathBuf>,
@@ -61,7 +62,7 @@ impl VoiceBackend {
     /// models or opening the microphone.
     pub fn setup_state(&self, state: &mut GuiState) {
         let config = &self.options.config;
-        let models = config.resolve_models_dir(&self.options.data_dir);
+        let models = config.resolve_models_dir(&self.options.install_dir);
         let voices_dir = config.resolve_voices_dir(&self.options.data_dir);
         let places = slimllm_core::models::places::Places::load(&self.options.data_dir);
         state.voice.available = true;

@@ -261,7 +261,7 @@ impl AudioRuntime {
         paths: &AppPaths,
         source: PathBuf,
     ) -> Result<Value, String> {
-        let models_dir = config.audio.resolve_models_dir(paths.data_dir());
+        let models_dir = config.audio.resolve_models_dir(paths.install_dir());
         {
             let mut state = self.state.lock().await;
             if state.starting

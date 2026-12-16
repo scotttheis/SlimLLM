@@ -37,10 +37,10 @@ pub fn server_file_name() -> &'static str {
     }
 }
 
-/// `<data>/engine`.
+/// `<install>/engine`.
 #[must_use]
 pub fn engine_root(paths: &AppPaths) -> PathBuf {
-    paths.data_dir().join("engine")
+    paths.install_dir().join("engine")
 }
 
 /// Where the pinned engine is (or would be) installed.

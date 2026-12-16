@@ -291,6 +291,7 @@ impl SlimServer {
                     && Owner::from_str(&held.owner) == Some(Owner::Images)
             }
             LeaseCheck::Stale(_) => false,
+            LeaseCheck::Unavailable => false,
         };
         // Our own engine is always stopped by its worker, forced or not.
         if own {

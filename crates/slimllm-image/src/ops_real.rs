@@ -37,7 +37,7 @@ impl Images {
     ) -> Result<ImageDeps> {
         let models_dir = config
             .images
-            .models_dir(paths.models_dir(), paths.data_dir());
+            .models_dir(paths.models_dir(), paths.install_dir());
         let exe_dir = exe.parent().map(PathBuf::from).unwrap_or_default();
         let parts = parts();
         Catalog::built_in()?;
@@ -54,6 +54,7 @@ impl Images {
             paths.data_dir().to_path_buf(),
             paths.logs_dir().join("image-engine.log"),
         );
+        let install_dir = paths.install_dir().to_path_buf();
         let setup_exe_dir = exe_dir.clone();
         let default_dir = paths.models_dir().join("Image");
         let images_dir = models_dir.clone();
@@ -72,12 +73,12 @@ impl Images {
                 data_dir: data_dir.clone(),
                 log_file: log_file.clone(),
                 exe_dir: setup_exe_dir.clone(),
-                cuda_dir: installed_cuda(&data_dir, parts),
+                cuda_dir: installed_cuda(&install_dir, parts),
             })
         };
-        let data_dir = paths.data_dir().to_path_buf();
+        let install_dir = paths.install_dir().to_path_buf();
         let cuda_ok: CudaCheck = Arc::new(move || {
-            let status = audio_gpu_status(&data_dir, parts, &this_platform());
+            let status = audio_gpu_status(&install_dir, parts, &this_platform());
             if status.source == CudaSource::Missing {
                 Err(status.missing.join(", "))
             } else {

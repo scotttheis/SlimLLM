@@ -20,14 +20,28 @@ use crate::vad::SileroVad;
 
 pub struct RealFactory {
     data_dir: PathBuf,
+    install_dir: PathBuf,
 }
 
 impl RealFactory {
-    /// `data_dir` is the app's data folder; `[voice] models_dir` and `voices_dir` default to
-    /// folders under it.
+    /// Keeps voice models and user data under one folder; use `new_with_install_dir` to separate them.
     pub fn new(data_dir: impl Into<PathBuf>) -> Self {
+        let data_dir = data_dir.into();
+        Self {
+            install_dir: data_dir.clone(),
+            data_dir,
+        }
+    }
+
+    /// Keeps voice recordings and generated files in `data_dir`; model downloads use
+    /// `install_dir`.
+    pub fn new_with_install_dir(
+        data_dir: impl Into<PathBuf>,
+        install_dir: impl Into<PathBuf>,
+    ) -> Self {
         Self {
             data_dir: data_dir.into(),
+            install_dir: install_dir.into(),
         }
     }
 }
@@ -40,7 +54,7 @@ impl RealFactory {
             .model(id)
             .ok_or_else(|| VoiceError::Manifest(format!("{id} is not listed")))?;
         let places = Places::load(&self.data_dir);
-        Ok(spec.model_dir(&config.resolve_models_dir(&self.data_dir), &places))
+        Ok(spec.model_dir(&config.resolve_models_dir(&self.install_dir), &places))
     }
 }
 

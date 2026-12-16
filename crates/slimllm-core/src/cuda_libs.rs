@@ -1,7 +1,7 @@
 //! NVIDIA's CUDA libraries that `slimllm.exe` loads only when Audio first uses the GPU
 //! (`/DELAYLOAD` in `crates/slimllm-cli/build.rs`, task 18.1). If one is missing at that
 //! moment Windows ends the program, so Audio asks [`missing`] first and says what is wrong.
-//! When setup installed NVIDIA's libraries into the data folder (task 18.5), they are loaded
+//! When setup installed NVIDIA's libraries into the install folder (task 18.5), they are loaded
 //! from there first, by full path; the delay-load then finds them already loaded by name.
 
 use std::path::Path;
@@ -10,18 +10,18 @@ use std::path::Path;
 /// library, `cudart64_12.dll`, is loaded at start and ships beside the program.
 pub const DELAY_LOADED: [&str; 3] = ["nvcuda.dll", "cublas64_12.dll", "curand64_10.dll"];
 
-/// The libraries Windows cannot load. `data_dir` is SlimLLM's data folder: its installed copy
+/// The libraries Windows cannot load. `install_dir` is the folder for engines and models: its installed copy
 /// (`setup::installed_cuda`) wins over the usual places (the program's folder, System32,
 /// PATH). Each one found stays loaded, so the later delay-load uses the same file.
 /// Empty on other systems, where these libraries are linked normally.
 #[must_use]
-pub fn missing(data_dir: &Path) -> Vec<&'static str> {
+pub fn missing(install_dir: &Path) -> Vec<&'static str> {
     #[cfg(windows)]
     {
         use windows::Win32::System::LibraryLoader::LoadLibraryW;
         use windows::core::HSTRING;
         let parts = crate::setup::parts();
-        if let Some(dir) = crate::setup::installed_cuda(data_dir, parts) {
+        if let Some(dir) = crate::setup::installed_cuda(install_dir, parts) {
             preload(&dir, &parts.cuda.files);
         }
         DELAY_LOADED
@@ -34,7 +34,7 @@ pub fn missing(data_dir: &Path) -> Vec<&'static str> {
     }
     #[cfg(not(windows))]
     {
-        let _ = data_dir;
+        let _ = install_dir;
         Vec::new()
     }
 }
@@ -62,8 +62,8 @@ fn preload(dir: &Path, files: &[String]) {
 }
 
 /// `missing` as a plain-words error for Audio, or `Ok` when every library is there.
-pub fn check(data_dir: &Path) -> Result<(), String> {
-    let missing = missing(data_dir);
+pub fn check(install_dir: &Path) -> Result<(), String> {
+    let missing = missing(install_dir);
     if missing.is_empty() {
         return Ok(());
     }

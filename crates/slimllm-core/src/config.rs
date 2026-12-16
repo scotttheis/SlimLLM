@@ -148,10 +148,13 @@ impl Default for Config {
     }
 }
 
-/// Optional override for SlimLLM's own files (logs, chats, key file, presets INI).
+/// Optional overrides for SlimLLM's user data and large downloaded files.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PathsConfig {
+    /// Folder for downloaded engines and models. Defaults to `data_dir`.
+    pub install_dir: Option<PathBuf>,
+    /// Folder for logs, chats, pictures and other user data.
     pub data_dir: Option<PathBuf>,
 }
 
@@ -304,6 +307,48 @@ pub fn save_default_profile(path: &Path, profile: &ProfileConfig) -> Result<()> 
         .map_err(|error| Error::Message(format!("cannot write the config: {error}")))?;
     // Rewriting drops the user's comments and layout, so the first rewrite keeps the
     // original next to it (Rule 11: never lose user config).
+    let backup = path.with_extension("toml.orig");
+    if !text.is_empty() && !backup.exists() {
+        fs::write(&backup, &text)?;
+    }
+    fs::write(path, out)?;
+    Ok(())
+}
+
+/// Saves the folder for engines and models while keeping every other config setting.
+pub fn save_install_dir(path: &Path, install_dir: &Path) -> Result<()> {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(source) => {
+            return Err(Error::ConfigFileRead {
+                path: path.to_path_buf(),
+                source,
+            });
+        }
+    };
+    let mut table: toml::Table = toml::from_str(&text)
+        .map_err(|error| Error::Message(format!("invalid configuration TOML: {error}")))?;
+    table
+        .entry("config_version")
+        .or_insert(toml::Value::Integer(SUPPORTED_CONFIG_VERSION));
+    let paths = table
+        .entry("paths")
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+    let Some(paths) = paths.as_table_mut() else {
+        return Err(Error::Message(
+            "invalid configuration: [paths] must be a table".into(),
+        ));
+    };
+    paths.insert(
+        "install_dir".into(),
+        toml::Value::String(install_dir.to_string_lossy().into_owned()),
+    );
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let out = toml::to_string_pretty(&table)
+        .map_err(|error| Error::Message(format!("cannot write the config: {error}")))?;
     let backup = path.with_extension("toml.orig");
     if !text.is_empty() && !backup.exists() {
         fs::write(&backup, &text)?;

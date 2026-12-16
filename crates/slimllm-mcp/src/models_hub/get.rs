@@ -151,12 +151,20 @@ impl Hub {
     }
 
     pub(super) fn models_folder(&self, kind: Kind) -> PathBuf {
-        let data = self.paths.data_dir();
         match kind {
-            Kind::Audio => self.config.audio.resolve_models_dir(data),
-            Kind::Voice => self.config.voice.resolve_models_dir(data),
+            Kind::Audio => self
+                .config
+                .audio
+                .resolve_models_dir(self.paths.install_dir()),
+            Kind::Voice => self
+                .config
+                .voice
+                .resolve_models_dir(self.paths.install_dir()),
             Kind::Chat => self.paths.models_dir().to_path_buf(),
-            Kind::Image => self.config.images.models_dir(self.paths.models_dir(), data),
+            Kind::Image => self
+                .config
+                .images
+                .models_dir(self.paths.models_dir(), self.paths.install_dir()),
         }
     }
 

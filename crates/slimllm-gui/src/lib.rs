@@ -95,6 +95,7 @@ mod image_state;
 mod image_state_tests;
 mod image_upscale;
 mod image_view;
+mod install_location;
 mod markdown;
 mod model_rows;
 mod models;
@@ -253,3 +254,4 @@ pub use slimllm_core::config::LoadMode;
 
 mod gui_app;
 pub use gui_app::run;
+pub use install_location::choose_install_location;

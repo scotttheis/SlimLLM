@@ -3,7 +3,7 @@
 //! lives in core because `control::start` and `serve` must refuse; taking and giving back is
 //! in `slimllm_core::engine::handoff`.
 
-use std::fs;
+use std::fs::{self, File, OpenOptions};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -127,6 +127,11 @@ pub fn lease_file(paths: &AppPaths) -> PathBuf {
 
 /// Writes the lease atomically (temp file, then rename).
 pub fn write_lease(paths: &AppPaths, lease: &Lease) -> Result<()> {
+    let _guard = acquire_lease_lock(paths)?;
+    write_lease_locked(paths, lease)
+}
+
+fn write_lease_locked(paths: &AppPaths, lease: &Lease) -> Result<()> {
     let path = lease_file(paths);
     let tmp = path.with_extension("json.tmp");
     let text = serde_json::to_string_pretty(lease)
@@ -140,6 +145,12 @@ pub fn write_lease(paths: &AppPaths, lease: &Lease) -> Result<()> {
 /// cannot both win. The file appears complete (temp file, then a hard link), never half
 /// written; a reader would treat a half-written file as stale and remove it.
 pub fn claim_lease(paths: &AppPaths, lease: &Lease) -> Result<()> {
+    let _guard = acquire_lease_lock(paths)?;
+    if let LeaseCheck::Held(held) =
+        check_lease_locked(paths, &|pid, name| process::is_running_as(pid, name))
+    {
+        return Err(Error::Message(refusal_message(&held)));
+    }
     let path = lease_file(paths);
     let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
     let text = serde_json::to_string_pretty(lease)
@@ -151,24 +162,57 @@ pub fn claim_lease(paths: &AppPaths, lease: &Lease) -> Result<()> {
     let linked = fs::hard_link(&tmp, &path);
     let result = match linked {
         Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Err(held_error(paths)),
-        // A file system without hard links: check, then rename (a small race remains there).
-        Err(_) if path.exists() => Err(held_error(paths)),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err(claim_conflict_error(paths))
+        }
+        // A file system without hard links: other SlimLLM processes hold the same lock, so
+        // only an external or older writer can race this final existence check.
+        Err(_) if path.exists() => Err(claim_conflict_error(paths)),
         Err(_) => fs::rename(&tmp, &path).map_err(write_error),
     };
     super::state::remove_file_if_present(&tmp);
     result
 }
 
-fn held_error(paths: &AppPaths) -> Error {
-    match read_lease(paths) {
-        Some(held) => Error::Message(refusal_message(&held)),
-        None => Error::Message("another program took the GPU at the same moment; try again".into()),
+fn claim_conflict_error(paths: &AppPaths) -> Error {
+    match check_lease_locked(paths, &|pid, name| process::is_running_as(pid, name)) {
+        LeaseCheck::Held(held) => Error::Message(refusal_message(&held)),
+        LeaseCheck::Free | LeaseCheck::Stale(_) | LeaseCheck::Unavailable => {
+            Error::Message("another program took the GPU at the same moment; try again".into())
+        }
     }
 }
 
 pub fn remove_lease(paths: &AppPaths) {
+    match acquire_lease_lock(paths) {
+        Ok(_guard) => remove_lease_locked(paths),
+        Err(error) => tracing::error!(%error, "could not lock the GPU lease for removal"),
+    }
+}
+
+fn remove_lease_locked(paths: &AppPaths) {
     super::state::remove_file_if_present(&lease_file(paths));
+}
+
+/// The lock file is persistent so every process locks the same file, even when the lease
+/// itself is removed and recreated. The OS releases the lock automatically if a process exits.
+fn acquire_lease_lock(paths: &AppPaths) -> Result<File> {
+    let path = lease_file(paths).with_file_name("gpu_lease.lock");
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| {
+            Error::Message(format!("cannot create '{}': {error}", parent.display()))
+        })?;
+    }
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(&path)
+        .map_err(|error| Error::Message(format!("cannot open '{}': {error}", path.display())))?;
+    file.lock()
+        .map_err(|error| Error::Message(format!("cannot lock '{}': {error}", path.display())))?;
+    Ok(file)
 }
 
 /// What the lease file says.
@@ -181,6 +225,8 @@ pub enum LeaseCheck {
     /// The owner is gone: the file is already removed. The old lease says whether the chat
     /// engine was running before the owner took the GPU.
     Stale(Option<Lease>),
+    /// The lease could not be checked safely, so GPU operations must stop.
+    Unavailable,
 }
 
 /// The lease if its owner is still running. A lease whose process is gone (or unreadable)
@@ -189,6 +235,7 @@ pub enum LeaseCheck {
 pub fn read_lease(paths: &AppPaths) -> Option<Lease> {
     match check_lease(paths) {
         LeaseCheck::Held(lease) => Some(lease),
+        LeaseCheck::Unavailable => Some(unavailable_lease()),
         LeaseCheck::Free | LeaseCheck::Stale(_) => None,
     }
 }
@@ -200,8 +247,24 @@ pub fn check_lease(paths: &AppPaths) -> LeaseCheck {
 
 /// [`check_lease`] with the liveness check of the owner supplied (tests use a fake).
 pub fn check_lease_with(paths: &AppPaths, alive: &dyn Fn(u32, Option<&str>) -> bool) -> LeaseCheck {
-    let Ok(text) = fs::read_to_string(lease_file(paths)) else {
-        return LeaseCheck::Free;
+    let _guard = match acquire_lease_lock(paths) {
+        Ok(guard) => guard,
+        Err(error) => {
+            tracing::error!(%error, "could not check the GPU lease; refusing GPU access");
+            return LeaseCheck::Unavailable;
+        }
+    };
+    check_lease_locked(paths, alive)
+}
+
+fn check_lease_locked(paths: &AppPaths, alive: &dyn Fn(u32, Option<&str>) -> bool) -> LeaseCheck {
+    let text = match fs::read_to_string(lease_file(paths)) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return LeaseCheck::Free,
+        Err(error) => {
+            tracing::error!(%error, "could not read the GPU lease; refusing GPU access");
+            return LeaseCheck::Unavailable;
+        }
     };
     match serde_json::from_str::<Lease>(&text) {
         Ok(lease) if alive(lease.pid, lease.pid_name.as_deref()) => LeaseCheck::Held(lease),
@@ -211,14 +274,28 @@ pub fn check_lease_with(paths: &AppPaths, alive: &dyn Fn(u32, Option<&str>) -> b
                 "removed a stale GPU lease: its owner is gone"
             );
             kill_orphan(&lease);
-            remove_lease(paths);
+            remove_lease_locked(paths);
             LeaseCheck::Stale(Some(lease))
         }
         Err(error) => {
             tracing::warn!(%error, "removed an unreadable GPU lease");
-            remove_lease(paths);
+            remove_lease_locked(paths);
             LeaseCheck::Stale(None)
         }
+    }
+}
+
+fn unavailable_lease() -> Lease {
+    Lease {
+        format_version: FORMAT_VERSION,
+        owner: "unavailable".to_string(),
+        pid: 0,
+        pid_name: None,
+        model: "GPU lease could not be checked".to_string(),
+        restart_engine: false,
+        since: 0,
+        child_pid: None,
+        child_name: None,
     }
 }
 
@@ -244,6 +321,7 @@ pub fn read_lease_with(
 ) -> Option<Lease> {
     match check_lease_with(paths, alive) {
         LeaseCheck::Held(lease) => Some(lease),
+        LeaseCheck::Unavailable => Some(unavailable_lease()),
         LeaseCheck::Free | LeaseCheck::Stale(_) => None,
     }
 }
@@ -251,6 +329,10 @@ pub fn read_lease_with(
 /// The text shown when something tries to take the GPU while a tool holds it.
 #[must_use]
 pub fn refusal_message(lease: &Lease) -> String {
+    if lease.owner == "unavailable" {
+        return "Cannot safely check the GPU lease; check access to the SlimLLM data folder."
+            .into();
+    }
     let release = match Owner::from_str(&lease.owner) {
         Some(owner) => format!(
             "Release it in the {} tab or run `{}`.",
@@ -269,9 +351,12 @@ pub fn refusal_message(lease: &Lease) -> String {
 
 /// `Err` with [`refusal_message`] while a living owner holds the lease.
 pub fn ensure_free(paths: &AppPaths) -> Result<()> {
-    match read_lease(paths) {
-        Some(lease) => Err(Error::Message(refusal_message(&lease))),
-        None => Ok(()),
+    match check_lease(paths) {
+        LeaseCheck::Held(lease) => Err(Error::Message(refusal_message(&lease))),
+        LeaseCheck::Unavailable => Err(Error::Message(
+            "cannot check the GPU lease; refusing to start the engine".into(),
+        )),
+        LeaseCheck::Free | LeaseCheck::Stale(_) => Ok(()),
     }
 }
 

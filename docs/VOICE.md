@@ -12,7 +12,7 @@ when `[voice] enabled` is false; that config setting gates Voice CLI and MCP too
 
 ## Turn it on
 
-1. Put the model files in the Voice folder (default `<data folder>/voice/models`): `bash scripts/fetch-voice-models.sh`. Every file is checked against a pinned SHA-256; a file that does not match is never loaded.
+1. Put the model files in the Voice folder (default `<install folder>/voice/models`): `bash scripts/fetch-voice-models.sh`. Every file is checked against a pinned SHA-256; a file that does not match is never loaded.
 2. Make your voices (optional, once): `slimllm voice prepare <folder of .wav clips>`. This needs the gated cloning model (`bash scripts/fetch-voice-models.sh --with-cloning`, with a Hugging Face token that accepted Kyutai's terms; the terms forbid cloning anyone without their consent). The running app never loads the cloning model. Clips of at least 3 s are used; the first 10 s count. Files that are not usable `.wav` files are skipped with a reason.
 3. In the config file set `[voice] enabled = true` to use Voice CLI and MCP tools (and set `models_dir`, `voices_dir` if they are not the defaults). `slimllm doctor` checks the files, the hashes, that a voice exists, and that a microphone and speakers are present. The desktop Chat switch can be used independently of that setting.
 4. Start the desktop app (`slimllm gui`). The **Voice** section is in the right bar, under Tools.

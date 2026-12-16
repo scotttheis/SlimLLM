@@ -154,7 +154,7 @@ pub fn status(config: &Config, paths: &AppPaths) -> SetupStatus {
         engine_download_bytes,
         engine_download_available: !assets.is_empty(),
         runtime_missing: missing_runtime(),
-        audio_gpu: audio_gpu_status(paths.data_dir(), parts, &this_platform()),
+        audio_gpu: audio_gpu_status(paths.install_dir(), parts, &this_platform()),
         models_dir: paths.models_dir().to_path_buf(),
         models_found,
     }

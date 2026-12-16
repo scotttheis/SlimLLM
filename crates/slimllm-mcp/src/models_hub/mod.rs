@@ -101,7 +101,10 @@ impl Hub {
             return Vec::new();
         }
         let data = self.paths.data_dir();
-        let models = self.config.audio.resolve_models_dir(data);
+        let models = self
+            .config
+            .audio
+            .resolve_models_dir(self.paths.install_dir());
         slimllm_audio::hub::hub_entries(&models, data, places)
     }
 
@@ -117,7 +120,10 @@ impl Hub {
             return Vec::new();
         }
         let data = self.paths.data_dir();
-        let models = self.config.voice.resolve_models_dir(data);
+        let models = self
+            .config
+            .voice
+            .resolve_models_dir(self.paths.install_dir());
         slimllm_voice::hub::hub_entries(&models, data, places)
     }
 

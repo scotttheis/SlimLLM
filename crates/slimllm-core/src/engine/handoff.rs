@@ -221,6 +221,11 @@ pub async fn release(
             });
         }
         lease::LeaseCheck::Held(held) => held,
+        lease::LeaseCheck::Unavailable => {
+            return Err(Error::Message(
+                "cannot check the GPU lease; refusing to release it".into(),
+            ));
+        }
     };
     if !is_owned_by(&held, owner) {
         return Ok(ReleaseOutcome::HeldByOther(held));

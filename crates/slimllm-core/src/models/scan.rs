@@ -38,17 +38,17 @@ impl ScanPlaces {
             for (path, label) in [
                 (paths.models_dir().to_path_buf(), OWN_CHAT_MODELS_PLACE),
                 (
-                    config.audio.resolve_models_dir(paths.data_dir()),
+                    config.audio.resolve_models_dir(paths.install_dir()),
                     OWN_MODELS_PLACE,
                 ),
                 (
-                    config.voice.resolve_models_dir(paths.data_dir()),
+                    config.voice.resolve_models_dir(paths.install_dir()),
                     OWN_MODELS_PLACE,
                 ),
                 (
                     config
                         .images
-                        .models_dir(paths.models_dir(), paths.data_dir()),
+                        .models_dir(paths.models_dir(), paths.install_dir()),
                     OWN_MODELS_PLACE,
                 ),
             ] {

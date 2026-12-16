@@ -1,12 +1,12 @@
 # First-run setup
 
-SlimLLM needs two things to chat: the **chat engine** (llama.cpp's `llama-server`) and a **chat model** (a `.gguf` file). On Windows it downloads the engine itself (task 18.1). The app's first-run panel only sets up the engine; a model is chosen and downloaded in the normal Chat model list (task 18.19). Plain-words guide to models: [MODELS.md](MODELS.md).
+SlimLLM needs two things to chat: the **chat engine** (llama.cpp's `llama-server`) and a **chat model** (a `.gguf` file). On a fresh Windows GUI start, SlimLLM asks where to keep downloaded engines and models. It suggests the program folder; you can type or browse to another location. This is saved as `[paths] install_dir`. Chats, pictures, logs and other user data remain in the normal user data folder. Existing installs keep their current paths. On Windows it downloads the engine itself (task 18.1). The first-run panel sets up the engine; a model is chosen and downloaded in the normal Chat model list (task 18.19). Plain-words guide to models: [MODELS.md](MODELS.md).
 
 ## Three ways in, same work
 
 | Where | How |
 |---|---|
-| Desktop app | `slimllm gui`. While the engine is missing (or Windows lacks the Visual C++ runtime), a panel under the top bar says so and has one **Download** button with progress and **Cancel**. **Not now** hides it until the app opens again. It does not ask about models: with no model on this PC, the Chat list already has the one that suits your graphics card selected, and the next click on **Load** downloads it (a models folder you already have is under "Look in another folder…" in that list). When the engine download finishes, the app starts it. |
+| Desktop app | On a fresh Windows run, choose the folder for engines and models once. Then `slimllm gui` shows a panel under the top bar while the engine is missing (or Windows lacks the Visual C++ runtime), with one **Download** button, progress and **Cancel**. **Not now** hides it until the app opens again. A model is chosen in the Chat list; **Load** downloads it (a models folder you already have is under "Look in another folder…"). When the engine download finishes, the app starts it. |
 | Command line | `slimllm setup --status` shows what is missing (models too). `slimllm setup` gets the engine if it is missing and, when the models folder is empty, the starter model that fits the card. `--model small|medium|large|none` picks one; `--audio-gpu` also gets Audio's graphics card libraries (below). Ctrl-C stops; running it again carries on where it stopped. |
 | MCP | `setup_status` (`status.audio_gpu` for Audio's libraries), `setup_install` (`engine`, `model`, `audio_gpu`), `setup_cancel` ([MCP.md](MCP.md)). |
 
@@ -16,16 +16,18 @@ All of it is pinned in `crates/slimllm-core/src/setup/parts.toml` (built into th
 
 | Part | Size | From | Goes to |
 |---|---:|---|---|
-| Chat engine: `llama-b12069-bin-win-cuda-12.4-x64.zip` | 287 MB | github.com/ggml-org/llama.cpp release b12069 (MIT) | `<data>\engine\llama.cpp-b12069\` |
+| Chat engine: `llama-b12069-bin-win-cuda-12.4-x64.zip` | 287 MB | github.com/ggml-org/llama.cpp release b12069 (MIT) | `<install>\engine\llama.cpp-b12069\` |
 | CUDA runtime for the engine: `cudart-llama-bin-win-cuda-12.4-x64.zip` | 391 MB | same release (NVIDIA CUDA EULA) | same folder |
-| Starter model **small**: Qwen3.5 4B Q4_K_M | 3.0 GB | huggingface.co/ggml-org (Apache-2.0) | your models folder |
-| Starter model **medium**: Qwen3 8B Q8_0 | 8.7 GB | same | your models folder |
-| Starter model **large**: Qwen3.6 35B-A3B Q4_K_M | 20.5 GB | same | your models folder |
-| Audio on the graphics card, only when asked: NVIDIA cuBLAS 12.6.0.22 and cuRAND 10.3.7.37 redistributable zips | 459 MB (658 MB unpacked) | developer.download.nvidia.com `compute/cuda/redist` (NVIDIA CUDA EULA) | `<data>\cuda\12.6.0\` |
+| Starter model **small**: Qwen3.5 4B Q4_K_M | 3.0 GB | huggingface.co/ggml-org (Apache-2.0) | `<install>\models\` by default |
+| Starter model **medium**: Qwen3 8B Q8_0 | 8.7 GB | same | `<install>\models\` by default |
+| Starter model **large**: Qwen3.6 35B-A3B Q4_K_M | 20.5 GB | same | `<install>\models\` by default |
+| Audio on the graphics card, only when asked: NVIDIA cuBLAS 12.6.0.22 and cuRAND 10.3.7.37 redistributable zips | 459 MB (658 MB unpacked) | developer.download.nvidia.com `compute/cuda/redist` (NVIDIA CUDA EULA) | `<install>\cuda\12.6.0\` |
 
-Images (pictures) adds three things: the image engine, about 450 MB, downloaded when you press Install on the Images tab (or `slimllm setup --images`); the image model, about 24 GB, is got from the model list like any chat model; and it uses the same NVIDIA libraries as Audio on the graphics card (the row above), so one download serves both. See [IMAGES.md](IMAGES.md).
+`<install>` is the folder selected on a fresh Windows GUI start. If `[paths] install_dir` is unset in older installs or in command-line-only use, it defaults to the data folder (`%LOCALAPPDATA%\slimllm`). `[engine] models_dir`, `[audio] models_dir`, and `[voice] models_dir` can still point to their own folders.
 
-Only `llama-server` and the libraries it loads are unpacked (about 1.2 GB on disk); the other llama.cpp tools are left out and the zip files are deleted afterwards. Everything then works offline. `<data>` is SlimLLM's data folder (Windows: `%LOCALAPPDATA%\slimllm`).
+Images (pictures) adds three things: the image engine, about 450 MB, downloaded into `<install>\engine\` when you press Install on the Images tab (or `slimllm setup --images`); the image model, about 24 GB, is got from the model list like any chat model; and it uses the same NVIDIA libraries as Audio on the graphics card (the row above), so one download serves both. See [IMAGES.md](IMAGES.md).
+
+Only `llama-server` and the libraries it loads are unpacked (about 1.2 GB on disk); the other llama.cpp tools are left out and the zip files are deleted afterwards. Everything then works offline. `<data>` holds chats, pictures, logs and settings (Windows: `%LOCALAPPDATA%\slimllm`); `<install>` holds downloaded engines and models.
 
 The recommendation reads the card's memory with `nvidia-smi`: 6 GB or more gets small, 12 GB medium, 24 GB large.
 

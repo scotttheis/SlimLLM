@@ -23,7 +23,7 @@ fn version_flag_prints_binary_name_and_package_version() {
 
     assert!(output.status.success());
     let version = String::from_utf8_lossy(&output.stdout);
-    assert!(version.contains("slimllm 1.0.0"), "{version}");
+    assert!(version.contains("slimllm 1.0.1"), "{version}");
 }
 
 #[test]

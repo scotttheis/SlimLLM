@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{Config, ProfileConfig, resolve_config_path};
+use super::{Config, ProfileConfig, resolve_config_path, save_install_dir};
 
 #[test]
 fn missing_fields_use_defaults() {
@@ -25,8 +25,47 @@ fn missing_fields_use_defaults() {
     assert_eq!(config.engine.idle_sleep_secs, 45);
     assert_eq!(config.engine.startup_timeout_secs, 120);
     assert!(config.engine.extra_args.is_empty());
+    assert_eq!(config.paths.install_dir, None);
     assert_eq!(config.paths.data_dir, None);
     assert_eq!(config.profiles, vec![ProfileConfig::default_profile()]);
+}
+
+#[test]
+fn save_install_dir_preserves_settings_and_the_first_backup() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("slimllm.toml");
+    let data_dir = dir.path().join("user data");
+    let first_install_dir = dir.path().join("first install");
+    let second_install_dir = dir.path().join("second install");
+    let original = format!(
+        "config_version = 1\n\n[paths]\ndata_dir = {:?}\n\n[engine]\nport = 8181\n",
+        data_dir.to_string_lossy()
+    );
+    fs::write(&path, &original).unwrap();
+
+    save_install_dir(&path, &first_install_dir).unwrap();
+    let saved = Config::from_file(&path).unwrap();
+    assert_eq!(
+        saved.paths.install_dir.as_deref(),
+        Some(first_install_dir.as_path())
+    );
+    assert_eq!(saved.paths.data_dir.as_deref(), Some(data_dir.as_path()));
+    assert_eq!(saved.engine.port, 8181);
+    assert_eq!(
+        fs::read_to_string(path.with_extension("toml.orig")).unwrap(),
+        original
+    );
+
+    save_install_dir(&path, &second_install_dir).unwrap();
+    let saved = Config::from_file(&path).unwrap();
+    assert_eq!(
+        saved.paths.install_dir.as_deref(),
+        Some(second_install_dir.as_path())
+    );
+    assert_eq!(
+        fs::read_to_string(path.with_extension("toml.orig")).unwrap(),
+        original
+    );
 }
 
 #[test]

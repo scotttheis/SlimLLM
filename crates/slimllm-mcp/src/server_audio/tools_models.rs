@@ -40,7 +40,13 @@ pub struct AudioRenameModelParams {
 impl SlimServer {
     fn audio_dirs(&self) -> (PathBuf, PathBuf) {
         let data = self.ctx.paths.data_dir().to_path_buf();
-        (self.ctx.config.audio.resolve_models_dir(&data), data)
+        (
+            self.ctx
+                .config
+                .audio
+                .resolve_models_dir(self.ctx.paths.install_dir()),
+            data,
+        )
     }
 }
 

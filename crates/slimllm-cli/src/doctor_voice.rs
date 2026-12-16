@@ -45,8 +45,9 @@ pub(super) fn check(ctx: &Ctx, report: &mut Report) {
     let manifest = Manifest::built_in().map_err(|error| error.to_string());
     let inputs = slimllm_voice::sound::input_device_names();
     let outputs = slimllm_voice::sound::output_device_names();
-    for line in voice_lines(
+    for line in voice_lines_in(
         &ctx.config.voice,
+        ctx.paths.install_dir(),
         ctx.paths.data_dir(),
         &manifest,
         &inputs,
@@ -56,6 +57,7 @@ pub(super) fn check(ctx: &Ctx, report: &mut Report) {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn voice_lines(
     config: &VoiceConfig,
     data_dir: &Path,
@@ -63,7 +65,18 @@ pub(crate) fn voice_lines(
     inputs: &[String],
     outputs: &[String],
 ) -> Vec<VoiceLine> {
-    let models_dir = config.resolve_models_dir(data_dir);
+    voice_lines_in(config, data_dir, data_dir, manifest, inputs, outputs)
+}
+
+fn voice_lines_in(
+    config: &VoiceConfig,
+    install_dir: &Path,
+    data_dir: &Path,
+    manifest: &Result<Manifest, String>,
+    inputs: &[String],
+    outputs: &[String],
+) -> Vec<VoiceLine> {
+    let models_dir = config.resolve_models_dir(install_dir);
     let voices_dir = config.resolve_voices_dir(data_dir);
     let places = Places::load(data_dir);
     let mut lines = Vec::new();

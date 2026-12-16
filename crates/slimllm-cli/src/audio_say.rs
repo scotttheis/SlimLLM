@@ -57,7 +57,7 @@ pub struct SayArgs {
 
 pub fn models(ctx: &Ctx) -> anyhow::Result<()> {
     let manifest = Manifest::built_in()?;
-    let models_dir = ctx.config.audio.resolve_models_dir(ctx.paths.data_dir());
+    let models_dir = ctx.config.audio.resolve_models_dir(ctx.paths.install_dir());
     println!("Speech models in {}:", models_dir.display());
     for spec in &manifest.models {
         let state = if RealFactory::can_run(spec) {
@@ -84,7 +84,7 @@ pub fn say(ctx: &Ctx, args: SayArgs) -> anyhow::Result<()> {
             AudioDevice::Cpu => Device::Cpu,
         },
     };
-    let factory = RealFactory::new(ctx.paths.data_dir());
+    let factory = RealFactory::new_with_install_dir(ctx.paths.data_dir(), ctx.paths.install_dir());
     let installed = factory.installed(&ctx.config.audio);
     let wanted = match &args.model {
         Some(id) => id.clone(),

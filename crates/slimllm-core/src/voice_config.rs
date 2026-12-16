@@ -138,10 +138,10 @@ impl VoiceConfig {
         self.input_device.strip_prefix(FILE_INPUT_PREFIX)
     }
 
-    /// Models folder: the config value, else `<data_dir>/voice/models`.
+    /// Models folder: the config value, else `<install_dir>/voice/models`.
     #[must_use]
-    pub fn resolve_models_dir(&self, data_dir: &Path) -> PathBuf {
-        resolve(&self.models_dir, data_dir, "models")
+    pub fn resolve_models_dir(&self, install_dir: &Path) -> PathBuf {
+        resolve(&self.models_dir, install_dir, "models")
     }
 
     /// Prepared voices folder: the config value, else `<data_dir>/voice/voices`.

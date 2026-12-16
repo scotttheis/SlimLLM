@@ -32,18 +32,18 @@ impl Default for ImagesConfig {
 impl ImagesConfig {
     /// Image models folder: the config value, else [`default_models_dir`].
     #[must_use]
-    pub fn models_dir(&self, chat_models_dir: &Path, data_dir: &Path) -> PathBuf {
+    pub fn models_dir(&self, chat_models_dir: &Path, install_dir: &Path) -> PathBuf {
         self.models_dir
             .clone()
-            .unwrap_or_else(|| default_models_dir(chat_models_dir, data_dir))
+            .unwrap_or_else(|| default_models_dir(chat_models_dir, install_dir))
     }
 }
 
-/// `<chat models folder>/Image`; on macOS `<data folder>/image-models`.
+/// `<chat models folder>/Image`; on macOS `<install folder>/image-models`.
 #[must_use]
-pub fn default_models_dir(chat_models_dir: &Path, data_dir: &Path) -> PathBuf {
+pub fn default_models_dir(chat_models_dir: &Path, install_dir: &Path) -> PathBuf {
     if cfg!(target_os = "macos") {
-        data_dir.join("image-models")
+        install_dir.join("image-models")
     } else {
         chat_models_dir.join("Image")
     }

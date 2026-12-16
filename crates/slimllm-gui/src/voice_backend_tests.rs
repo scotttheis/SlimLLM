@@ -12,6 +12,7 @@ fn gui_voice_is_available_when_the_config_switch_is_off() {
     let options = VoiceOptions {
         config: slimllm_core::voice_config::VoiceConfig::default(),
         data_dir: dir.path().to_path_buf(),
+        install_dir: dir.path().to_path_buf(),
         factory: Arc::new(FakeFactory::new()),
         config_path: None,
         encoder: Arc::new(|_: &std::path::Path| Err("no encoder in this test".into())),
@@ -55,6 +56,7 @@ fn the_folder_is_saved_and_its_recordings_become_voices() {
     let options = VoiceOptions {
         config: slimllm_core::voice_config::VoiceConfig::default(),
         data_dir: dir.path().to_path_buf(),
+        install_dir: dir.path().to_path_buf(),
         factory: Arc::new(FakeFactory::new()),
         config_path: Some(config_path.clone()),
         encoder: Arc::new(|_: &std::path::Path| Ok(Box::new(Writes) as Box<_>)),
@@ -90,6 +92,7 @@ fn ready_made_voices_are_added_without_the_cloning_model() {
     let options = VoiceOptions {
         config: slimllm_core::voice_config::VoiceConfig::default(),
         data_dir: dir.path().to_path_buf(),
+        install_dir: dir.path().to_path_buf(),
         factory: Arc::new(FakeFactory::new()),
         config_path: None,
         encoder: Arc::new(|_: &std::path::Path| Err("no model".into())),

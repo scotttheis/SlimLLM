@@ -193,18 +193,18 @@ fn standard_places_use_fake_profile_hf_home_and_extra_folders() {
     assert!(places.places.contains(&(extra, "Added folder".to_owned())));
     let paths = crate::paths::AppPaths::resolve(&config).unwrap();
     assert!(places.places.contains(&(
-        config.audio.resolve_models_dir(paths.data_dir()),
+        config.audio.resolve_models_dir(paths.install_dir()),
         "SlimLLM model folder".to_owned()
     )));
     assert!(places.places.contains(&(
-        config.voice.resolve_models_dir(paths.data_dir()),
+        config.voice.resolve_models_dir(paths.install_dir()),
         "SlimLLM model folder".to_owned()
     )));
     assert!(
         places.places.contains(&(
             config
                 .images
-                .models_dir(paths.models_dir(), paths.data_dir()),
+                .models_dir(paths.models_dir(), paths.install_dir()),
             "SlimLLM model folder".to_owned()
         ))
     );

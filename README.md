@@ -128,7 +128,7 @@ Chat, pictures, Voice and Audio run on your computer once their files are downlo
 Version 1.0.0 is not code-signed, so Windows may warn. To check you have the right file, compare its SHA-256 with the one in the release notes: run `Get-FileHash .\slimllm-1.0.0-windows.zip` in PowerShell (details on the [releases page](../../releases)).
 
 **Where are my chats and models? How do I uninstall?**
-In `C:\Users\<you>\AppData\Local\slimllm\` (chats, models, engines, pictures), not in the program folder. To uninstall, close SlimLLM and delete the program folder; delete the data folder too if you want the downloads gone.
+Chats, pictures, logs and other user data stay in `C:\Users\<you>\AppData\Local\slimllm\`. In version 1.0.1, a fresh Windows app start asks where to keep downloaded engines and models; the program folder is suggested, and you can browse or type another folder. Set `[paths] install_dir` in `slimllm.toml` to change it later. To uninstall, close SlimLLM and delete the program folder; also delete the AppData folder and chosen install folder if you want all downloaded files gone.
 
 **Does it run on Mac or Linux?**
 Windows for now. Mac is planned for later.

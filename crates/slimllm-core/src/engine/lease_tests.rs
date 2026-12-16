@@ -1,3 +1,7 @@
+use std::sync::{Arc, Barrier, mpsc};
+use std::thread;
+use std::time::Duration;
+
 use super::*;
 
 fn paths(dir: &std::path::Path) -> AppPaths {
@@ -25,6 +29,61 @@ fn stale_lease_is_removed() {
     assert!(read_lease_with(&p, &|_, _| false).is_none());
     assert!(!lease_file(&p).exists());
     assert!(ensure_free(&p).is_ok());
+}
+
+#[test]
+fn stale_cleanup_is_serialized_with_a_new_claim() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = paths(dir.path());
+    let mut stale = Lease::for_this_process("old-model");
+    stale.pid = u32::MAX - 1;
+    stale.pid_name = None;
+    write_lease(&p, &stale).unwrap();
+
+    let entered_check = Arc::new(Barrier::new(2));
+    let finish_check = Arc::new(Barrier::new(2));
+    let check_paths = p.clone();
+    let check_entered = Arc::clone(&entered_check);
+    let check_finish = Arc::clone(&finish_check);
+    let checker = thread::spawn(move || {
+        check_lease_with(&check_paths, &|_, _| {
+            check_entered.wait();
+            check_finish.wait();
+            false
+        })
+    });
+    entered_check.wait();
+
+    let (started_tx, started_rx) = mpsc::channel();
+    let (done_tx, done_rx) = mpsc::channel();
+    let claim_paths = p.clone();
+    let claimer = thread::spawn(move || {
+        started_tx.send(()).unwrap();
+        let result = claim_lease(&claim_paths, &Lease::for_this_process("new-model"));
+        done_tx
+            .send(result.map_err(|error| error.to_string()))
+            .unwrap();
+    });
+    started_rx.recv().unwrap();
+    assert!(
+        done_rx.recv_timeout(Duration::from_millis(50)).is_err(),
+        "a new claim must wait while stale cleanup holds the lease lock"
+    );
+
+    finish_check.wait();
+    assert!(matches!(
+        checker.join().unwrap(),
+        LeaseCheck::Stale(Some(_))
+    ));
+    done_rx
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap()
+        .unwrap();
+    claimer.join().unwrap();
+    assert_eq!(
+        read_lease_with(&p, &|_, _| true).unwrap().model,
+        "new-model"
+    );
 }
 
 #[test]
@@ -198,7 +257,7 @@ fn a_child_that_is_not_surely_ours_is_left_alone() {
 }
 
 #[test]
-fn stale_lease_whose_child_already_ended_leaves_nothing() {
+fn stale_lease_whose_child_already_ended_keeps_only_the_lock_file() {
     let dir = tempfile::tempdir().unwrap();
     let p = paths(dir.path());
     let (mut child, name) = long_process();
@@ -209,5 +268,9 @@ fn stale_lease_whose_child_already_ended_leaves_nothing() {
         check_lease_with(&p, &|_, _| false),
         LeaseCheck::Stale(Some(_))
     ));
-    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+    let files: Vec<_> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(files, ["gpu_lease.lock"]);
 }

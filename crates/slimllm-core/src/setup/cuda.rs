@@ -2,7 +2,7 @@
 //! cuBLAS and cuRAND only when Audio first uses the GPU (`crate::cuda_libs`). A PC without the
 //! CUDA toolkit lacks them, so setup offers NVIDIA's own redistributable archives (pinned in
 //! `parts.toml`, checked by size and SHA-256) and unpacks just those library files into
-//! `<data>/cuda/<version>`. `crate::cuda_libs` loads them from there before anything else.
+//! `<install>/cuda/<version>`. `crate::cuda_libs` loads them from there before anything else.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,16 +16,16 @@ use super::engine::{STAMP, fetch_all, unpack_with};
 use super::parts::Parts;
 use super::{Stage, Step};
 
-/// `<data>/cuda/<version dir>`, where setup puts the libraries.
+/// `<install>/cuda/<version dir>`, where setup puts the libraries.
 #[must_use]
-pub fn cuda_dir(data_dir: &Path, parts: &Parts) -> PathBuf {
-    data_dir.join("cuda").join(&parts.cuda.dir)
+pub fn cuda_dir(install_dir: &Path, parts: &Parts) -> PathBuf {
+    install_dir.join("cuda").join(&parts.cuda.dir)
 }
 
 /// The installed library folder, when a finished install with every file is there.
 #[must_use]
-pub fn installed_cuda(data_dir: &Path, parts: &Parts) -> Option<PathBuf> {
-    let dir = cuda_dir(data_dir, parts);
+pub fn installed_cuda(install_dir: &Path, parts: &Parts) -> Option<PathBuf> {
+    let dir = cuda_dir(install_dir, parts);
     let complete =
         dir.join(STAMP).is_file() && parts.cuda.files.iter().all(|f| dir.join(f).is_file());
     complete.then_some(dir)
@@ -35,7 +35,7 @@ pub fn installed_cuda(data_dir: &Path, parts: &Parts) -> Option<PathBuf> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CudaSource {
-    /// The copy setup installed into the data folder.
+    /// The copy setup installed into the install folder.
     Installed,
     /// Found where Windows looks anyway (the program's folder, System32, PATH: a CUDA toolkit),
     /// or linked normally (other systems).
@@ -61,7 +61,7 @@ pub struct AudioGpuStatus {
 /// Whether Audio's GPU libraries are there, without loading them (loading cuBLAS reads
 /// about 0.6 GB, too much for a status check).
 #[must_use]
-pub fn audio_gpu_status(data_dir: &Path, parts: &Parts, platform: &str) -> AudioGpuStatus {
+pub fn audio_gpu_status(install_dir: &Path, parts: &Parts, platform: &str) -> AudioGpuStatus {
     #[cfg(target_os = "macos")]
     if platform.starts_with("macos-") {
         return AudioGpuStatus {
@@ -73,7 +73,7 @@ pub fn audio_gpu_status(data_dir: &Path, parts: &Parts, platform: &str) -> Audio
         };
     }
     let assets = parts.cuda_assets(platform);
-    let missing: Vec<String> = if !cfg!(windows) || installed_cuda(data_dir, parts).is_some() {
+    let missing: Vec<String> = if !cfg!(windows) || installed_cuda(install_dir, parts).is_some() {
         Vec::new()
     } else {
         parts
@@ -84,7 +84,7 @@ pub fn audio_gpu_status(data_dir: &Path, parts: &Parts, platform: &str) -> Audio
             .cloned()
             .collect()
     };
-    let source = if installed_cuda(data_dir, parts).is_some() {
+    let source = if installed_cuda(install_dir, parts).is_some() {
         CudaSource::Installed
     } else if missing.is_empty() {
         CudaSource::Found
@@ -138,9 +138,9 @@ pub async fn install_cuda(
 ) -> Result<PathBuf, DownloadError> {
     #[cfg(target_os = "macos")]
     if platform.starts_with("macos-") {
-        return Ok(paths.data_dir().to_path_buf());
+        return Ok(paths.install_dir().to_path_buf());
     }
-    if let Some(dir) = installed_cuda(paths.data_dir(), parts) {
+    if let Some(dir) = installed_cuda(paths.install_dir(), parts) {
         return Ok(dir);
     }
     let assets = parts.cuda_assets(platform);
@@ -151,7 +151,7 @@ pub async fn install_cuda(
             parts.cuda.version
         )));
     }
-    let downloads = paths.data_dir().join("cuda").join("downloads");
+    let downloads = paths.install_dir().join("cuda").join("downloads");
     let stages = (Stage::AudioGpu, Stage::AudioGpuUnpacking);
     let archives = fetch_all(
         &assets,
@@ -163,7 +163,7 @@ pub async fn install_cuda(
         &parts.cuda.dir,
     )
     .await?;
-    let dir = cuda_dir(paths.data_dir(), parts);
+    let dir = cuda_dir(paths.install_dir(), parts);
     let files = parts.cuda.files.clone();
     let version = parts.cuda.version.clone();
     let into = dir.clone();

@@ -98,10 +98,10 @@ impl AudioConfig {
         Ok(())
     }
 
-    /// Models folder: the config value, else `<data_dir>/audio/models`.
+    /// Models folder: the config value, else `<install_dir>/audio/models`.
     #[must_use]
-    pub fn resolve_models_dir(&self, data_dir: &Path) -> PathBuf {
-        resolve(&self.models_dir, data_dir, "models")
+    pub fn resolve_models_dir(&self, install_dir: &Path) -> PathBuf {
+        resolve(&self.models_dir, install_dir, "models")
     }
 
     /// Narrator voices folder: the config value, else `<data_dir>/audio/voices`.

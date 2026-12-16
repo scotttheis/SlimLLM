@@ -51,15 +51,28 @@ fn approx_vram_mb(engine: &str) -> u32 {
     }
 }
 
-/// Finds and loads the engines this build knows. `data_dir` resolves the default models folder.
+/// Finds and loads the engines this build knows. User files and installed models can be separate.
 pub struct RealFactory {
     data_dir: PathBuf,
+    install_dir: PathBuf,
 }
 
 impl RealFactory {
     pub fn new(data_dir: impl Into<PathBuf>) -> Self {
+        let data_dir = data_dir.into();
+        Self {
+            install_dir: data_dir.clone(),
+            data_dir,
+        }
+    }
+
+    pub fn new_with_install_dir(
+        data_dir: impl Into<PathBuf>,
+        install_dir: impl Into<PathBuf>,
+    ) -> Self {
         Self {
             data_dir: data_dir.into(),
+            install_dir: install_dir.into(),
         }
     }
 
@@ -87,7 +100,7 @@ impl EngineFactory for RealFactory {
         let Ok(manifest) = Manifest::built_in() else {
             return Vec::new();
         };
-        let models_dir = cfg.resolve_models_dir(&self.data_dir);
+        let models_dir = cfg.resolve_models_dir(&self.install_dir);
         let places = Places::load(&self.data_dir);
         manifest
             .models
@@ -128,7 +141,7 @@ impl EngineFactory for RealFactory {
         // call, which would otherwise end the program when one is missing.
         #[cfg(windows)]
         if device == Device::Gpu {
-            slimllm_core::cuda_libs::check(&self.data_dir).map_err(AudioError::Engine)?;
+            slimllm_core::cuda_libs::check(&self.install_dir).map_err(AudioError::Engine)?;
         }
         if model.engine == qwen_base::ENGINE_ID
             || (model.engine == "qwen3-tts" && qwen_base::is_base_folder(&model.dir))

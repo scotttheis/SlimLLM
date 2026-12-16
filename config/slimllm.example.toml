@@ -10,7 +10,10 @@ config_version = 1
 # feed = ""
 
 [paths]
-# Optional override for SlimLLM's own files (logs, chats, API key file, generated presets).
+# Optional folder for downloaded engines and models. The first Windows GUI run asks where to
+# keep them; the software folder is suggested. Other installs default to data_dir.
+# install_dir = "..."
+# Optional folder for chats, pictures, logs, API key file, and generated presets.
 # Default: the platform's local data folder plus "slimllm".
 # data_dir = "..."
 

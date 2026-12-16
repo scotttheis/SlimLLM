@@ -118,6 +118,9 @@ pick one of them (keep the folder where it is; the narrator uses the clip from t
 
 1. Windows: double-click slimllm-app.exe (or run "${EXE} gui" or "${EXE} setup"). On first run it downloads the chat engine
    (llama.cpp b12069 for NVIDIA cards, about 0.7 GB) and a starter chat model you pick.
+   A fresh GUI run asks where engines and models should go; the program folder is suggested,
+   or type/browse to another folder. Chats and pictures stay in your AppData folder. Command-line
+   setup without this choice uses %LOCALAPPDATA%\slimllm unless [paths] install_dir is configured.
    The engine needs Microsoft's Visual C++ runtime (most PCs have it). If setup says it is
    missing, install https://aka.ms/vs/17/release/vc_redist.x64.exe
    Linux: get llama-server (an NVIDIA CUDA build from

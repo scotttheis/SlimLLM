@@ -66,7 +66,7 @@ pub fn run(ctx: &Ctx, args: AudioArgs) -> anyhow::Result<()> {
 }
 
 fn convert(ctx: &Ctx, path: &std::path::Path) -> anyhow::Result<()> {
-    let models_dir = ctx.config.audio.resolve_models_dir(ctx.paths.data_dir());
+    let models_dir = ctx.config.audio.resolve_models_dir(ctx.paths.install_dir());
     let outcomes = convert::convert_path(path, &models_dir)
         .with_context(|| format!("cannot convert '{}'", path.display()))?;
     if outcomes.is_empty() {

@@ -54,7 +54,7 @@ impl SlimServer {
         let options = self.voice.clone()?;
         let config = self.ctx.config.voice.clone();
         let data = self.ctx.paths.data_dir();
-        let models = config.resolve_models_dir(data);
+        let models = config.resolve_models_dir(self.ctx.paths.install_dir());
         let voices = config.resolve_voices_dir(data);
         Some((options, config, models, voices))
     }

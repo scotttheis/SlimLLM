@@ -31,7 +31,10 @@ impl VoiceBackend {
         }
         self.options.config.clips_dir = Some(folder.clone());
         let data_dir = &self.options.data_dir;
-        let models = self.options.config.resolve_models_dir(data_dir);
+        let models = self
+            .options
+            .config
+            .resolve_models_dir(&self.options.install_dir);
         let voices = self.options.config.resolve_voices_dir(data_dir);
         let cloning = slimllm_voice::manifest::model_folder(
             "pocket-tts-cloning",

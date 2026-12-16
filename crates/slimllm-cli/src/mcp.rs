@@ -44,7 +44,7 @@ pub async fn serve(ctx: Ctx, args: McpArgs) -> anyhow::Result<()> {
         grants: ctx.config.mcp_server.grants.clone(),
     };
     #[cfg(feature = "voice")]
-    let voice = slimllm_mcp::real_voice_options(ctx.paths.data_dir());
+    let voice = slimllm_mcp::real_voice_options(ctx.paths.data_dir(), ctx.paths.install_dir());
     let server = SlimServer::new(ServerContext {
         config: ctx.config,
         config_path: ctx.config_path,

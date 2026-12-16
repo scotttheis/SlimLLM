@@ -50,10 +50,19 @@ pub(super) async fn check(ctx: &Ctx, report: &mut Report) {
         return;
     }
 
-    let images_lease = matches!(
-        check_lease(&ctx.paths),
-        LeaseCheck::Held(lease) if Owner::from_str(&lease.owner) == Some(Owner::Images)
-    );
+    let images_lease = match check_lease(&ctx.paths) {
+        LeaseCheck::Held(lease) => Owner::from_str(&lease.owner) == Some(Owner::Images),
+        LeaseCheck::Unavailable => {
+            report.line(
+                Level::Fail,
+                "Images GPU lease",
+                "could not check who holds the graphics card",
+                "check access to the SlimLLM data folder",
+            );
+            return;
+        }
+        LeaseCheck::Free | LeaseCheck::Stale(_) => false,
+    };
     let memory = tokio::task::spawn_blocking(|| RealProbe.read())
         .await
         .ok()

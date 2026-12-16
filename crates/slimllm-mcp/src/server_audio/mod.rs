@@ -205,7 +205,10 @@ pub fn real_options(ctx: &ServerContext) -> AudioRuntimeOptions {
     use slimllm_sound::CpalOut;
 
     AudioRuntimeOptions {
-        factory: Arc::new(RealFactory::new(ctx.paths.data_dir())),
+        factory: Arc::new(RealFactory::new_with_install_dir(
+            ctx.paths.data_dir(),
+            ctx.paths.install_dir(),
+        )),
         host: Arc::new(SlimHost {
             config: ctx.config.clone(),
             config_path: ctx.config_path.clone(),

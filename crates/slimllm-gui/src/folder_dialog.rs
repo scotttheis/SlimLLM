@@ -15,6 +15,16 @@ pub fn pick_folder(start: &Path) -> Option<PathBuf> {
     ))
 }
 
+/// Asks where SlimLLM should keep downloaded engines and models.
+pub fn pick_install_folder(start: &Path) -> Option<PathBuf> {
+    run_folder_dialog(dialog_command(
+        start,
+        "Choose where SlimLLM keeps engines and models",
+        "Choose SlimLLM files folder",
+        true,
+    ))
+}
+
 /// Asks for the user's folder of voice recordings.
 pub fn pick_voice_folder(start: &Path) -> Option<PathBuf> {
     run_folder_dialog(dialog_command(

@@ -62,7 +62,7 @@ async fn check_enabled(
     manifest: Result<Manifest, String>,
     quick: bool,
 ) {
-    let models_dir = ctx.config.audio.resolve_models_dir(ctx.paths.data_dir());
+    let models_dir = ctx.config.audio.resolve_models_dir(ctx.paths.install_dir());
     // Audio nobody has set up yet is not a problem: one line, no failures (task 18.4).
     let unused = ctx.config.audio.models_dir.is_none() && !models_dir.exists();
     if unused {
@@ -361,6 +361,12 @@ fn lease_line(paths: &AppPaths) -> AudioLine {
             "GPU lease",
             "unreadable stale lease was removed",
             "",
+        ),
+        LeaseCheck::Unavailable => AudioLine::new(
+            Level::Fail,
+            "GPU lease",
+            "could not check the GPU lease; GPU operations are blocked",
+            "check access to the SlimLLM data folder",
         ),
     }
 }
