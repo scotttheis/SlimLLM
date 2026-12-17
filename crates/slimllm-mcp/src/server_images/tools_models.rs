@@ -42,11 +42,20 @@ impl SlimServer {
         };
         let images = runtime.images();
         let mut models = Vec::new();
-        if let Ok(catalog) = Catalog::built_in() {
-            models.push(json!({
-                "id": catalog.id, "name": catalog.name, "local": false,
-                "ready": images.built_in_ready(),
-            }));
+        // This computer's picks, and any other size that is already here.
+        let vram = slimllm_core::setup::gpu_total_mib();
+        let picks: Vec<String> = [Catalog::regular(vram), Catalog::uncensored(vram)]
+            .into_iter()
+            .flatten()
+            .map(|catalog| catalog.id)
+            .collect();
+        for catalog in Catalog::shipped().into_iter().flatten() {
+            let ready = images.shipped_ready(&catalog.id);
+            if ready || picks.contains(&catalog.id) {
+                models.push(json!({
+                    "id": catalog.id, "name": catalog.name, "local": false, "ready": ready,
+                }));
+            }
         }
         models.extend(images.local_models().into_iter().map(|model| {
             json!({"id": model.id, "name": model.name, "local": true, "ready": model.ready()})

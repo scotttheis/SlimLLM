@@ -10,6 +10,13 @@ pub(crate) const FOLDER_ROW: &str = "Look in another folder…";
 pub(crate) const SUGGESTED_LABEL: &str = "SUGGESTED FOR YOUR GRAPHICS CARD";
 pub(crate) const DOWNLOAD: &str = "↓";
 
+/// The sign on a model that still has to be downloaded: large and heavy, in the accent color.
+pub(crate) fn download_sign(ui: &egui::Ui) -> RichText {
+    RichText::new(DOWNLOAD)
+        .font(crate::theme_fonts::semibold(22.0))
+        .color(theme::colors(ui).accent)
+}
+
 pub(crate) fn size_text(bytes: u64) -> String {
     let gb = bytes as f64 / 1e9;
     if gb < 9.95 {

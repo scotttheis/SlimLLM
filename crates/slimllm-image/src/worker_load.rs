@@ -15,7 +15,7 @@ impl Worker {
 
         let data = self.deps.paths.data_dir().to_path_buf();
         own_models::validate_selection(&data, id)?;
-        let current = own_models::selected(&data).unwrap_or(crate::Catalog::built_in()?.id);
+        let current = own_models::selected(&data).unwrap_or_default();
         if current != id {
             self.release().await?;
             own_models::select(&data, id)?;

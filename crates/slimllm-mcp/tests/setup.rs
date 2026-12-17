@@ -26,7 +26,8 @@ async fn setup_status_names_what_is_missing_and_the_starter_models() {
         .iter()
         .map(|m| m["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids, ["small", "medium", "large"]);
+    assert_eq!(ids[..3], ["small", "medium", "large"]);
+    assert_eq!(ids.len(), slimllm_core::setup::parts().models.len());
     assert!(ids.contains(&data["recommended_model"].as_str().unwrap()));
 }
 

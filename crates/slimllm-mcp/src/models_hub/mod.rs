@@ -112,6 +112,15 @@ impl Hub {
         entries.extend(self.voice_entries(wants(Kind::Voice), &places));
         entries.extend(self.image_entries(wants(Kind::Image), &places));
         suggest(&mut entries, vram_mib);
+        // Chat has named picks for each memory size; they replace the size-only rule.
+        if let Some(pick) = slimllm_core::setup::parts().pick(vram_mib) {
+            let ids = pick.ids();
+            if entries.iter().any(|e| ids.contains(&e.id.as_str())) {
+                for e in entries.iter_mut().filter(|e| e.kind == Kind::Chat) {
+                    e.suggested = ids.contains(&e.id.as_str());
+                }
+            }
+        }
         entries.sort_by_cached_key(|e| {
             let rank = match (&e.availability, e.suggested) {
                 (Availability::Ready, _) => 0,
@@ -340,30 +349,54 @@ fn chat_entries(starters: &[StarterModel], paths: &AppPaths, places: &Places) ->
     entries
 }
 
+/// A model with a picture file has its own folder, and the engine names it after that.
+fn starter_engine_id(starter: &StarterModel) -> String {
+    match (&starter.mmproj, starter.file.split_once('/')) {
+        (Some(_), Some((folder, _))) => folder.to_owned(),
+        _ => file_stem(starter.file.rsplit('/').next().unwrap_or(&starter.file)).to_owned(),
+    }
+}
+
 fn starter_entry(starter: &StarterModel, models_dir: &Path, places: &Places) -> Entry {
     let mut entry = Entry {
         id: starter.id.clone(),
         kind: Kind::Chat,
         name: starter.name.clone(),
         about: starter.about.clone(),
-        files: vec![FileSpec {
+        files: std::iter::once(FileSpec {
             path: starter.file.clone(),
             bytes: starter.bytes,
             sha256: starter.sha256.clone(),
             url: starter.url.clone(),
-        }],
+        })
+        .chain(starter.mmproj.iter().map(|m| FileSpec {
+            path: m.file.clone(),
+            bytes: m.bytes,
+            sha256: m.sha256.clone(),
+            url: m.url.clone(),
+        }))
+        .collect(),
         licence: starter.licence.clone(),
         gated: false,
         min_vram_mib: Some(starter.min_vram_mib),
         suggested: false,
         place: None,
-        engine_id: Some(file_stem(&starter.file).to_owned()),
+        engine_id: Some(starter_engine_id(starter)),
         page: None,
         local_bytes: None,
         availability: Availability::Ready,
     };
-    let here = find_model_file(models_dir, &starter.file)
-        .filter(|(_, path)| std::fs::metadata(path).is_ok_and(|m| m.len() == starter.bytes));
+    let name = starter.file.rsplit('/').next().unwrap_or(&starter.file);
+    let sized = |path: &std::path::Path, bytes: u64| {
+        std::fs::metadata(path).is_ok_and(|m| m.len() == bytes)
+    };
+    let here = find_model_file(models_dir, name).filter(|(_, path)| {
+        sized(path, starter.bytes)
+            && starter.mmproj.as_ref().is_none_or(|extra| {
+                let extra_name = extra.file.rsplit('/').next().unwrap_or(&extra.file);
+                sized(&path.with_file_name(extra_name), extra.bytes)
+            })
+    });
     if let Some((engine_id, path)) = here {
         entry.engine_id = Some(engine_id);
         entry.place = Some(Place {

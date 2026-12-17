@@ -17,8 +17,8 @@ mod model_list_rows;
 #[cfg(test)]
 pub(super) use model_list_rows::FOLDER_ROW;
 pub(super) use model_list_rows::{
-    DOWNLOAD, SUGGESTED_LABEL, folder_row, graphics_memory_badge, graphics_memory_line, more_id,
-    more_is_open, more_section, row_text, section_label, size_text,
+    SUGGESTED_LABEL, download_sign, folder_row, graphics_memory_badge, graphics_memory_line,
+    more_id, more_is_open, more_section, row_text, section_label, size_text,
 };
 
 #[path = "audio_side_gpu.rs"]
@@ -279,7 +279,7 @@ fn hub_model_row(ui: &mut egui::Ui, state: &GuiState, entry: &Entry) -> bool {
     let note = notes.join(" · ");
     let text = row_text(ui, RichText::new(&entry.name), Some(note));
     let selected = state.audio.selected_model.as_deref() == Some(entry.id.as_str());
-    let sign = RichText::new(DOWNLOAD).color(theme::colors(ui).accent);
+    let sign = download_sign(ui);
     let row = Button::selectable(
         selected,
         (

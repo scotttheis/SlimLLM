@@ -194,7 +194,7 @@ fn healthy_setup_passes() {
     for line in [
         "[OK  ] config",
         "[OK  ] models: 1 model(s)",
-        "mock-engine 1.0.3",
+        "mock-engine 1.0.4",
         "is writable",
         "is free",
         "this computer only",

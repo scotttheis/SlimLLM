@@ -317,7 +317,7 @@ fn flux_manifest(folder: &Path) -> Result<Manifest> {
 }
 
 pub(crate) fn validate_selection(data_dir: &Path, id: &str) -> Result<()> {
-    if id != Catalog::built_in()?.id {
+    if Catalog::by_id(id).is_none() {
         registered(data_dir, id)?.bundle()?;
     }
     Ok(())

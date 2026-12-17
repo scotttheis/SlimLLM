@@ -10,7 +10,7 @@ use slimllm_core::paths::AppPaths;
 use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::api::{Cancel, ImageEngine};
-use crate::bundle::{ImageBundle, locate_bundle};
+use crate::bundle::{ImageBundle, default_id, locate_in};
 use crate::error::{ImageError, Result};
 use crate::improve::locate_improve;
 use crate::ops_types::{SendRequest, Started, Status};
@@ -18,6 +18,7 @@ use crate::own_models;
 use crate::probe::MemoryProbe;
 use crate::store::Store;
 use crate::upscale::Upscaler;
+use slimllm_core::models::places::Places;
 
 pub type CudaCheck = Arc<dyn Fn() -> std::result::Result<(), String> + Send + Sync>;
 
@@ -35,12 +36,17 @@ pub fn real_bundle_finder(paths: &AppPaths, bundle_models_dir: &Path) -> BundleF
     let images_dir = bundle_models_dir.to_path_buf();
     let data_dir = paths.data_dir().to_path_buf();
     Arc::new(move || {
-        if let Some(id) = own_models::selected(&data_dir)
-            && id != crate::Catalog::built_in()?.id
-        {
-            return own_models::registered(&data_dir, &id)?.bundle();
+        let id = own_models::selected(&data_dir)
+            .unwrap_or_else(|| default_id(&images_dir, &default_dir, &data_dir));
+        match crate::Catalog::by_id(&id) {
+            Some(catalog) => locate_in(
+                &catalog,
+                &Places::load(&data_dir),
+                &images_dir,
+                &default_dir,
+            ),
+            None => own_models::registered(&data_dir, &id)?.bundle(),
         }
-        locate_bundle(&images_dir, &default_dir, &data_dir)
     })
 }
 

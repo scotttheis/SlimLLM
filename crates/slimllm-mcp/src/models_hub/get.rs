@@ -186,6 +186,7 @@ impl Hub {
         {
             tracing::warn!("cannot remember the picture models folder: {error}");
         }
+        link_shared_parts(entry, &base);
         fetch_files(entry, &base, None, client, cancel, report).await
     }
 
@@ -344,6 +345,35 @@ fn write_bundled(entry: &Entry, models: &Path) -> Result<(), GetError> {
         std::fs::write(&dest, bytes).map_err(|e| GetError::Failed(e.to_string()))?;
     }
     Ok(())
+}
+
+/// Picture models share their encoder files. A file another model already has (same name
+/// and size) is linked into this one's folder, so it is not downloaded again.
+fn link_shared_parts(entry: &Entry, base: &std::path::Path) {
+    let others: Vec<_> = std::fs::read_dir(base)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    for file in &entry.files {
+        let dest = base.join(&file.path);
+        let Some((_, rest)) = file.path.split_once('/') else {
+            continue;
+        };
+        if dest.exists() || file.bytes < 1_000_000 {
+            continue;
+        }
+        let found = others
+            .iter()
+            .map(|dir| dir.join(rest))
+            .find(|path| std::fs::metadata(path).is_ok_and(|m| m.len() == file.bytes));
+        if let (Some(from), Some(parent)) = (found, dest.parent()) {
+            // A failed link only means the file is downloaded as usual.
+            let _ = std::fs::create_dir_all(parent).and_then(|()| std::fs::hard_link(from, &dest));
+        }
+    }
 }
 
 #[cfg(test)]

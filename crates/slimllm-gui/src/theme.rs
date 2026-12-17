@@ -275,14 +275,10 @@ pub fn apply(ctx: &egui::Context) {
         s.icon_spacing = SP2 - 2.0;
         s.tooltip_width = 320.0;
         s.indent = SP4 + 2.0;
-        s.scroll = egui::style::ScrollStyle::thin();
-        s.scroll.floating = true;
-        // Scrollbars: a slim handle with no track at rest; the track shows while you use it.
-        s.scroll.bar_width = 8.0;
-        s.scroll.dormant_background_opacity = 0.0;
-        s.scroll.active_background_opacity = 0.5;
-        s.scroll.interact_background_opacity = 0.6;
-        s.scroll.dormant_handle_opacity = 0.7;
+        // A solid bar with its own room and a visible track, so a list that goes on is
+        // plain to see.
+        s.scroll = egui::style::ScrollStyle::solid();
+        s.scroll.bar_width = 10.0;
         style.animation_time = ANIM;
     });
     for (theme, dark) in [(egui::Theme::Light, false), (egui::Theme::Dark, true)] {

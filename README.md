@@ -2,12 +2,12 @@
 
 Local AI workspace for Windows and NVIDIA graphics cards.
 
-**[Download the Windows version 1.0.3](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.3)** (`slimllm-1.0.3-windows.zip`): one zip, no installer. Unpack it and double-click `slimllm-app.exe`.
+**[Download the Windows version 1.0.4](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.4)** (`slimllm-1.0.4-windows.zip`): one zip, no installer. Unpack it and double-click `slimllm-app.exe`.
 
 **Will it run on my PC?**
 - You need Windows and an NVIDIA graphics card. AMD and Intel cards are not supported yet, and a Mac version comes later.
-- Version 1.0.3 was built on Windows 10 (22H2) with an RTX 3090; other setups are untested, so tell us how it goes.
-- SlimLLM 1.0.3 is not code-signed, so Windows may show a "protected your PC" warning the first time.
+- Version 1.0.4 was built on Windows 10 (22H2) with an RTX 3090; other setups are untested, so tell us how it goes.
+- SlimLLM 1.0.4 is not code-signed, so Windows may show a "protected your PC" warning the first time.
 
 ## Quickstart
 
@@ -29,7 +29,7 @@ Local AI workspace for Windows and NVIDIA graphics cards.
 
 ## First chat in 5 steps
 
-This first-chat path was measured with the v1.0.0 release zip using the command line. It took about a minute (56 s on our PC) on a fast connection, almost all of it downloading. Version 1.0.1 added the first-run folder choice; 1.0.2 keeps the right panel visible, suggests models by graphics memory with fit badges, and reports each model's memory need through MCP `models_list`. Version 1.0.3 fixes the Images Load race and labels the picture bundle download size separately from its estimated VRAM need.
+This first-chat path was measured with the v1.0.0 release zip using the command line. It took about a minute (56 s on our PC) on a fast connection, almost all of it downloading. Version 1.0.1 added the first-run folder choice; 1.0.2 keeps the right panel visible, suggests models by graphics memory with fit badges, and reports each model's memory need through MCP `models_list`. Version 1.0.3 fixes the Images Load race and labels the picture bundle download size separately from its estimated VRAM need. Version 1.0.4 suggests the best chat and picture models for your graphics card, adds favorites, and gives a heart to every model you have.
 
 1. Unpack the zip into an empty folder and open a terminal there.
 2. `slimllm setup --model small` downloads the chat engine (678 MB) and the starter model (Qwen3.5 4B, 3.03 GB, Apache-2.0; for 6 GB cards and up).
@@ -47,8 +47,8 @@ Sizes use MB = 1,000,000 bytes and GB = 10^9 bytes. "Measured" means timed or co
 
 | What | Size | Date | Status |
 |---|---|---|---|
-| Download (v1.0.3 release zip, no models) | about 63 MB (exact bytes and SHA-256 in release notes) | 2026-12-16 | measured |
-| Installed (v1.0.3 unpacked zip, no models) | about 166 MB (includes about 8.5 MB of voice clips) | 2026-12-16 | measured |
+| Download (v1.0.4 release zip, no models) | about 63 MB (exact bytes and SHA-256 in release notes) | 2026-12-16 | measured |
+| Installed (v1.0.4 unpacked zip, no models) | about 166 MB (includes about 8.5 MB of voice clips) | 2026-12-16 | measured |
 
 **Models (downloaded separately, none are in the zip)**
 
@@ -59,7 +59,7 @@ Sizes use MB = 1,000,000 bytes and GB = 10^9 bytes. "Measured" means timed or co
 | Chat "medium" (Qwen3 8B), for 12 GB cards and up | 8.71 GB | 2026-12-08 | measured |
 | Chat "large" (Qwen3.6 35B-A3B), for 24 GB cards | 20.54 GB | 2026-12-08 | measured |
 | Picture engine | 442 MB | 2026-12-08 | measured |
-| Picture model | 24.05 GB | 2026-12-15 | measured |
+| Picture model (sized to your card; the second one reuses shared files) | up to 26.5 GB for the first, 8.4 GB more for the second | 2026-12-17 | measured |
 | Voice (speak, listen, speech detector, all three) | 645 MB | 2026-12 | measured |
 | Audio: Kokoro 82M (default) / Qwen3-TTS 0.6B Base / VibeVoice 1.5B | 330 MB / 2.53 GB / 5.42 GB | 2026-12 | measured |
 
@@ -125,13 +125,13 @@ Not yet. SlimLLM needs an NVIDIA graphics card.
 Chat, pictures, Voice and Audio run on your computer once their files are downloaded. The downloads, and the optional Internet search and remote access features, use the network; see [Privacy and network](#privacy-and-network).
 
 **Windows says "unknown publisher" or SmartScreen blocks the file.**
-SlimLLM 1.0.3 is not code-signed, so Windows may warn. To check you have the right file, compare its SHA-256 with the one in the [1.0.3 release notes](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.3): run `Get-FileHash .\slimllm-1.0.3-windows.zip` in PowerShell.
+SlimLLM 1.0.4 is not code-signed, so Windows may warn. To check you have the right file, compare its SHA-256 with the one in the [1.0.4 release notes](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.4): run `Get-FileHash .\slimllm-1.0.4-windows.zip` in PowerShell.
 
 **Where are my chats and models? How do I uninstall?**
-Chats, pictures, logs and other user data stay in `C:\Users\<you>\AppData\Local\slimllm\`. In version 1.0.3, a fresh Windows app start asks where to keep downloaded engines and models; the program folder is suggested, and you can browse or type another folder. Set `[paths] install_dir` in `slimllm.toml` to change it later. To uninstall, close SlimLLM and delete the program folder; also delete the AppData folder and chosen install folder if you want all downloaded files gone.
+Chats, pictures, logs and other user data stay in `C:\Users\<you>\AppData\Local\slimllm\`. Since version 1.0.1, a fresh Windows app start asks where to keep downloaded engines and models; the program folder is suggested, and you can browse or type another folder. Set `[paths] install_dir` in `slimllm.toml` to change it later. To uninstall, close SlimLLM and delete the program folder; also delete the AppData folder and chosen install folder if you want all downloaded files gone.
 
 **Does it run on Mac or Linux?**
-Windows for now. Mac is planned for later.
+The download is Windows only. Mac is in beta, from source: see [MAC_BETA.md](MAC_BETA.md).
 
 **How do I report a problem or my hardware?**
 Open an issue on the GitHub Issues page and pick a form: one for problems, one for hardware reports.

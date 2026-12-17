@@ -14,8 +14,8 @@ fn make(dir: &Path, part: &crate::bundle::Part, len: u64) {
 fn a_missing_bundle_is_a_download_of_the_total() {
     let tmp = tempfile::tempdir().unwrap();
     let rows = hub_entries(tmp.path(), tmp.path(), &Places::default());
-    assert_eq!(rows.len(), 2);
-    let row = &rows[0];
+    assert_eq!(rows.len(), 8);
+    let row = &rows[1];
     assert_eq!(row.kind, Kind::Image);
     assert_eq!(row.min_vram_mib, Some(3072));
     assert!(row.place.is_none());
@@ -37,8 +37,8 @@ fn a_complete_bundle_is_ready_with_its_place() {
         make(&dir, part, part.bytes);
     }
     let rows = hub_entries(tmp.path(), tmp.path(), &Places::default());
-    assert_eq!(rows[0].availability, Availability::Ready);
-    assert_eq!(rows[0].place.as_ref().unwrap().path, dir);
+    assert_eq!(rows[1].availability, Availability::Ready);
+    assert_eq!(rows[1].place.as_ref().unwrap().path, dir);
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn a_partial_bundle_is_a_download_of_the_rest() {
     }
     let rows = hub_entries(tmp.path(), tmp.path(), &Places::default());
     assert_eq!(
-        rows[0].availability,
+        rows[1].availability,
         Availability::Download {
             bytes_left: catalog.parts[0].bytes
         }
@@ -67,9 +67,9 @@ fn a_bundle_in_the_custom_images_folder_is_ready() {
         make(&custom.join(&catalog.id), part, part.bytes);
     }
     let rows = hub_entries(&tmp.path().join("models"), &custom, &Places::default());
-    assert_eq!(rows[0].availability, Availability::Ready);
+    assert_eq!(rows[1].availability, Availability::Ready);
     assert_eq!(
-        rows[0].place.as_ref().unwrap().path,
+        rows[1].place.as_ref().unwrap().path,
         custom.join(&catalog.id)
     );
 }
@@ -84,16 +84,16 @@ fn a_bundle_in_the_download_folder_is_ready_when_the_custom_folder_is_empty() {
         make(&dir, part, part.bytes);
     }
     let rows = hub_entries(&models, &tmp.path().join("custom"), &Places::default());
-    assert_eq!(rows[0].availability, Availability::Ready);
-    assert_eq!(rows[0].place.as_ref().unwrap().path, dir);
+    assert_eq!(rows[1].availability, Availability::Ready);
+    assert_eq!(rows[1].place.as_ref().unwrap().path, dir);
 }
 
 #[test]
 fn the_improve_model_is_a_second_entry_ready_once_its_file_is_there() {
     let tmp = tempfile::tempdir().unwrap();
     let rows = hub_entries(tmp.path(), tmp.path(), &Places::default());
-    assert_eq!(rows.len(), 2);
-    let row = &rows[1];
+    assert_eq!(rows.len(), 8);
+    let row = rows.last().unwrap();
     assert_eq!(row.id, "qwen-image-2.1-omni-improve");
     assert_eq!(row.kind, Kind::Image);
     assert_eq!(row.min_vram_mib, Some(23552));

@@ -11,6 +11,8 @@ pub struct Parts {
     pub engine: EngineRelease,
     pub cuda: CudaRelease,
     pub image_engine: EngineRelease,
+    #[serde(default, rename = "pick")]
+    pub picks: Vec<Pick>,
     #[serde(default, rename = "model")]
     pub models: Vec<StarterModel>,
 }
@@ -61,6 +63,40 @@ pub struct StarterModel {
     pub url: String,
     pub licence: String,
     pub min_vram_mib: u64,
+    /// The file that lets the model see pictures. It sits in the model's own folder.
+    #[serde(default)]
+    pub mmproj: Option<ModelFile>,
+}
+
+/// One extra file of a starter model.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, serde::Serialize)]
+pub struct ModelFile {
+    pub file: String,
+    pub bytes: u64,
+    pub sha256: String,
+    pub url: String,
+}
+
+/// The four models shown at the top of the Chat list for one memory size.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct Pick {
+    pub min_vram_mib: u64,
+    pub coding: String,
+    pub story: String,
+    pub uncensored_coding: String,
+    pub uncensored_story: String,
+}
+
+impl Pick {
+    #[must_use]
+    pub fn ids(&self) -> [&str; 4] {
+        [
+            &self.coding,
+            &self.story,
+            &self.uncensored_coding,
+            &self.uncensored_story,
+        ]
+    }
 }
 
 const PARTS_TOML: &str = include_str!("parts.toml");
@@ -118,16 +154,22 @@ impl Parts {
         self.models.iter().find(|m| m.id.eq_ignore_ascii_case(id))
     }
 
-    /// The largest starter model recommended for a card with `vram_mib` of memory; the
-    /// smallest one when the size is unknown or below every model's minimum.
+    /// The picks for a computer with `vram_mib` of memory for models; the smallest tier when
+    /// the size is unknown or below every tier.
+    #[must_use]
+    pub fn pick(&self, vram_mib: Option<u64>) -> Option<&Pick> {
+        let fits = vram_mib.and_then(|vram| {
+            self.picks
+                .iter()
+                .filter(|p| p.min_vram_mib <= vram)
+                .max_by_key(|p| p.min_vram_mib)
+        });
+        fits.or_else(|| self.picks.iter().min_by_key(|p| p.min_vram_mib))
+    }
+
+    /// The model first-run setup offers: the coding pick for this computer.
     #[must_use]
     pub fn recommended_model(&self, vram_mib: Option<u64>) -> Option<&StarterModel> {
-        let fits = vram_mib.and_then(|vram| {
-            self.models
-                .iter()
-                .filter(|m| m.min_vram_mib <= vram)
-                .max_by_key(|m| m.min_vram_mib)
-        });
-        fits.or_else(|| self.models.iter().min_by_key(|m| m.min_vram_mib))
+        self.pick(vram_mib).and_then(|p| self.model(&p.coding))
     }
 }

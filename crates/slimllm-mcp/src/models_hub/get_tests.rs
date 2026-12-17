@@ -386,5 +386,6 @@ fn starter_with(id: &str, name: &str, url: &str, data: &[u8], sha256: String) ->
         url: url.into(),
         licence: "MIT".into(),
         min_vram_mib: 6000,
+        mmproj: None,
     }
 }

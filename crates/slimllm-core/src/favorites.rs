@@ -14,6 +14,7 @@ pub const FAVORITES_FILE: &str = "favorite_models.json";
 pub enum FavoriteKind {
     Chat,
     Audio,
+    Image,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -22,6 +23,8 @@ pub struct Favorites {
     pub chat: Vec<String>,
     #[serde(default)]
     pub audio: Vec<String>,
+    #[serde(default)]
+    pub image: Vec<String>,
 }
 
 impl Favorites {
@@ -45,6 +48,7 @@ impl Favorites {
         match kind {
             FavoriteKind::Chat => &self.chat,
             FavoriteKind::Audio => &self.audio,
+            FavoriteKind::Image => &self.image,
         }
     }
 
@@ -58,6 +62,7 @@ impl Favorites {
         let list = match kind {
             FavoriteKind::Chat => &mut self.chat,
             FavoriteKind::Audio => &mut self.audio,
+            FavoriteKind::Image => &mut self.image,
         };
         let was = list.iter().any(|f| f == id);
         if was == favorite {

@@ -59,7 +59,12 @@ fn the_built_in_parts_list_is_complete_and_pinned() {
     assert!(!parts.models.is_empty());
     for model in &parts.models {
         assert_eq!(model.sha256.len(), 64, "{}", model.id);
-        assert!(model.url.ends_with(&model.file));
+        assert!(model.url.ends_with(".gguf"), "{}", model.id);
+        if let Some(extra) = &model.mmproj {
+            assert_eq!(extra.sha256.len(), 64, "{}", model.id);
+            assert!(extra.file.contains("mmproj"), "{}", model.id);
+            assert_eq!(extra.file.split('/').next(), model.file.split('/').next());
+        }
         // Pinned to a commit, never a branch that can move.
         let revision = model
             .url
@@ -79,12 +84,26 @@ fn the_built_in_parts_list_is_complete_and_pinned() {
 fn the_recommended_model_fits_the_card() {
     let parts = parts();
     let pick = |mib| parts.recommended_model(mib).unwrap().id.clone();
-    assert_eq!(pick(None), "small");
-    assert_eq!(pick(Some(4096)), "small");
-    assert_eq!(pick(Some(8192)), "small");
-    assert_eq!(pick(Some(12288)), "medium");
-    assert_eq!(pick(Some(16384)), "medium");
-    assert_eq!(pick(Some(24576)), "large");
+    assert_eq!(pick(None), "qwen-4b-vision");
+    assert_eq!(pick(Some(4096)), "qwen-4b-vision");
+    assert_eq!(pick(Some(8192)), "qwen-9b-vision");
+    assert_eq!(pick(Some(12288)), "qwen-9b-vision");
+    assert_eq!(pick(Some(16384)), "qwen-9b-vision");
+    assert_eq!(pick(Some(24576)), "qwen-27b-vision");
+    // Every pick names a listed model that fits its own tier.
+    for tier in &parts.picks {
+        for id in tier.ids() {
+            let model = parts.model(id).unwrap_or_else(|| panic!("no model {id}"));
+            assert!(model.min_vram_mib <= tier.min_vram_mib, "{id}");
+        }
+    }
+}
+
+#[test]
+fn a_mac_keeps_memory_for_the_system() {
+    assert_eq!(super::mac_model_mib(8 * 1024), 4096);
+    assert_eq!(super::mac_model_mib(16 * 1024), 11469);
+    assert_eq!(super::mac_model_mib(64 * 1024), 45876);
 }
 
 #[test]

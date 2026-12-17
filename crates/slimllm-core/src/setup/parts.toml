@@ -100,6 +100,190 @@ url = "https://huggingface.co/ggml-org/Qwen3.6-35B-A3B-GGUF/resolve/52f9f9b8052f
 licence = "Apache-2.0"
 min_vram_mib = 23000
 
+[[model]]
+id = "qwen-4b-vision"
+name = "Qwen3.5 4B"
+about = "Coding help that can also read screenshots and pictures."
+file = "Qwen3.5-4B-vision/Qwen3.5-4B-Q4_K_M.gguf"
+bytes = 3032091584
+sha256 = "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14"
+url = "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 6000
+mmproj = { file = "Qwen3.5-4B-vision/mmproj-Qwen3.5-4B-Q8_0.gguf", bytes = 366894560, sha256 = "5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654", url = "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/mmproj-Qwen3.5-4B-Q8_0.gguf" }
+
+[[model]]
+id = "qwen-9b-vision"
+name = "Qwen3.5 9B"
+about = "Coding help that can also read screenshots and pictures."
+file = "Qwen3.5-9B-vision/Qwen3.5-9B-Q4_K_M.gguf"
+bytes = 5680522464
+sha256 = "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 8000
+mmproj = { file = "Qwen3.5-9B-vision/mmproj-Qwen3.5-9B-vision.gguf", bytes = 921705024, sha256 = "853698ce7aa6c7ba732478bad280240969ddf7b0fcbf93900046f63903a83383", url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-BF16.gguf" }
+
+[[model]]
+id = "qwen-27b-vision"
+name = "Qwen3.8 27B"
+about = "Strong coding help that can also read screenshots and pictures."
+file = "Qwen3.8-27B-vision/Qwen3.8-27B-Q4_K_M.gguf"
+bytes = 19403678976
+sha256 = "53c76c79094c8f908c185c12a7b341454be014f18bf43f140c4589890657c8cb"
+url = "https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF/resolve/04022f64f79dd60cc01a1916a0021683f6bf5a06/Qwen3.8-27B-Q4_K_M.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 23000
+mmproj = { file = "Qwen3.8-27B-vision/mmproj-Qwen3.8-27B-Q8_0.gguf", bytes = 629247008, sha256 = "2e968a6af97ce35d8971890b257b9b7edabf20ad91450501fa53162a19ee33eb", url = "https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF/resolve/04022f64f79dd60cc01a1916a0021683f6bf5a06/mmproj-Qwen3.8-27B-Q8_0.gguf" }
+
+[[model]]
+id = "qwen-4b-uncensored"
+name = "Qwen3.5 4B Uncensored"
+about = "Uncensored coding help that can also read pictures."
+file = "Qwen3.5-4B-Uncensored/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
+bytes = 2707513696
+sha256 = "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741"
+url = "https://huggingface.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive/resolve/c09cdbcdb1fefad6d335809d445621b5f5ba0c6e/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 6000
+mmproj = { file = "Qwen3.5-4B-Uncensored/mmproj-Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-BF16.gguf", bytes = 675568768, sha256 = "a1e32e86ea99aa7a56f3dcfe7e63c1d0be9439d31fd07087099f15bc0fda0f22", url = "https://huggingface.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive/resolve/c09cdbcdb1fefad6d335809d445621b5f5ba0c6e/mmproj-Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-BF16.gguf" }
+
+[[model]]
+id = "qwen-9b-uncensored"
+name = "Qwen3.5 9B Uncensored"
+about = "Uncensored coding help that can also read pictures."
+file = "Qwen3.5-9B-Uncensored/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
+bytes = 5627044224
+sha256 = "2ca636d9e81d3d23ca9b60c234fe185d30ec082eeba69ce770fdb0c76559a4f5"
+url = "https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive/resolve/0a41c68809d375475f954be12ba7c40efa56c2a9/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 8000
+mmproj = { file = "Qwen3.5-9B-Uncensored/mmproj-Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf", bytes = 921704448, sha256 = "05f662501f8bd45607b079723a3e238a4e888fd085a10a53f4057a0e250f6934", url = "https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive/resolve/0a41c68809d375475f954be12ba7c40efa56c2a9/mmproj-Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf" }
+
+[[model]]
+id = "qwen-27b-uncensored"
+name = "Qwen3.8 27B Uncensored"
+about = "Strong uncensored coding help that can also read pictures."
+file = "Qwen3.8-27B-Uncensored-Aggressive/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q5_K_P.gguf"
+bytes = 20218177664
+sha256 = "a21e22af885bd2f7c430a72b550a78f5445966e6a72d3143b0950baa0bd6d411"
+url = "https://huggingface.co/HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF/resolve/993a5971fda8f30dd1b7eb2654792ba4415c7460/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q5_K_P.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 23000
+mmproj = { file = "Qwen3.8-27B-Uncensored-Aggressive/mmproj-Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-BF16.gguf", bytes = 931146624, sha256 = "5681b690bcb8eb10cd28d62d078cb4e01521a3ea4880a3fc7d54de72de2dd142", url = "https://huggingface.co/HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF/resolve/993a5971fda8f30dd1b7eb2654792ba4415c7460/mmproj-Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-BF16.gguf" }
+
+[[model]]
+id = "gemma-e4b"
+name = "Gemma 4 E4B"
+about = "Writes stories and chats naturally."
+file = "gemma-4-E4B-it-Q4_0.gguf"
+bytes = 4590807392
+sha256 = "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2"
+url = "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/gemma-4-E4B-it-Q4_0.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 6000
+
+[[model]]
+id = "gemma-12b"
+name = "Gemma 4 12B"
+about = "Writes stories with more depth."
+file = "gemma-4-12B-it-Q4_0.gguf"
+bytes = 7219673216
+sha256 = "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70"
+url = "https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/501d13dba70e3c02b1b12c78fd9e6b08ad413960/gemma-4-12B-it-Q4_0.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 12000
+
+[[model]]
+id = "gemma-26b"
+name = "Gemma 4 26B"
+about = "Long, detailed stories."
+file = "gemma-4-26B-A4B-it-Q4_0.gguf"
+bytes = 14618145824
+sha256 = "d208665ab1cd3a69f7a9a4bc59430e8448c8093d9b06334f566ac59d6d504a03"
+url = "https://huggingface.co/ggml-org/gemma-4-26B-A4B-it-GGUF/resolve/1ca99aae748b4b01f609fa51eb23682ee5f00b85/gemma-4-26B-A4B-it-Q4_0.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 23000
+
+[[model]]
+id = "gemma-e4b-uncensored"
+name = "Gemma 4 E4B Uncensored"
+about = "Uncensored stories."
+file = "Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
+bytes = 5335285728
+sha256 = "d0027dd3a9128d9323e9f282c8bf010a8526c46477584535991dc1a869b56e96"
+url = "https://huggingface.co/HauhauCS/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive/resolve/45b6a334b4bcd1d7f37179df58b3b1d66a184e5d/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
+licence = "Gemma"
+min_vram_mib = 6000
+
+[[model]]
+id = "gemma-12b-uncensored"
+name = "Gemma 4 12B Uncensored"
+about = "Uncensored stories with more depth."
+file = "Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf"
+bytes = 7381381760
+sha256 = "59656d7494d6376ca97e9e20b64ea2e16cd97f12ec6d47bfccba91cb785b5134"
+url = "https://huggingface.co/HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced/resolve/ae8045ac2bd216293ca49a3065da2c942dde4b68/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf"
+licence = "Gemma"
+min_vram_mib = 12000
+
+[[model]]
+id = "goetia-26b-compact"
+name = "Goetia 26B (compact)"
+about = "Uncensored storytelling model."
+file = "Goetia-26B-A4B-Heretic-Q3_K_M.gguf"
+bytes = 13286737792
+sha256 = "1cfe457ffc04f87cb46c896ebf5553db1249cb76cd769d4cee39c74a9e311caf"
+url = "https://huggingface.co/mradermacher/Goetia-26B-A4B-v1.3-Absolute-Heretic-ARA-i1-GGUF/resolve/54e869780f9f2653e5db0094ae89cc546b201801/Goetia-26B-A4B-v1.3-Absolute-Heretic-ARA.i1-Q3_K_M.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 16000
+
+[[model]]
+id = "goetia-26b"
+name = "Goetia 26B"
+about = "Uncensored storytelling model."
+file = "Goetia-26B-A4B-Heretic/Goetia-26B-A4B-Heretic-Q4_K_M.gguf"
+bytes = 16796020096
+sha256 = "6bdd3b91e09608bdcd54eac945f2cf064a8e1e12467616eb162fa30c960c007a"
+url = "https://huggingface.co/mradermacher/Goetia-26B-A4B-v1.3-Absolute-Heretic-ARA-i1-GGUF/resolve/54e869780f9f2653e5db0094ae89cc546b201801/Goetia-26B-A4B-v1.3-Absolute-Heretic-ARA.i1-Q4_K_M.gguf"
+licence = "Apache-2.0"
+min_vram_mib = 23000
+
+[[pick]]
+min_vram_mib = 6000
+coding = "qwen-4b-vision"
+story = "gemma-e4b"
+uncensored_coding = "qwen-4b-uncensored"
+uncensored_story = "gemma-e4b-uncensored"
+
+[[pick]]
+min_vram_mib = 8000
+coding = "qwen-9b-vision"
+story = "gemma-e4b"
+uncensored_coding = "qwen-9b-uncensored"
+uncensored_story = "gemma-e4b-uncensored"
+
+[[pick]]
+min_vram_mib = 12000
+coding = "qwen-9b-vision"
+story = "gemma-12b"
+uncensored_coding = "qwen-9b-uncensored"
+uncensored_story = "gemma-12b-uncensored"
+
+[[pick]]
+min_vram_mib = 16000
+coding = "qwen-9b-vision"
+story = "gemma-12b"
+uncensored_coding = "qwen-9b-uncensored"
+uncensored_story = "goetia-26b-compact"
+
+[[pick]]
+min_vram_mib = 23000
+coding = "qwen-27b-vision"
+story = "gemma-26b"
+uncensored_coding = "qwen-27b-uncensored"
+uncensored_story = "goetia-26b"
+
 [image_engine]
 release = "master-1221-9e2415c"
 dir = "sd.cpp-master-1221-9e2415c"

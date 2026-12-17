@@ -201,13 +201,22 @@ pub async fn download_model(
     progress: &(dyn Fn(Step) + Send + Sync),
 ) -> Result<PathBuf, DownloadError> {
     let dest = paths.models_dir().join(&model.file);
-    let files = [DownloadFile {
+    let mut files = vec![DownloadFile {
         path: model.file.clone(),
         url: model.url.clone(),
         dest: dest.clone(),
         bytes: model.bytes,
         sha256: model.sha256.to_ascii_lowercase(),
     }];
+    if let Some(extra) = &model.mmproj {
+        files.push(DownloadFile {
+            path: extra.file.clone(),
+            url: extra.url.clone(),
+            dest: paths.models_dir().join(&extra.file),
+            bytes: extra.bytes,
+            sha256: extra.sha256.to_ascii_lowercase(),
+        });
+    }
     let report = |p: Progress| {
         progress(Step {
             stage: Stage::Model,
@@ -232,14 +241,30 @@ pub fn download_client() -> Result<reqwest::Client, DownloadError> {
         .map_err(|e| DownloadError::Failed(format!("cannot create the download client: {e}")))
 }
 
+/// Memory a Mac can give a model: all of it less what macOS and open apps need (30%, and at
+/// least 4 GB).
+#[must_use]
+pub fn mac_model_mib(total_mib: u64) -> u64 {
+    total_mib.saturating_sub((total_mib * 3 / 10).max(4096))
+}
+
 /// Total memory of the first NVIDIA card in MiB, from `nvidia-smi` (None without one).
 #[must_use]
 pub fn gpu_total_mib() -> Option<u64> {
-    let output = crate::engine::process::run_quiet(
-        "nvidia-smi",
-        &["--query-gpu=memory.total", "--format=csv,noheader,nounits"],
-    )?;
-    parse_first_number(&String::from_utf8_lossy(&output.stdout))
+    #[cfg(target_os = "macos")]
+    {
+        let output = crate::engine::process::run_quiet("/usr/sbin/sysctl", &["-n", "hw.memsize"])?;
+        parse_first_number(&String::from_utf8_lossy(&output.stdout))
+            .map(|bytes| mac_model_mib(bytes / (1024 * 1024)))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let output = crate::engine::process::run_quiet(
+            "nvidia-smi",
+            &["--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+        )?;
+        parse_first_number(&String::from_utf8_lossy(&output.stdout))
+    }
 }
 
 fn parse_first_number(text: &str) -> Option<u64> {

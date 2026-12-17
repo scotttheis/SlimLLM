@@ -185,8 +185,14 @@ async fn local_image_model_is_listed_and_can_be_switched_back() {
     assert!(id.starts_with("local-image-"));
     let after = ok(call(&s, "image_models", json!({})).await);
     assert_eq!(after["selected"], id);
-    assert_eq!(after["models"][1]["name"], "Local Flux");
-    assert_eq!(after["models"][1]["ready"], true);
+    let local = after["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|model| model["id"] == id)
+        .expect("the local model is listed");
+    assert_eq!(local["name"], "Local Flux");
+    assert_eq!(local["ready"], true);
     let switched = ok(call(&s, "image_select_model", json!({"id": default})).await);
     assert_eq!(switched["selected"], default);
 }

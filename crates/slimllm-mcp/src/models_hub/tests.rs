@@ -38,6 +38,7 @@ fn starter(id: &str, name: &str, bytes: u64, min_vram_mib: u64) -> StarterModel 
         url: format!("https://example.invalid/{name}.gguf"),
         licence: "MIT".into(),
         min_vram_mib,
+        mmproj: None,
     }
 }
 

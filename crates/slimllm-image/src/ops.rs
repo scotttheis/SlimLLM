@@ -87,8 +87,13 @@ impl Images {
 
     #[must_use]
     pub fn selected_model(&self) -> Option<String> {
-        crate::own_models::selected(self.paths.data_dir())
-            .or_else(|| crate::Catalog::built_in().ok().map(|catalog| catalog.id))
+        crate::own_models::selected(self.paths.data_dir()).or_else(|| {
+            Some(crate::bundle::default_id(
+                &self.bundle_models_dir,
+                &self.paths.models_dir().join("Image"),
+                self.paths.data_dir(),
+            ))
+        })
     }
 
     #[must_use]
@@ -99,6 +104,20 @@ impl Images {
             self.paths.data_dir(),
         )
         .is_ok()
+    }
+
+    /// Whether the shipped model with this id is on this PC.
+    #[must_use]
+    pub fn shipped_ready(&self, id: &str) -> bool {
+        crate::Catalog::by_id(id).is_some_and(|catalog| {
+            crate::bundle::locate_in(
+                &catalog,
+                &slimllm_core::models::places::Places::load(self.paths.data_dir()),
+                &self.bundle_models_dir,
+                &self.paths.models_dir().join("Image"),
+            )
+            .is_ok()
+        })
     }
 
     /// Switch between the built-in model and a registered local model.

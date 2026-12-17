@@ -10,12 +10,12 @@ use crate::state::{GuiState, Reply};
 
 fn rows(images: &Images) -> Vec<ImageModel> {
     let mut models = Vec::new();
-    if let Ok(catalog) = Catalog::built_in() {
+    for catalog in Catalog::shipped().into_iter().flatten() {
         models.push(ImageModel {
             bytes: catalog.parts.iter().map(|part| part.bytes).sum(),
+            installed: images.shipped_ready(&catalog.id),
             id: catalog.id,
             name: catalog.name,
-            installed: images.built_in_ready(),
             local: false,
         });
     }

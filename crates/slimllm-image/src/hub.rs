@@ -22,8 +22,11 @@ pub fn hub_entries(models_dir: &Path, images_dir: &Path, places: &Places) -> Vec
         .and_then(|base| Ok((base, ImproveCatalog::built_in()?)))
         .ok()
         .and_then(|(base, improve)| improve_entry(&base, &improve, models_dir, images_dir, places));
-    [picture_entry(models_dir, images_dir, places), improve]
+    Catalog::shipped()
         .into_iter()
+        .flatten()
+        .map(|catalog| picture_entry(&catalog, models_dir, images_dir, places))
+        .chain([improve])
         .flatten()
         .collect()
 }
@@ -40,8 +43,12 @@ fn files(id: &str, parts: &[Part]) -> Vec<FileSpec> {
         .collect()
 }
 
-fn picture_entry(models_dir: &Path, images_dir: &Path, places: &Places) -> Option<Entry> {
-    let catalog = Catalog::built_in().ok()?;
+fn picture_entry(
+    catalog: &Catalog,
+    models_dir: &Path,
+    images_dir: &Path,
+    places: &Places,
+) -> Option<Entry> {
     let page = catalog
         .parts
         .iter()
@@ -68,13 +75,12 @@ fn picture_entry(models_dir: &Path, images_dir: &Path, places: &Places) -> Optio
         availability: Availability::Ready,
     };
     let normal = models_dir.join(LEGACY_IMAGE_DIR);
-    if let Some(place) = registered_place(&catalog, places) {
+    if let Some(place) = registered_place(catalog, places) {
         entry.place = Some(Place {
             path: place.path.clone(),
             found_in: place.found_in.clone(),
         });
-    } else if let Ok(bundle) = find_in(&catalog, images_dir).or_else(|_| find_in(&catalog, &normal))
-    {
+    } else if let Ok(bundle) = find_in(catalog, images_dir).or_else(|_| find_in(catalog, &normal)) {
         entry.place = Some(Place {
             path: bundle.dir,
             found_in: None,

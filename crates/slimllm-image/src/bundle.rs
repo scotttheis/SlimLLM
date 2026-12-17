@@ -9,9 +9,57 @@ use slimllm_core::models::places::{PlaceEntry, Places};
 
 use crate::error::{ImageError, Result};
 
+const QWEN_TURBO: &str = include_str!("../image_models_qwen.toml");
 const QWEN_IMAGE: &str = include_str!("../image_models.toml");
-#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 const KLEIN: &str = include_str!("../image_models_macos.toml");
+
+/// Memory sizes the picture picks change at (a card reports a little under its name).
+const FROM_8_GB: u64 = 7_500;
+const FROM_12_GB: u64 = 11_000;
+const FROM_16_GB: u64 = 15_000;
+
+/// Another size of a bundle's picture model, pinned in the bundle's repository.
+struct Quant {
+    id: &'static str,
+    name: &'static str,
+    file: &'static str,
+    bytes: u64,
+    sha256: &'static str,
+}
+
+const TURBO_QUANTS: [Quant; 2] = [
+    Quant {
+        id: "qwen-image-2.1-turbo-q6",
+        name: "Qwen-Image 2.1 Turbo (Q6)",
+        file: "qwen-image-2.1-turbo-Q6_K.gguf",
+        bytes: 6271551296,
+        sha256: "f4560fb47ad863ffed7e32737d3c42988c44bd0c459606777d7ffe2e895d0a70",
+    },
+    Quant {
+        id: "qwen-image-2.1-turbo-q4km",
+        name: "Qwen-Image 2.1 Turbo (Q4)",
+        file: "qwen-image-2.1-turbo-Q4_K_M.gguf",
+        bytes: 4199565120,
+        sha256: "8940e8b522af886e0c0f5afddf720e82dd223cb9a43580b5f61c4d740452ac20",
+    },
+];
+
+const OMNI_QUANTS: [Quant; 2] = [
+    Quant {
+        id: "qwen-image-2.1-omni-q8-turbo8",
+        name: "Qwen-Image 2.1 Omni (Q8)",
+        file: "qwen-image-2.1-step90000-Q8_0.gguf",
+        bytes: 7687183136,
+        sha256: "58ab4d7baaa58ad7bdda18e6aafc22eebce1f494932d08c34667b88ab4fee5ca",
+    },
+    Quant {
+        id: "qwen-image-2.1-omni-q6-turbo8",
+        name: "Qwen-Image 2.1 Omni (Q6)",
+        file: "qwen-image-2.1-step90000-Q6_K.gguf",
+        bytes: 5996878624,
+        sha256: "8502230f8b8d2a4cdb2946f7454778267c1f57827db875abade580b9b49bbc12",
+    },
+];
 
 /// Every role the catalog may use; anything else is a catalog error.
 const KNOWN_ROLES: [&str; 14] = [
@@ -80,6 +128,71 @@ impl Catalog {
         }
         #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
         Self::qwen_image()
+    }
+
+    /// Every picture model this build can download, one for each pick and memory size.
+    pub fn shipped() -> Result<Vec<Catalog>> {
+        let turbo = Catalog::parse(QWEN_TURBO)?;
+        let omni = Self::qwen_image()?;
+        let smaller = |table: &[Quant], base: &Catalog| -> Vec<Catalog> {
+            table
+                .iter()
+                .map(|quant| base.with_transformer(quant))
+                .collect()
+        };
+        let turbo_smaller = smaller(&TURBO_QUANTS, &turbo);
+        let omni_larger = smaller(&OMNI_QUANTS, &omni);
+        let mut all = vec![turbo, omni, Catalog::parse(KLEIN)?];
+        all.extend(turbo_smaller);
+        all.extend(omni_larger);
+        Ok(all)
+    }
+
+    /// The same bundle with another size of its picture model.
+    fn with_transformer(&self, quant: &Quant) -> Catalog {
+        let mut catalog = self.clone();
+        catalog.id = quant.id.to_owned();
+        catalog.name = quant.name.to_owned();
+        for part in catalog.parts.iter_mut().filter(|p| p.role == "transformer") {
+            part.path = quant.file.to_owned();
+            part.url = format!(
+                "https://huggingface.co/{}/resolve/{}/{}",
+                part.repo, part.revision, quant.file
+            );
+            catalog.total_gb += (quant.bytes as f64 - part.bytes as f64) / 1e9;
+            part.bytes = quant.bytes;
+            part.sha256 = quant.sha256.to_owned();
+        }
+        catalog
+    }
+
+    /// The regular (not uncensored) picture model for a computer with this much memory.
+    pub fn regular(vram_mib: Option<u64>) -> Result<Catalog> {
+        Self::pick(match vram_mib.unwrap_or(0) {
+            mib if mib >= FROM_16_GB => "qwen-image-2.1-turbo-q8",
+            mib if mib >= FROM_12_GB => "qwen-image-2.1-turbo-q6",
+            mib if mib >= FROM_8_GB => "qwen-image-2.1-turbo-q4km",
+            _ => "flux2-klein-4b-q4",
+        })
+    }
+
+    /// The uncensored picture model for a computer with this much memory.
+    pub fn uncensored(vram_mib: Option<u64>) -> Result<Catalog> {
+        Self::pick(match vram_mib.unwrap_or(0) {
+            mib if mib >= FROM_16_GB => "qwen-image-2.1-omni-q8-turbo8",
+            mib if mib >= FROM_12_GB => "qwen-image-2.1-omni-q6-turbo8",
+            _ => "qwen-image-2.1-omni-q4km-turbo8",
+        })
+    }
+
+    fn pick(id: &str) -> Result<Catalog> {
+        Self::by_id(id).ok_or_else(|| ImageError::Store(format!("no picture model '{id}'")))
+    }
+
+    /// The shipped model with this id, if there is one.
+    #[must_use]
+    pub fn by_id(id: &str) -> Option<Catalog> {
+        Self::shipped().ok()?.into_iter().find(|c| c.id == id)
     }
 
     /// The Qwen-Image bundle also supplies the encoder and VAE used by Improve.
@@ -180,6 +293,29 @@ pub fn locate_bundle(
 ) -> Result<ImageBundle> {
     let catalog = Catalog::built_in()?;
     locate_in(&catalog, &Places::load(data_dir), images_dir, default_dir)
+}
+
+/// The model used when none was chosen: the platform's own when it is already on this PC,
+/// else the regular one for this computer.
+pub(crate) fn default_id(images_dir: &Path, default_dir: &Path, data_dir: &Path) -> String {
+    let places = Places::load(data_dir);
+    static VRAM: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    let vram = *VRAM.get_or_init(slimllm_core::setup::gpu_total_mib);
+    let (Ok(regular), Ok(uncensored)) = (Catalog::regular(vram), Catalog::uncensored(vram)) else {
+        return String::new();
+    };
+    // Whatever is already here is used before asking for a download.
+    let installed = |c: &Catalog| locate_in(c, &places, images_dir, default_dir).is_ok();
+    if installed(&regular) {
+        return regular.id;
+    }
+    if installed(&uncensored) {
+        return uncensored.id;
+    }
+    match Catalog::built_in() {
+        Ok(own) if installed(&own) => own.id,
+        _ => regular.id,
+    }
 }
 
 /// [`locate_bundle`] with a catalog and a places registry that are already loaded.

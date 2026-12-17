@@ -3677,7 +3677,7 @@ dependencies = [
 
 [[package]]
 name = "mock-engine"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "axum",
  "clap",
@@ -6266,7 +6266,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "slimllm-audio"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "any-tts",
  "axum",
@@ -6300,7 +6300,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-cli"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "anyhow",
  "clap",
@@ -6321,7 +6321,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-core"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "directories",
  "flate2",
@@ -6344,7 +6344,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-gui"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "directories",
  "eframe",
@@ -6368,7 +6368,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-image"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "base64 0.22.1",
  "candle-core",
@@ -6394,7 +6394,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-mcp"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "axum",
  "futures-util",
@@ -6417,7 +6417,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-sound"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "cpal",
  "hound",
@@ -6429,7 +6429,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-tui"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "arboard",
  "crossterm",
@@ -6445,7 +6445,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-voice"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "hex",
  "hound",

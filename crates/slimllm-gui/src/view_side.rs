@@ -123,7 +123,7 @@ fn cli_button(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>
     }
     let button = ui.add(Button::new("CLI")).on_hover_text(
         "Open this model in a terminal with FULL ACCESS: it can read, change and delete \
-         files and run any command without asking. It reads AGENTS.md first.",
+         files and run any command without asking.",
     );
     ui.interact(button.rect, cli_button_id(), egui::Sense::hover());
     if button.clicked() {
@@ -184,12 +184,10 @@ fn model_picker(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Actio
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .selected_text(current.as_str())
         .show_ui(ui, |ui| {
-            if ready.is_empty() {
-                ui.label(theme::muted(ui, "No models listed."));
-            } else if state.hub.available {
-                ui.label(theme::muted(ui, "READY"));
-            }
-            for model in state.favorites_first(kind, &ready, |m| &m.id) {
+            let ready_row = |ui: &mut egui::Ui,
+                             model: &slimllm_core::engine::ModelEntry,
+                             chosen: &mut Option<String>,
+                             hearted: &mut Option<String>| {
                 let selected = state.settings.model.as_deref() == Some(model.id.as_str());
                 let mut text = RichText::new(label(model));
                 if state.model_list.error.is_none() && is_loaded(model) {
@@ -206,12 +204,44 @@ fn model_picker(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Actio
                 let id = heart_id(kind, &model.id);
                 let click = model_row(ui, can_choose, selected, text, favorite, id);
                 if click.chosen {
-                    chosen = Some(model.id.clone());
+                    *chosen = Some(model.id.clone());
                     ui.close();
                 }
                 if click.heart {
-                    hearted = Some(model.id.clone());
+                    *hearted = Some(model.id.clone());
                 }
+            };
+            // Favorites come before everything, the suggestions included.
+            let (favorites, rest): (Vec<_>, Vec<_>) = ready
+                .iter()
+                .cloned()
+                .partition(|m| state.favorites.is_favorite(kind, &m.id));
+            if !favorites.is_empty() {
+                ui.label(theme::muted(ui, "FAVORITES"));
+                for model in state.favorites_first(kind, &favorites, |m| &m.id) {
+                    ready_row(ui, model, &mut chosen, &mut hearted);
+                }
+                ui.separator();
+            }
+            if let Some(id) = hub::pick_rows(ui, state, can_choose, &mut hearted) {
+                chosen = Some(id);
+            }
+            let picked = hub::pick_ids(state);
+            let others: Vec<_> = rest
+                .into_iter()
+                .filter(|m| !picked.contains(&m.id))
+                .collect();
+            if ready.is_empty() {
+                ui.label(theme::muted(ui, "No models listed."));
+            } else if state.hub.available && !others.is_empty() {
+                if picked.is_empty() {
+                    ui.label(theme::muted(ui, "READY"));
+                } else {
+                    hub::section_label(ui, "ALSO ON THIS PC");
+                }
+            }
+            for model in &others {
+                ready_row(ui, model, &mut chosen, &mut hearted);
             }
             if state.hub.available
                 && let Some(id) = hub::download_rows(ui, state, can_choose, actions)
@@ -221,7 +251,12 @@ fn model_picker(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Actio
         });
     // `ComboBox` names its list by adding "popup" to the button's id.
     let popup = combo.response.id.with("popup");
-    let rows = hub::rows_key(ui.ctx(), state, &ready);
+    // The Favorites heading changes the list's height, so their number is part of its key.
+    let favorites = ready
+        .iter()
+        .filter(|m| state.favorites.is_favorite(kind, &m.id))
+        .count() as u64;
+    let rows = hub::rows_key(ui.ctx(), state, &ready).wrapping_add(favorites << 32);
     remeasure_list_when_it_changes(ui.ctx(), popup, rows);
     #[cfg(test)]
     ui.ctx()

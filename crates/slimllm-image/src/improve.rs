@@ -84,7 +84,14 @@ impl ImproveCatalog {
         images_dir: &Path,
         default_dir: &Path,
     ) -> Result<ImageBundle> {
-        let base = locate_in(base, places, images_dir, default_dir)?;
+        // Every size of the uncensored bundle has the encoder and VAE Improve needs.
+        let base = locate_in(base, places, images_dir, default_dir).or_else(|error| {
+            Catalog::shipped()?
+                .iter()
+                .filter(|other| other.id.starts_with("qwen-image-2.1-omni-"))
+                .find_map(|other| locate_in(other, places, images_dir, default_dir).ok())
+                .ok_or(error)
+        })?;
         let beside = base.dir.parent().unwrap_or(images_dir);
         let diffusion_model = self.find_file(&[beside, images_dir, default_dir])?;
         Ok(ImageBundle {

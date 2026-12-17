@@ -11,11 +11,12 @@ use slimllm_core::models::{Availability, Entry, Kind};
 #[cfg(test)]
 pub(super) use crate::audio_side::FOLDER_ROW;
 pub(super) use crate::audio_side::{
-    DOWNLOAD, SUGGESTED_LABEL, folder_row, graphics_memory_badge, graphics_memory_line, more_id,
+    SUGGESTED_LABEL, folder_row, graphics_memory_badge, graphics_memory_line, more_id,
     more_is_open, more_section, row_text, section_label, size_text,
 };
+use crate::model_rows::{heart_id, model_row};
 use crate::state::{Action, GuiState};
-use crate::theme;
+use slimllm_core::favorites::FavoriteKind;
 
 impl GuiState {
     /// The hub entry of a Chat model that still has to be downloaded. `None` when it can be
@@ -93,6 +94,108 @@ pub(super) fn found_note(state: &GuiState, engine_id: &str) -> Option<String> {
     }
 }
 
+/// The headings of the two groups of picks.
+pub(crate) const BEST_LABEL: &str = "BEST FOR YOUR COMPUTER";
+pub(crate) const UNCENSORED_LABEL: &str = "BEST UNCENSORED";
+
+/// The named picks for this computer's memory: (engine id, what it is best at, entry).
+/// Coding and stories first, then the uncensored pair. Empty for a hub without them.
+fn picks(state: &GuiState) -> Vec<(&str, &'static str, &Entry)> {
+    let Some(pick) = slimllm_core::setup::parts().pick(state.hub.gpu_vram_mib) else {
+        return Vec::new();
+    };
+    let roles = [
+        "Coding · sees pictures",
+        "Creative",
+        "Uncensored coding · sees pictures",
+        "Uncensored creative",
+    ];
+    pick.ids()
+        .into_iter()
+        .zip(roles)
+        .filter_map(|(id, role)| {
+            let entry = state.hub.by_kind(Kind::Chat).find(|e| e.id == id)?;
+            Some((entry.engine_id.as_deref()?, role, entry))
+        })
+        .collect()
+}
+
+/// The engine ids of the picks, so the lists below do not repeat them.
+pub(super) fn pick_ids(state: &GuiState) -> Vec<String> {
+    picks(state).iter().map(|p| p.0.to_owned()).collect()
+}
+
+/// The top of the list: the best models for this computer, then the best uncensored ones.
+/// Returns the engine id of a clicked model.
+pub(super) fn pick_rows(
+    ui: &mut egui::Ui,
+    state: &GuiState,
+    enabled: bool,
+    hearted: &mut Option<String>,
+) -> Option<String> {
+    if !state.hub.available {
+        return None;
+    }
+    let picks = picks(state);
+    if picks.is_empty() {
+        return None;
+    }
+    graphics_memory_line(ui, state.hub.gpu_vram_mib);
+    let mut chosen = None;
+    let mut group = "";
+    for (id, role, entry) in picks {
+        let label = if role.starts_with("Uncensored") {
+            UNCENSORED_LABEL
+        } else {
+            BEST_LABEL
+        };
+        if label != group {
+            section_label(ui, label);
+            group = label;
+        }
+        let ready = state.not_downloaded(id).is_none();
+        let size = size_text(entry.bytes_total());
+        let status = if ready {
+            "on this PC"
+        } else {
+            "not on this PC yet"
+        };
+        let note = format!("{size} · {status}\n{role}");
+        let text = row_text(ui, RichText::new(&entry.name), Some(note));
+        let selected = state.settings.model.as_deref() == Some(id);
+        // A model on this PC can be made a favorite; one that is not shows the download sign.
+        let clicked = if ready {
+            let kind = FavoriteKind::Chat;
+            let favorite = state.favorites.is_favorite(kind, id);
+            // The same model can also be under Favorites, so this heart has its own id.
+            let heart = heart_id(kind, &format!("pick:{id}"));
+            let click = model_row(ui, enabled, selected, text, favorite, heart);
+            if click.heart {
+                *hearted = Some(id.to_owned());
+            }
+            click.chosen
+        } else {
+            let sign = crate::audio_side::download_sign(ui);
+            let row = Button::selectable(
+                selected,
+                (
+                    text.atom_grow(true).atom_align(egui::Align2::LEFT_CENTER),
+                    sign,
+                ),
+            )
+            .min_size(egui::vec2(ui.available_width(), 0.0));
+            ui.add_enabled(enabled, row)
+                .on_hover_text(&entry.about)
+                .clicked()
+        };
+        if clicked {
+            chosen = Some(id.to_owned());
+            ui.close();
+        }
+    }
+    chosen
+}
+
 /// The models to download, the "More models" switch and the folder row, below the Ready
 /// models. Returns the engine id of a clicked model.
 pub(super) fn download_rows(
@@ -101,15 +204,23 @@ pub(super) fn download_rows(
     enabled: bool,
     actions: &mut Vec<Action>,
 ) -> Option<String> {
-    if state.hub.available {
+    let picked = pick_ids(state);
+    if state.hub.available && picked.is_empty() {
         graphics_memory_line(ui, state.hub.gpu_vram_mib);
     }
     let (suggested, more): (Vec<_>, Vec<_>) = state
         .hub
         .by_kind(Kind::Chat)
+        // A model already shown as a pick (under either of its entries) is not repeated.
+        .filter(|entry| {
+            !picks(state)
+                .iter()
+                .any(|(_, _, pick)| pick.name == entry.name)
+        })
         .filter_map(|entry| {
             let id = entry.engine_id.as_deref()?;
-            state.not_downloaded(id).is_some().then_some((id, entry))
+            (state.not_downloaded(id).is_some() && !picked.iter().any(|p| p == id))
+                .then_some((id, entry))
         })
         .partition(|(_, entry)| entry.suggested);
     let mut chosen = None;
@@ -151,7 +262,7 @@ fn download_row(
     notes.push("not on this PC yet".into());
     let note = notes.join(" · ");
     let text = row_text(ui, RichText::new(&entry.name), Some(note));
-    let sign = RichText::new(DOWNLOAD).color(theme::colors(ui).accent);
+    let sign = crate::audio_side::download_sign(ui);
     let selected = state.settings.model.as_deref() == Some(engine_id);
     let row = Button::selectable(
         selected,
