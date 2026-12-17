@@ -23,7 +23,7 @@ pub fn show_folder(folder: &Path) -> Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()?;
-    // Reap it when it ends; explorer.exe's exit code says nothing about success.
+    // Reap the file-manager launcher when it exits.
     std::thread::spawn(move || child.wait());
     Ok(())
 }
@@ -40,7 +40,14 @@ fn file_manager(folder: &Path) -> Command {
     command
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn file_manager(folder: &Path) -> Command {
+    let mut command = Command::new("open");
+    command.arg(folder);
+    command
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn file_manager(folder: &Path) -> Command {
     let mut command = Command::new("xdg-open");
     command.arg(folder);
@@ -67,5 +74,7 @@ mod tests {
         let args: Vec<_> = command.get_args().collect();
         assert_eq!(args.len(), 1);
         assert!(args[0].to_string_lossy().contains("some, folder"));
+        #[cfg(target_os = "macos")]
+        assert_eq!(command.get_program(), "open");
     }
 }
