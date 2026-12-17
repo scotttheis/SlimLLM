@@ -25,7 +25,7 @@ native() {
   if [ "$OS" = windows ]; then
     cygpath -a -w "$1"
   else
-    python3 -c 'import os, sys; print(os.path.abspath(sys.argv[1]))' "$1"
+    mkdir -p "$1" && (cd "$1" && pwd)
   fi
 }
 CARGO_DIR=$(native "${CARGO_HOME:-$HOME/.cargo}")
