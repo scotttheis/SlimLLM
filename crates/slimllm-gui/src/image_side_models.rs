@@ -85,7 +85,7 @@ pub(super) fn picker(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<
                         "not on this PC yet".to_owned()
                     };
                     let size = if row.bytes > 0 {
-                        size_text(row.bytes)
+                        format!("{} download", size_text(row.bytes))
                     } else {
                         "Size unknown".to_owned()
                     };
@@ -98,6 +98,8 @@ pub(super) fn picker(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<
                     if let Some(badge) = graphics_memory_badge(min_vram_mib, state.hub.gpu_vram_mib)
                     {
                         notes.push(badge);
+                    } else if let Some(minimum) = min_vram_mib {
+                        notes.push(format!("Minimum about {} GB VRAM", minimum.div_ceil(1024)));
                     }
                     notes.push(status);
                     let text = row_text(ui, RichText::new(&row.name), Some(notes.join(" · ")));

@@ -25,7 +25,7 @@ All of it is pinned in `crates/slimllm-core/src/setup/parts.toml` (built into th
 
 `<install>` is the folder selected on a fresh Windows GUI start. If `[paths] install_dir` is unset in older installs or in command-line-only use, it defaults to the data folder (`%LOCALAPPDATA%\slimllm`). `[engine] models_dir`, `[audio] models_dir`, and `[voice] models_dir` can still point to their own folders.
 
-Images (pictures) adds three things: the image engine, about 450 MB, downloaded into `<install>\engine\` when you press Install on the Images tab (or `slimllm setup --images`); the image model, about 24 GB, is got from the model list like any chat model; and it uses the same NVIDIA libraries as Audio on the graphics card (the row above), so one download serves both. See [IMAGES.md](IMAGES.md).
+Images (pictures) adds three things: the image engine, about 450 MB, downloaded into `<install>\engine\` when you press Install on the Images tab (or `slimllm setup --images`); the image model, about 24 GB to download, is got from the model list like any chat model (the size is on disk, not the VRAM it needs); and it uses the same NVIDIA libraries as Audio on the graphics card (the row above), so one download serves both. See [IMAGES.md](IMAGES.md).
 
 Only `llama-server` and the libraries it loads are unpacked (about 1.2 GB on disk); the other llama.cpp tools are left out and the zip files are deleted afterwards. Everything then works offline. `<data>` holds chats, pictures, logs and settings (Windows: `%LOCALAPPDATA%\slimllm`); `<install>` holds downloaded engines and models.
 

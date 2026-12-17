@@ -4,18 +4,23 @@ use slimllm_image::ops::Ready;
 use slimllm_image::ops_types::State as ImageStatusState;
 
 use super::{StateTone, load_id, model_id, picker_id, side_panel, state_word, unload_id};
-use crate::hub_state::HubAction;
+use crate::hub_state::{HubAction, HubReply};
 use crate::image_state::{ImageAction, ImageModel};
-use crate::setup_ui::SetupAction;
+use crate::setup_ui::{SetupAction, SetupReply};
 use crate::state::{Action, GuiState};
 use crate::view::tests::{pointer, sized};
 
 fn frame(ctx: &egui::Context, state: &mut GuiState) {
+    let _ = frame_actions(ctx, state);
+}
+
+fn frame_actions(ctx: &egui::Context, state: &mut GuiState) -> Vec<Action> {
     let mut actions = Vec::new();
-    ctx.run_ui(sized(1200.0, 800.0), |ui| {
+    let output = ctx.run_ui(sized(1200.0, 800.0), |ui| {
         side_panel(ui, state, &mut actions);
-    })
-    .drop_without_applying_deltas();
+    });
+    output.drop_without_applying_deltas();
+    actions
 }
 
 fn visible_texts(ctx: &egui::Context, state: &mut GuiState) -> Vec<String> {
@@ -59,7 +64,7 @@ fn images(ready: Ready) -> GuiState {
     state.image.models = vec![ImageModel {
         id: "z-image".into(),
         name: "Picture model".into(),
-        bytes: 20_000_000_000,
+        bytes: 24_046_781_494,
         installed: false,
         local: false,
     }];
@@ -83,13 +88,13 @@ fn picture_hub_entry() -> Entry {
         about: String::new(),
         files: vec![FileSpec {
             path: "z-image/weights.gguf".into(),
-            bytes: 20_000_000_000,
+            bytes: 24_046_781_494,
             sha256: String::new(),
             url: String::new(),
         }],
         licence: String::new(),
         gated: false,
-        min_vram_mib: Some(12 * 1024),
+        min_vram_mib: Some(3 * 1024),
         suggested: true,
         place: None,
         engine_id: None,
@@ -129,7 +134,7 @@ fn image_picker_explains_eight_twenty_four_and_unknown_memory() {
         (
             Some(8 * 1024),
             "Your graphics card: 8 GB — suggested models fit it.",
-            Some("Needs about 12 GB"),
+            Some("Fits your card"),
         ),
         (
             Some(24 * 1024),
@@ -139,12 +144,13 @@ fn image_picker_explains_eight_twenty_four_and_unknown_memory() {
         (
             None,
             "Couldn't read your graphics card's memory — showing the smallest models.",
-            None,
+            Some("Minimum about 3 GB VRAM"),
         ),
     ] {
         let ctx = egui::Context::default();
         let mut state = images(ALL);
         state.hub.available = true;
+        state.hub.listed = true;
         state.hub.gpu_vram_mib = vram;
         state.hub.entries = vec![picture_hub_entry()];
         frame(&ctx, &mut state);
@@ -157,12 +163,9 @@ fn image_picker_explains_eight_twenty_four_and_unknown_memory() {
             .iter()
             .find(|text| text.starts_with("Picture model\n"))
             .expect("the image model row is shown");
-        assert!(row.contains("20 GB"), "{row}");
+        assert!(row.contains("24 GB download"), "{row}");
         if let Some(badge) = badge {
             assert!(row.contains(badge), "{row}");
-        } else {
-            assert!(!row.contains("Fits your card"), "{row}");
-            assert!(!row.contains("Needs about"), "{row}");
         }
     }
 }
@@ -194,50 +197,118 @@ fn load_installs_a_missing_engine() {
     assert!(state.setup.image_job && state.setup.running);
     // The progress replaces the missing-parts note while Load stays in place.
     frame(&ctx, &mut state);
+    let progress_text = visible_texts(&ctx, &mut state);
+    assert!(
+        progress_text
+            .iter()
+            .any(|text| text.starts_with("Starting the download")),
+        "{progress_text:?}"
+    );
+    assert!(
+        !progress_text
+            .iter()
+            .any(|text| text.contains("Waiting for the picture model list"))
+    );
     assert!(ctx.read_response(load_id()).is_some());
 }
 
 #[test]
-fn load_fetches_a_missing_model_from_the_model_list() {
+fn load_downloads_the_model_when_the_startup_hub_list_arrives_late() {
     let ctx = egui::Context::default();
     let mut state = images(Ready {
         model: false,
-        ..ALL
+        engine: false,
+        cuda: true,
     });
-    state.hub.available = true;
-    state.hub.entries = vec![Entry {
-        id: "z-image".into(),
-        kind: Kind::Image,
-        name: "Picture model".into(),
-        about: String::new(),
-        files: vec![FileSpec {
-            path: "z-image/weights.gguf".into(),
-            bytes: 20_000_000_000,
-            sha256: String::new(),
-            url: String::new(),
-        }],
-        licence: String::new(),
-        gated: false,
-        min_vram_mib: None,
-        suggested: false,
-        place: None,
-        engine_id: None,
-        page: None,
-        local_bytes: None,
-        availability: Availability::Download {
-            bytes_left: 20_000_000_000,
-        },
-    }];
+    state.setup.available = true;
     frame(&ctx, &mut state);
     frame(&ctx, &mut state);
     let button = ctx.read_response(load_id()).expect("Load button").rect;
-    let actions = click_actions(&ctx, &mut state, button.center());
-    assert!(
-        actions
-            .iter()
-            .any(|a| matches!(a, Action::Hub(HubAction::Get(id)) if id == "z-image"))
+
+    let first_actions = click_actions(&ctx, &mut state, button.center());
+    assert!(first_actions.iter().any(|action| matches!(
+        action,
+        Action::Setup(SetupAction::Images {
+            engine: true,
+            cuda: false
+        })
+    )));
+    assert_eq!(state.image.load_after_install.as_deref(), Some("z-image"));
+    assert_eq!(
+        state_word(&state),
+        ("Installing...".into(), StateTone::Working)
     );
-    assert!(!actions.iter().any(|a| matches!(a, Action::Setup(_))));
+
+    // The app's startup hub request can finish after the user presses Load.
+    state.hub.on_reply(HubReply::Entries {
+        available: true,
+        gpu_vram_mib: Some(8 * 1024),
+        result: Ok(vec![picture_hub_entry()]),
+    });
+    let after_hub_actions = frame_actions(&ctx, &mut state);
+    assert!(after_hub_actions.iter().any(|action| matches!(
+        action,
+        Action::Hub(HubAction::Get(id)) if id == "z-image"
+    )));
+}
+
+#[test]
+fn unavailable_hub_list_clears_waiting_load() {
+    let ctx = egui::Context::default();
+    let mut state = images(Ready {
+        model: false,
+        engine: false,
+        ..ALL
+    });
+    frame(&ctx, &mut state);
+    frame(&ctx, &mut state);
+    let button = ctx.read_response(load_id()).expect("Load button").rect;
+
+    let actions = click_actions(&ctx, &mut state, button.center());
+    assert!(actions.iter().any(|action| matches!(
+        action,
+        Action::Setup(SetupAction::Images {
+            engine: true,
+            cuda: false
+        })
+    )));
+    assert_eq!(state.image.load_after_install.as_deref(), Some("z-image"));
+    assert!(!state.hub.listed);
+
+    // Finish engine setup while the first model-list answer is still pending.
+    state.setup.image_job = false;
+    state.setup.on_reply(SetupReply::Finished(Ok(())));
+    state.image.set_ready(Ready {
+        model: false,
+        engine: true,
+        cuda: true,
+    });
+    let waiting = visible_texts(&ctx, &mut state);
+    assert!(
+        waiting
+            .iter()
+            .any(|text| text.contains("Waiting for the picture model list"))
+    );
+
+    state.hub.on_reply(HubReply::Entries {
+        available: false,
+        gpu_vram_mib: None,
+        result: Ok(Vec::new()),
+    });
+    assert!(state.hub.listed);
+    let actions = frame_actions(&ctx, &mut state);
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Hub(HubAction::Get(_))))
+    );
+    assert_eq!(state.image.load_after_install, None);
+    let visible = visible_texts(&ctx, &mut state);
+    assert!(
+        !visible
+            .iter()
+            .any(|text| text.contains("Waiting for the picture model list"))
+    );
 }
 
 #[test]
@@ -320,3 +391,6 @@ fn the_engine_error_points_at_the_right_bar() {
     assert_eq!(pointed, "The image engine is not installed yet.");
     assert_eq!(crate::image_state::point_to_bar("other".into()), "other");
 }
+
+#[path = "image_side_load_tests.rs"]
+mod load_tests;

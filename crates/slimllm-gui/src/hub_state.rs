@@ -78,6 +78,8 @@ pub struct HfView {
 #[derive(Debug, Default)]
 pub struct HubState {
     pub available: bool,
+    /// The first model-list answer has arrived (even if the hub is unavailable).
+    pub listed: bool,
     pub entries: Vec<Entry>,
     pub gpu_vram_mib: Option<u64>,
     pub downloading: HashMap<String, (u64, u64)>,
@@ -112,6 +114,7 @@ impl HubState {
                 result,
             } => {
                 self.available = available;
+                self.listed = true;
                 self.gpu_vram_mib = gpu_vram_mib;
                 match result {
                     Ok(entries) => {

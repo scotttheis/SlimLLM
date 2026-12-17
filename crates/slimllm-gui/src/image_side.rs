@@ -78,7 +78,9 @@ fn model_download(state: &GuiState) -> Option<(u64, u64)> {
 
 /// An install for Images is running (setup job or model download).
 fn installing(state: &GuiState) -> bool {
-    (state.setup.image_job && state.setup.running) || model_download(state).is_some()
+    (state.setup.image_job && state.setup.running)
+        || model_download(state).is_some()
+        || state.image.load_after_install.is_some()
 }
 
 /// Why the state word has its color (the same four as Audio's).
@@ -157,6 +159,11 @@ fn missing_parts(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Acti
     }
     if let Some((done, total)) = model_download(state) {
         model_progress(ui, state, done, total, actions);
+        return;
+    }
+    if state.image.load_after_install.is_some() {
+        ui.add_space(theme::SP1);
+        ui.label(theme::muted(ui, "Waiting for the picture model list…"));
         return;
     }
     let missing = state.image.missing();

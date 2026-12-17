@@ -50,24 +50,26 @@ fn selected_row(state: &GuiState) -> Option<crate::image_state::ImageModel> {
     rows.into_iter().find(|row| row.id == id)
 }
 
+fn can_download_model(state: &GuiState, id: &str) -> bool {
+    state.hub.available
+        && state.hub.entries.iter().any(|entry| {
+            entry.kind == Kind::Image
+                && entry.id == id
+                && matches!(
+                    &entry.availability,
+                    Availability::Download { .. } | Availability::NeedsTerms { .. }
+                )
+        })
+}
+
 fn can_start_install(state: &GuiState) -> bool {
     let missing = state.image.missing();
     let can_engine = missing.contains(&Missing::Engine) && state.setup.available;
     let can_cuda = missing.contains(&Missing::Cuda) && state.setup.audio_gpu_offer().is_some();
     let can_setup = can_engine || can_cuda;
     let can_model = missing.contains(&Missing::Model)
-        && state.hub.available
-        && selected_row(state).is_some_and(|model| {
-            !model.local
-                && state.hub.entries.iter().any(|entry| {
-                    entry.kind == Kind::Image
-                        && entry.id == model.id
-                        && matches!(
-                            &entry.availability,
-                            Availability::Download { .. } | Availability::NeedsTerms { .. }
-                        )
-                })
-        });
+        && selected_row(state)
+            .is_some_and(|model| !model.local && can_download_model(state, &model.id));
     can_setup || can_model
 }
 
@@ -163,18 +165,15 @@ fn request_image_load(state: &mut GuiState) -> Vec<Action> {
     let can_setup_all = (!missing.contains(&Missing::Engine) || engine)
         && (!missing.contains(&Missing::Cuda) || cuda);
     let downloading = state.hub.downloading.contains_key(&model.id);
-    let get_model = missing.contains(&Missing::Model)
-        && !model.local
-        && state.hub.available
-        && state.hub.entries.iter().any(|entry| {
-            entry.kind == Kind::Image
-                && entry.id == model.id
-                && matches!(
-                    &entry.availability,
-                    Availability::Download { .. } | Availability::NeedsTerms { .. }
-                )
-        });
-    let model_ready_on_completion = !missing.contains(&Missing::Model) || get_model || downloading;
+    let get_model =
+        missing.contains(&Missing::Model) && !model.local && can_download_model(state, &model.id);
+    // The app starts the hub scan asynchronously. Keep this Load request alive if it is still
+    // finding the built-in model, instead of installing the engine and silently dropping the
+    // model download.
+    let waiting_for_model_list =
+        missing.contains(&Missing::Model) && !model.local && !state.hub.listed;
+    let model_ready_on_completion =
+        !missing.contains(&Missing::Model) || get_model || downloading || waiting_for_model_list;
     let can_load_after = (!setup_needed || can_setup_all) && model_ready_on_completion;
     if can_load_after {
         state.image.load_after_install = Some(model.id.clone());
@@ -199,7 +198,7 @@ fn advance_image_load(state: &mut GuiState) -> Option<Action> {
         state.image.load_after_install = None;
         return None;
     }
-    if state.setup.running || state.hub.downloading.contains_key(&id) {
+    if state.hub.downloading.contains_key(&id) {
         return None;
     }
     if (state.setup.image_job && state.setup.error.is_some()) || state.hub.last_error.is_some() {
@@ -209,7 +208,22 @@ fn advance_image_load(state: &mut GuiState) -> Option<Action> {
         state.image.load_after_install = None;
         return None;
     }
-    if state.image.missing().is_empty() && state.image.load_blocked().is_none() {
+    let missing = state.image.missing();
+    if missing.contains(&Missing::Model) {
+        if !state.hub.listed {
+            return None;
+        }
+        if can_download_model(state, &id) {
+            state.hub.last_error = None;
+            return Some(Action::Hub(HubAction::Get(id)));
+        }
+        state.image.load_after_install = None;
+        return None;
+    }
+    if state.setup.running {
+        return None;
+    }
+    if missing.is_empty() && state.image.load_blocked().is_none() {
         state.image.load_after_install = None;
         return Some(Action::Image(ImageAction::Load));
     }

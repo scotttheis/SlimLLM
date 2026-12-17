@@ -16,8 +16,10 @@ is made, with progress and a **Stop** button. Each finished picture is kept as i
 
 - On Apple Silicon with macOS 26, Images uses Metal and the 5.3 GB FLUX.2 Klein 4B model bundle.
   Generation and reference-image editing were tested on a 16 GB M2.
-- On Windows, the Qwen-Image bundle is about 24 GB and uses NVIDIA CUDA. A 24 GB graphics card
-  is the tested size. Smaller cards are described below.
+- On Windows, the built-in list currently has one base image model: the Qwen-Image bundle. It
+  is about 24 GB to download and uses NVIDIA CUDA. That is the file size, not the graphics-memory
+  requirement: SlimLLM estimates it can run with about 3 GB of VRAM by offloading work to computer
+  memory. A 24 GB graphics card is the only tested size; smaller cards are described below.
 - Press **Install** on the Images tab (or run `slimllm setup --images`) to get the engine and
   its dependencies. Get the picture model from the model list.
 - Chat and Images share the graphics card; see "The graphics card is shared" below.
