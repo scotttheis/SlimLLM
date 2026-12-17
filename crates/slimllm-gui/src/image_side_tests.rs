@@ -18,6 +18,27 @@ fn frame(ctx: &egui::Context, state: &mut GuiState) {
     .drop_without_applying_deltas();
 }
 
+fn visible_texts(ctx: &egui::Context, state: &mut GuiState) -> Vec<String> {
+    fn collect(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(text) => out.push(text.galley.text().to_owned()),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, out)),
+            _ => {}
+        }
+    }
+
+    let mut actions = Vec::new();
+    let output = ctx.run_ui(sized(1200.0, 800.0), |ui| {
+        side_panel(ui, state, &mut actions);
+    });
+    let mut texts = Vec::new();
+    for clipped in &output.shapes {
+        collect(&clipped.shape, &mut texts);
+    }
+    output.drop_without_applying_deltas();
+    texts
+}
+
 fn click_actions(ctx: &egui::Context, state: &mut GuiState, at: egui::Pos2) -> Vec<Action> {
     let mut actions = Vec::new();
     for pressed in [None, Some(true), Some(false), None] {
@@ -54,6 +75,32 @@ const ALL: Ready = Ready {
     cuda: true,
 };
 
+fn picture_hub_entry() -> Entry {
+    Entry {
+        id: "z-image".into(),
+        kind: Kind::Image,
+        name: "Picture model".into(),
+        about: String::new(),
+        files: vec![FileSpec {
+            path: "z-image/weights.gguf".into(),
+            bytes: 20_000_000_000,
+            sha256: String::new(),
+            url: String::new(),
+        }],
+        licence: String::new(),
+        gated: false,
+        min_vram_mib: Some(12 * 1024),
+        suggested: true,
+        place: None,
+        engine_id: None,
+        page: None,
+        local_bytes: None,
+        availability: Availability::Download {
+            bytes_left: 20_000_000_000,
+        },
+    }
+}
+
 #[test]
 fn one_model_is_listed_and_chosen() {
     let ctx = egui::Context::default();
@@ -74,6 +121,50 @@ fn one_model_is_listed_and_chosen() {
         .rect;
     click_actions(&ctx, &mut state, row.center());
     assert_eq!(state.image.chosen_model.as_deref(), Some("z-image"));
+}
+
+#[test]
+fn image_picker_explains_eight_twenty_four_and_unknown_memory() {
+    for (vram, card_line, badge) in [
+        (
+            Some(8 * 1024),
+            "Your graphics card: 8 GB — suggested models fit it.",
+            Some("Needs about 12 GB"),
+        ),
+        (
+            Some(24 * 1024),
+            "Your graphics card: 24 GB — suggested models fit it.",
+            Some("Fits your card"),
+        ),
+        (
+            None,
+            "Couldn't read your graphics card's memory — showing the smallest models.",
+            None,
+        ),
+    ] {
+        let ctx = egui::Context::default();
+        let mut state = images(ALL);
+        state.hub.available = true;
+        state.hub.gpu_vram_mib = vram;
+        state.hub.entries = vec![picture_hub_entry()];
+        frame(&ctx, &mut state);
+        let combo = ctx.read_response(picker_id()).expect("dropdown drawn").rect;
+        click_actions(&ctx, &mut state, combo.center());
+
+        let shown = visible_texts(&ctx, &mut state);
+        assert!(shown.iter().any(|text| text == card_line), "{shown:?}");
+        let row = shown
+            .iter()
+            .find(|text| text.starts_with("Picture model\n"))
+            .expect("the image model row is shown");
+        assert!(row.contains("20 GB"), "{row}");
+        if let Some(badge) = badge {
+            assert!(row.contains(badge), "{row}");
+        } else {
+            assert!(!row.contains("Fits your card"), "{row}");
+            assert!(!row.contains("Needs about"), "{row}");
+        }
+    }
 }
 
 #[test]

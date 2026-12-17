@@ -19,13 +19,18 @@ async fn models_list_shows_the_models_folder_and_the_starters() {
     let fixture = setup(Config::default()).await;
     let result = call(&fixture, "models_list", json!({})).await;
     assert_eq!(result.is_error, Some(false), "{:?}", result.content);
-    let models = result.structured_content.unwrap()["models"].clone();
+    let response = result.structured_content.unwrap();
+    assert!(response["gpu_vram_mib"].is_number() || response["gpu_vram_mib"].is_null());
+    let models = response["models"].clone();
     let models = models.as_array().unwrap();
     let tiny = models
         .iter()
         .find(|m| m["kind"] == "chat" && m["availability"] == "ready");
     assert!(tiny.is_some(), "{models:?}");
     assert!(models.iter().any(|m| m["id"] == "small"));
+    let small = models.iter().find(|m| m["id"] == "small").unwrap();
+    assert_eq!(small["min_vram_mib"], 6000);
+    assert!(small["suggested"].is_boolean());
     let chat_only = call(&fixture, "models_list", json!({"kind": "chat"})).await;
     let chat = chat_only.structured_content.unwrap()["models"].clone();
     assert!(chat.as_array().unwrap().iter().all(|m| m["kind"] == "chat"));

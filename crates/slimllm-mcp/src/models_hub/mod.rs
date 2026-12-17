@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
+use serde::Serialize;
 use slimllm_core::config::Config;
 use slimllm_core::download::Cancel;
 use slimllm_core::engine::models::{chat_models, find_model_file};
@@ -32,6 +33,13 @@ pub struct ScanCounts {
     pub matched: usize,
     /// Chat model files that are in no catalog.
     pub found_chat: usize,
+}
+
+/// The model list and the graphics-memory reading used to suggest its entries.
+#[derive(Clone, Debug, Serialize)]
+pub struct ModelList {
+    pub gpu_vram_mib: Option<u64>,
+    pub models: Vec<Entry>,
 }
 
 /// The model list for one configuration.
@@ -62,10 +70,21 @@ impl Hub {
     /// rest; each group by name.
     #[must_use]
     pub fn list(&self, kind: Option<Kind>) -> Vec<Entry> {
-        let vram = *self
+        self.list_report(kind).models
+    }
+
+    /// The entries and the same cached graphics-memory reading used to mark them suggested.
+    #[must_use]
+    pub fn list_report(&self, kind: Option<Kind>) -> ModelList {
+        self.list_report_with(kind, &parts().models, self.gpu_vram_mib())
+    }
+
+    /// The same cached graphics-memory reading used to mark suggested models.
+    #[must_use]
+    pub fn gpu_vram_mib(&self) -> Option<u64> {
+        *self
             .vram_mib
-            .get_or_init(slimllm_core::setup::gpu_total_mib);
-        self.list_with(kind, &parts().models, vram)
+            .get_or_init(slimllm_core::setup::gpu_total_mib)
     }
 
     fn list_with(
@@ -74,6 +93,15 @@ impl Hub {
         starters: &[StarterModel],
         vram: Option<u64>,
     ) -> Vec<Entry> {
+        self.list_report_with(kind, starters, vram).models
+    }
+
+    fn list_report_with(
+        &self,
+        kind: Option<Kind>,
+        starters: &[StarterModel],
+        vram_mib: Option<u64>,
+    ) -> ModelList {
         let wants = |k: Kind| kind.is_none_or(|wanted| wanted == k);
         let places = Places::load(self.paths.data_dir());
         let mut entries = Vec::new();
@@ -83,7 +111,7 @@ impl Hub {
         entries.extend(self.audio_entries(wants(Kind::Audio), &places));
         entries.extend(self.voice_entries(wants(Kind::Voice), &places));
         entries.extend(self.image_entries(wants(Kind::Image), &places));
-        suggest(&mut entries, vram);
+        suggest(&mut entries, vram_mib);
         entries.sort_by_cached_key(|e| {
             let rank = match (&e.availability, e.suggested) {
                 (Availability::Ready, _) => 0,
@@ -92,7 +120,10 @@ impl Hub {
             };
             (rank, e.name.to_lowercase())
         });
-        entries
+        ModelList {
+            gpu_vram_mib: vram_mib,
+            models: entries,
+        }
     }
 
     #[cfg(feature = "audio")]

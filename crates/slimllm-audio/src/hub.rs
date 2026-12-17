@@ -73,7 +73,7 @@ fn catalog_entry(
         files,
         licence: spec.licence.clone(),
         gated: spec.gated,
-        min_vram_mib: None,
+        min_vram_mib: crate::manifest::approximate_vram_mib(&spec.engine),
         suggested: spec.default,
         place: None,
         engine_id: None,

@@ -5,7 +5,7 @@ use slimllm_core::models::{Availability, Kind};
 use slimllm_image::ops_types::State as ImageStatusState;
 
 use super::{installing, model_id, picker_id};
-use crate::audio_side::{row_text, size_text};
+use crate::audio_side::{graphics_memory_badge, graphics_memory_line, row_text, size_text};
 use crate::image_state::{ImageAction, ImageModel};
 use crate::state::{Action, GuiState};
 use crate::theme;
@@ -73,6 +73,9 @@ pub(super) fn picker(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<
             .truncate()
             .selected_text(name)
             .show_ui(ui, |ui| {
+                if state.hub.available {
+                    graphics_memory_line(ui, state.hub.gpu_vram_mib);
+                }
                 for row in &rows {
                     let status = if row.installed {
                         "on this PC".to_owned()
@@ -86,11 +89,18 @@ pub(super) fn picker(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<
                     } else {
                         "Size unknown".to_owned()
                     };
-                    let text = row_text(
-                        ui,
-                        RichText::new(&row.name),
-                        Some(format!("{size} · {status}")),
-                    );
+                    let min_vram_mib = state
+                        .hub
+                        .by_kind(Kind::Image)
+                        .find(|entry| entry.id == row.id)
+                        .and_then(|entry| entry.min_vram_mib);
+                    let mut notes = vec![size];
+                    if let Some(badge) = graphics_memory_badge(min_vram_mib, state.hub.gpu_vram_mib)
+                    {
+                        notes.push(badge);
+                    }
+                    notes.push(status);
+                    let text = row_text(ui, RichText::new(&row.name), Some(notes.join(" · ")));
                     let selected = current.as_deref() == Some(row.id.as_str());
                     // No favorites for pictures yet, so no heart.
                     let width = ui.available_width();

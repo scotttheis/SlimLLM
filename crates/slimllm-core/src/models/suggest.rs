@@ -1,30 +1,41 @@
-//! The "suggested for your card" rule for Chat models.
+//! The "suggested for your card" rule for every model kind.
 
 use super::{Entry, Kind};
 
-/// Marks the Chat entries to suggest: the largest whose `min_vram_mib` fits `vram_mib`, plus
-/// the next smaller one. Unknown or too little memory → the smallest only. Other kinds arrive
-/// with `suggested` already set by their catalog and are left alone.
+/// Marks each kind's models to suggest: the largest `min_vram_mib` that fits, plus the next
+/// smaller memory tier. Models with equal estimates stay together. Unknown or too little memory
+/// suggests the smallest tier only. Entries without an estimate are not used to rank models.
 pub fn suggest(entries: &mut [Entry], vram_mib: Option<u64>) {
-    let mut chat: Vec<(u64, usize)> = entries
+    for kind in [Kind::Chat, Kind::Audio, Kind::Voice, Kind::Image] {
+        suggest_kind(entries, kind, vram_mib);
+    }
+}
+
+fn suggest_kind(entries: &mut [Entry], kind: Kind, vram_mib: Option<u64>) {
+    let candidates = entries
         .iter()
-        .enumerate()
-        .filter(|(_, e)| e.kind == Kind::Chat)
-        .filter_map(|(i, e)| e.min_vram_mib.map(|v| (v, i)))
-        .collect();
-    chat.sort_unstable();
-    let fit = vram_mib.and_then(|vram| chat.iter().rposition(|(min, _)| *min <= vram));
-    let picked: Vec<usize> = match fit {
-        Some(pos) => chat[pos.saturating_sub(1)..=pos]
-            .iter()
-            .map(|c| c.1)
-            .collect(),
-        None => chat.first().map(|c| c.1).into_iter().collect(),
-    };
-    for (i, e) in entries.iter_mut().enumerate() {
-        if e.kind == Kind::Chat {
-            e.suggested = picked.contains(&i);
+        .filter(|entry| entry.kind == kind)
+        .filter_map(|entry| entry.min_vram_mib);
+    let Some(smallest) = candidates.clone().min() else {
+        for entry in entries.iter_mut().filter(|entry| entry.kind == kind) {
+            entry.suggested = false;
         }
+        return;
+    };
+    let largest = vram_mib
+        .and_then(|available| {
+            candidates
+                .clone()
+                .filter(|minimum| *minimum <= available)
+                .max()
+        })
+        .unwrap_or(smallest);
+    let next_smaller = candidates.filter(|minimum| *minimum < largest).max();
+
+    for entry in entries.iter_mut().filter(|entry| entry.kind == kind) {
+        entry.suggested = entry
+            .min_vram_mib
+            .is_some_and(|minimum| minimum == largest || Some(minimum) == next_smaller);
     }
 }
 

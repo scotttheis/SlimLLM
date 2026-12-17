@@ -11,8 +11,8 @@ use slimllm_core::models::{Availability, Entry, Kind};
 #[cfg(test)]
 pub(super) use crate::audio_side::FOLDER_ROW;
 pub(super) use crate::audio_side::{
-    DOWNLOAD, SUGGESTED_LABEL, folder_row, more_id, more_is_open, more_section, row_text,
-    section_label, size_text,
+    DOWNLOAD, SUGGESTED_LABEL, folder_row, graphics_memory_badge, graphics_memory_line, more_id,
+    more_is_open, more_section, row_text, section_label, size_text,
 };
 use crate::state::{Action, GuiState};
 use crate::theme;
@@ -101,6 +101,9 @@ pub(super) fn download_rows(
     enabled: bool,
     actions: &mut Vec<Action>,
 ) -> Option<String> {
+    if state.hub.available {
+        graphics_memory_line(ui, state.hub.gpu_vram_mib);
+    }
     let (suggested, more): (Vec<_>, Vec<_>) = state
         .hub
         .by_kind(Kind::Chat)
@@ -141,7 +144,12 @@ fn download_row(
     engine_id: &str,
     entry: &Entry,
 ) -> bool {
-    let note = format!("{} · not on this PC yet", size_text(entry.bytes_total()));
+    let mut notes = vec![size_text(entry.bytes_total())];
+    if let Some(badge) = graphics_memory_badge(entry.min_vram_mib, state.hub.gpu_vram_mib) {
+        notes.push(badge);
+    }
+    notes.push("not on this PC yet".into());
+    let note = notes.join(" · ");
     let text = row_text(ui, RichText::new(&entry.name), Some(note));
     let sign = RichText::new(DOWNLOAD).color(theme::colors(ui).accent);
     let selected = state.settings.model.as_deref() == Some(engine_id);

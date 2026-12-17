@@ -1,3 +1,4 @@
+use eframe::egui;
 use slimllm_core::models::{Availability, Entry, FileSpec, Kind};
 
 use super::*;
@@ -39,6 +40,27 @@ fn voice_state(entries: Vec<Entry>) -> GuiState {
     state.hub.available = true;
     state.hub.entries = entries;
     state
+}
+
+fn visible_voice_texts(state: &mut crate::state::GuiState) -> Vec<String> {
+    fn collect(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(text) => out.push(text.galley.text().to_owned()),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, out)),
+            _ => {}
+        }
+    }
+
+    let ctx = egui::Context::default();
+    let output = ctx.run_ui(crate::view::tests::sized(1200.0, 800.0), |ui| {
+        crate::view_voice_models::voice_models(ui, state, &mut Vec::new());
+    });
+    let mut texts = Vec::new();
+    for clipped in &output.shapes {
+        collect(&clipped.shape, &mut texts);
+    }
+    output.drop_without_applying_deltas();
+    texts
 }
 
 fn get(id: &str) -> Option<HubAction> {
@@ -154,4 +176,44 @@ fn rows_say_what_state_each_model_is_in() {
     );
     state.hub.downloading.insert("b".into(), (43, 100));
     assert_eq!(state_note(&state, &entries[1]), "1.0 GB · Downloading 43 %");
+}
+
+#[test]
+fn voice_models_explain_eight_twenty_four_and_unknown_memory() {
+    for (vram, card_line, badge) in [
+        (
+            Some(8 * 1024),
+            "Your graphics card: 8 GB — suggested models fit it.",
+            Some("Fits your card"),
+        ),
+        (
+            Some(24 * 1024),
+            "Your graphics card: 24 GB — suggested models fit it.",
+            Some("Fits your card"),
+        ),
+        (
+            None,
+            "Couldn't read your graphics card's memory — showing the smallest models.",
+            None,
+        ),
+    ] {
+        let mut model = voice_entry("tts", true, missing(1_000_000_000));
+        model.min_vram_mib = Some(0);
+        let mut state = voice_state(vec![model]);
+        state.hub.gpu_vram_mib = vram;
+        let shown = visible_voice_texts(&mut state);
+
+        assert!(shown.iter().any(|text| text == card_line), "{shown:?}");
+        let row = shown
+            .iter()
+            .find(|text| text.starts_with("tts\n"))
+            .expect("the Voice model row is shown");
+        assert!(row.contains("1.0 GB"), "{row}");
+        if let Some(badge) = badge {
+            assert!(row.contains(badge), "{row}");
+        } else {
+            assert!(!row.contains("Fits your card"), "{row}");
+            assert!(!row.contains("Needs about"), "{row}");
+        }
+    }
 }

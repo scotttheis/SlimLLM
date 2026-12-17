@@ -41,14 +41,9 @@ pub(crate) fn to_selection(device: Device) -> DeviceSelection {
 /// Rough VRAM each engine needs on the GPU, from the 9.5 real test (docs/ENVIRONMENT.md).
 /// Shown before loading.
 fn approx_vram_mb(engine: &str) -> u32 {
-    match engine {
-        "kokoro" => 2_000,
-        "qwen3-tts" => 5_500,
-        "qwen3-tts-clone" => 5_500,
-        "vibevoice" => 12_500,
-        "indextts2" => 5_400,
-        _ => 0,
-    }
+    crate::manifest::approximate_vram_mib(engine)
+        .and_then(|mib| u32::try_from(mib).ok())
+        .unwrap_or(0)
 }
 
 /// Finds and loads the engines this build knows. User files and installed models can be separate.

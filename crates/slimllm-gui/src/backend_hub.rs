@@ -90,12 +90,22 @@ impl Ctx {
 
     /// Sends the current list.
     async fn send_entries(&self, fresh: bool) {
-        let result = self
-            .blocking(move |ctx| ctx.hub(fresh).map(|hub| hub.list(None)))
+        let list = self
+            .blocking(move |ctx| {
+                ctx.hub(fresh).map(|hub| {
+                    let entries = hub.list(None);
+                    (entries, hub.gpu_vram_mib())
+                })
+            })
             .await
             .and_then(|list| list);
+        let (result, gpu_vram_mib) = match list {
+            Ok((entries, vram_mib)) => (Ok(entries), vram_mib),
+            Err(error) => (Err(error), None),
+        };
         self.reply(HubReply::Entries {
             available: true,
+            gpu_vram_mib,
             result,
         });
     }
@@ -236,6 +246,7 @@ fn no_loader(state: &mut GuiState, action: HubAction) {
     let reply = match action {
         HubAction::Fetch | HubAction::Rescan(_) | HubAction::PickFolder => HubReply::Entries {
             available: false,
+            gpu_vram_mib: None,
             result: Ok(Vec::new()),
         },
         HubAction::Get(id) => HubReply::DownloadFinished {
@@ -272,20 +283,30 @@ async fn rescan(ctx: Ctx, folder: Option<PathBuf>, chosen: Option<String>, found
     let work = ctx
         .blocking(move |ctx| {
             let hub = ctx.hub(true)?;
+            let vram_mib = hub.gpu_vram_mib();
             let before = hub.list(Some(Kind::Chat));
-            hub.rescan_until(folder, &ctx.closing)
-                .map_err(|error| error.to_string())?;
-            let after = hub.list(None);
-            if newly_ready(&before, &after, chosen.as_deref()) {
-                found.store(true, Ordering::SeqCst);
-            }
-            Ok::<_, String>(after)
+            let result = match hub.rescan_until(folder, &ctx.closing) {
+                Ok(_) => {
+                    let after = hub.list(None);
+                    if newly_ready(&before, &after, chosen.as_deref()) {
+                        found.store(true, Ordering::SeqCst);
+                    }
+                    Ok(after)
+                }
+                Err(error) => Err(error.to_string()),
+            };
+            Ok::<_, String>((result, vram_mib))
         })
         .await
         .and_then(|result| result);
+    let (result, gpu_vram_mib) = match work {
+        Ok((result, vram_mib)) => (result, vram_mib),
+        Err(error) => (Err(error), None),
+    };
     ctx.reply(HubReply::Entries {
         available: true,
-        result: work,
+        gpu_vram_mib,
+        result,
     });
 }
 

@@ -160,6 +160,55 @@ fn audio_picker_sections_show_ready_suggested_and_collapsed_more() {
 }
 
 #[test]
+fn audio_picker_explains_eight_twenty_four_and_unknown_memory() {
+    for (vram, card_line, badge) in [
+        (
+            Some(8 * 1024),
+            "Your graphics card: 8 GB — suggested models fit it.",
+            Some("Needs about 12 GB"),
+        ),
+        (
+            Some(24 * 1024),
+            "Your graphics card: 24 GB — suggested models fit it.",
+            Some("Fits your card"),
+        ),
+        (
+            None,
+            "Couldn't read your graphics card's memory — showing the smallest models.",
+            None,
+        ),
+    ] {
+        let ctx = egui::Context::default();
+        let mut state = crate::view::tests::state();
+        state.audio.enabled = true;
+        state.audio.models = vec![entry("ready-audio", 2048)];
+        state.audio.selected_model = Some("ready-audio".into());
+        state.hub.available = true;
+        state.hub.gpu_vram_mib = vram;
+        let mut model = hub_entry("audio-model", "Audio model", true);
+        model.min_vram_mib = Some(12 * 1024);
+        state.hub.entries = vec![model];
+
+        frame(&ctx, &mut state);
+        let combo = ctx.read_response(picker_id()).expect("dropdown drawn").rect;
+        click(&ctx, &mut state, combo.center());
+        let shown = visible_texts(&ctx, &mut state);
+        assert!(shown.iter().any(|text| text == card_line), "{shown:?}");
+        let row = shown
+            .iter()
+            .find(|text| text.starts_with("Audio model\n"))
+            .expect("the model row is shown");
+        assert!(row.contains("2.0 GB"), "{row}");
+        if let Some(badge) = badge {
+            assert!(row.contains(badge), "{row}");
+        } else {
+            assert!(!row.contains("Fits your card"), "{row}");
+            assert!(!row.contains("Needs about"), "{row}");
+        }
+    }
+}
+
+#[test]
 fn audio_picker_selects_a_hub_model_without_downloading_it() {
     let ctx = egui::Context::default();
     let mut state = crate::view::tests::state();

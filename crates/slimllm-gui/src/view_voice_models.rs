@@ -4,7 +4,7 @@
 use eframe::egui::{self, Button, RichText};
 use slimllm_core::models::{Availability, Entry};
 
-use crate::audio_side::{row_text, size_text};
+use crate::audio_side::{graphics_memory_badge, graphics_memory_line, row_text, size_text};
 use crate::state::{Action, GuiState};
 use crate::theme;
 
@@ -33,7 +33,12 @@ pub(crate) fn state_note(state: &GuiState, entry: &Entry) -> String {
             _ => "not on this PC yet".into(),
         }
     };
-    format!("{size} · {status}")
+    let mut notes = vec![size];
+    if let Some(badge) = graphics_memory_badge(entry.min_vram_mib, state.hub.gpu_vram_mib) {
+        notes.push(badge);
+    }
+    notes.push(status);
+    notes.join(" · ")
 }
 
 pub fn voice_models(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
@@ -45,6 +50,7 @@ pub fn voice_models(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<A
         .id_salt("voice-models")
         .default_open(missing)
         .show(ui, |ui| {
+            graphics_memory_line(ui, state.hub.gpu_vram_mib);
             let rows: Vec<Entry> = state.voice_entries().cloned().collect();
             for entry in &rows {
                 row(ui, state, entry, actions);

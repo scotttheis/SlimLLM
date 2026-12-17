@@ -43,6 +43,7 @@ pub enum HubAction {
 pub enum HubReply {
     Entries {
         available: bool,
+        gpu_vram_mib: Option<u64>,
         result: Result<Vec<Entry>, String>,
     },
     DownloadProgress {
@@ -78,6 +79,7 @@ pub struct HfView {
 pub struct HubState {
     pub available: bool,
     pub entries: Vec<Entry>,
+    pub gpu_vram_mib: Option<u64>,
     pub downloading: HashMap<String, (u64, u64)>,
     pub hf: HfView,
     pub last_error: Option<String>,
@@ -104,8 +106,13 @@ impl HubState {
     /// Apply a hub result to the visible state.
     pub fn on_reply(&mut self, reply: HubReply) {
         match reply {
-            HubReply::Entries { available, result } => {
+            HubReply::Entries {
+                available,
+                gpu_vram_mib,
+                result,
+            } => {
                 self.available = available;
+                self.gpu_vram_mib = gpu_vram_mib;
                 match result {
                     Ok(entries) => {
                         self.entries = entries;
@@ -199,11 +206,13 @@ mod tests {
         let mut state = HubState::default();
         state.on_reply(HubReply::Entries {
             available: true,
+            gpu_vram_mib: Some(16_376),
             result: Ok(Vec::new()),
         });
 
         assert!(state.available);
         assert!(state.entries.is_empty());
+        assert_eq!(state.gpu_vram_mib, Some(16_376));
         assert_eq!(state.last_error, None);
     }
 
@@ -219,6 +228,7 @@ mod tests {
         let mut state = HubState::default();
         state.on_reply(HubReply::Entries {
             available: false,
+            gpu_vram_mib: None,
             result: Err("Could not scan the model folders.".into()),
         });
         assert!(!state.available);
@@ -297,6 +307,7 @@ mod tests {
     fn the_list_after_a_failed_download_keeps_the_reason() {
         let list = || HubReply::Entries {
             available: true,
+            gpu_vram_mib: None,
             result: Ok(Vec::new()),
         };
         let mut state = HubState::default();
@@ -310,6 +321,7 @@ mod tests {
         // An error of the list itself goes away with the next good list.
         state.on_reply(HubReply::Entries {
             available: true,
+            gpu_vram_mib: None,
             result: Err("Cannot read the config.".into()),
         });
         state.on_reply(list());

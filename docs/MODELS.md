@@ -20,6 +20,10 @@ At the bottom, **Look in another folder...** lets you pick a folder that holds `
 
 Status under the list says **Not downloaded · 8.7 GB** until you choose a model that is not here yet.
 
+## How suggestions work
+
+SlimLLM reads your graphics memory and applies one rule across Chat, Audio, Voice and Images: it suggests the largest known model size that fits, plus the next smaller size; when memory cannot be read, it suggests the smallest known size. Models with a larger known need stay listed with that need shown, while models without an estimate are not used to choose suggestions. Audio's figures are estimates, and Voice's required models use the CPU so they need no graphics memory.
+
 ## Load downloads the first time
 
 Pick a model that is not on this PC and press **Load**. The app first checks that the drive has enough free space (the model's size plus 1 GB). If it does not, you see a message such as "Needs 12.4 GB free on C:; 8.1 GB is free", and nothing starts.

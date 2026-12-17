@@ -19,6 +19,38 @@ pub(crate) fn size_text(bytes: u64) -> String {
     }
 }
 
+pub(crate) fn graphics_memory_line(ui: &mut egui::Ui, vram_mib: Option<u64>) {
+    let line = match vram_mib {
+        Some(mib) => format!(
+            "Your graphics card: {} — suggested models fit it.",
+            graphics_memory_size(mib)
+        ),
+        None => {
+            "Couldn't read your graphics card's memory — showing the smallest models.".to_owned()
+        }
+    };
+    ui.label(theme::muted(ui, line));
+}
+
+fn graphics_memory_size(mib: u64) -> String {
+    let gb = format!("{:.1}", mib as f64 / 1024.0);
+    format!("{} GB", gb.trim_end_matches('0').trim_end_matches('.'))
+}
+
+pub(crate) fn graphics_memory_badge(
+    min_vram_mib: Option<u64>,
+    gpu_vram_mib: Option<u64>,
+) -> Option<String> {
+    let (Some(required), Some(available)) = (min_vram_mib, gpu_vram_mib) else {
+        return None;
+    };
+    if required <= available {
+        Some("Fits your card".into())
+    } else {
+        Some(format!("Needs about {}", graphics_memory_size(required)))
+    }
+}
+
 pub(crate) fn row_text(ui: &egui::Ui, name: RichText, note: Option<String>) -> egui::WidgetText {
     let Some(note) = note else {
         return name.into();

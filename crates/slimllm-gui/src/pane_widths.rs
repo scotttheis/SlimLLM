@@ -110,9 +110,7 @@ pub fn right_pane(
     contents: impl FnOnce(&mut egui::Ui),
 ) {
     let available = ui.available_width();
-    if *open && available < theme::RIGHT_MIN + theme::CENTER_MIN {
-        *open = false;
-    }
+    let show = *open && available >= theme::RIGHT_MIN + theme::CENTER_MIN;
     let (lo, hi) = (
         theme::RIGHT_MIN,
         (available - theme::CENTER_MIN).clamp(theme::RIGHT_MIN, RIGHT_MAX),
@@ -122,11 +120,15 @@ pub fn right_pane(
         .scope_id()
         .with_salt(egui::IdSalt::new(name))
         .with("__resize");
+    let mut shown_now = show;
     let shown = egui::Panel::right(name)
         .default_size(PaneWidths::open_width(*saved, lo, hi, theme::RIGHT_WIDTH))
         .size_range(lo..=hi)
         .frame(theme::panel_frame(ui))
-        .show_collapsible(ui, open, contents);
+        .show_collapsible(ui, &mut shown_now, contents);
+    if show && !shown_now {
+        *open = false;
+    }
     if let Some(shown) = shown
         && *open
         && ui

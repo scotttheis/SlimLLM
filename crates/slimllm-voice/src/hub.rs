@@ -55,7 +55,8 @@ fn entry(spec: &ModelSpec, models_dir: &Path, places: &Places, has_token: bool) 
             .collect(),
         licence: spec.licence.clone(),
         gated: spec.gated,
-        min_vram_mib: None,
+        // Voice runs on CPU, so its three required parts use no graphics memory.
+        min_vram_mib: SUGGESTED.contains(&spec.id.as_str()).then_some(0),
         suggested: SUGGESTED.contains(&spec.id.as_str()),
         place: None,
         engine_id: None,

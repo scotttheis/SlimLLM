@@ -186,6 +186,34 @@ fn the_list_puts_ready_first_then_suggested_then_the_rest() {
 }
 
 #[test]
+fn list_report_returns_the_memory_used_for_model_suggestions() {
+    let rig = rig();
+    let report = rig
+        .hub
+        .list_report_with(Some(Kind::Chat), &starters(), Some(16_376));
+    assert_eq!(report.gpu_vram_mib, Some(16_376));
+    assert!(find(&report.models, "medium").suggested);
+    assert_eq!(find(&report.models, "medium").min_vram_mib, Some(12_000));
+    assert!(!find(&report.models, "large").suggested);
+
+    let value = serde_json::to_value(&report).unwrap();
+    assert_eq!(value["gpu_vram_mib"], 16_376);
+    let medium = value["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|model| model["id"] == "medium")
+        .unwrap();
+    assert_eq!(medium["suggested"], true);
+    assert_eq!(medium["min_vram_mib"], 12_000);
+
+    let unknown = rig
+        .hub
+        .list_report_with(Some(Kind::Chat), &starters(), None);
+    assert!(serde_json::to_value(unknown).unwrap()["gpu_vram_mib"].is_null());
+}
+
+#[test]
 fn a_kind_filter_leaves_out_the_other_kinds() {
     let rig = rig();
     let entries = rig.hub.list_with(Some(Kind::Image), &starters(), None);

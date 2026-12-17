@@ -17,8 +17,8 @@ mod model_list_rows;
 #[cfg(test)]
 pub(super) use model_list_rows::FOLDER_ROW;
 pub(super) use model_list_rows::{
-    DOWNLOAD, SUGGESTED_LABEL, folder_row, more_id, more_is_open, more_section, row_text,
-    section_label, size_text,
+    DOWNLOAD, SUGGESTED_LABEL, folder_row, graphics_memory_badge, graphics_memory_line, more_id,
+    more_is_open, more_section, row_text, section_label, size_text,
 };
 
 #[path = "audio_side_gpu.rs"]
@@ -179,6 +179,9 @@ fn model_picker(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Actio
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .selected_text(selected_text)
         .show_ui(ui, |ui| {
+            if state.hub.available {
+                graphics_memory_line(ui, state.hub.gpu_vram_mib);
+            }
             if !state.audio.models.is_empty() {
                 section_label(ui, "READY");
             }
@@ -268,7 +271,12 @@ fn model_picker(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Actio
 }
 
 fn hub_model_row(ui: &mut egui::Ui, state: &GuiState, entry: &Entry) -> bool {
-    let note = format!("{} · not on this PC yet", size_text(entry.bytes_total()));
+    let mut notes = vec![size_text(entry.bytes_total())];
+    if let Some(badge) = graphics_memory_badge(entry.min_vram_mib, state.hub.gpu_vram_mib) {
+        notes.push(badge);
+    }
+    notes.push("not on this PC yet".into());
+    let note = notes.join(" · ");
     let text = row_text(ui, RichText::new(&entry.name), Some(note));
     let selected = state.audio.selected_model.as_deref() == Some(entry.id.as_str());
     let sign = RichText::new(DOWNLOAD).color(theme::colors(ui).accent);

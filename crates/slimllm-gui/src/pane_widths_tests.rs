@@ -1,7 +1,7 @@
 use eframe::egui::{self, containers::panel::PanelState};
 use slimllm_core::panes::PaneTab;
 
-use super::PaneWidths;
+use super::{PaneWidths, right_pane};
 use crate::state::GuiState;
 use crate::theme::{LEFT_WIDTH, RIGHT_WIDTH};
 use crate::tool::Tool;
@@ -146,4 +146,31 @@ fn the_bottom_row_fits_the_narrowest_right_pane_on_one_line() {
     assert!(row.width() <= inner + 0.5, "row is {} wide", row.width());
     assert!(row.height() < 40.0, "row is {} high", row.height());
     assert!(button.right() <= 10.0 + inner + 0.5, "{button:?}");
+}
+
+#[test]
+fn a_right_pane_returns_after_a_narrow_frame() {
+    let ctx = egui::Context::default();
+    crate::theme::apply(&ctx);
+    let mut saved = None;
+    let mut open = true;
+
+    ctx.run_ui(sized(600.0, 500.0), |ui| {
+        right_pane(ui, "narrow-then-wide", &mut saved, &mut open, |_| {});
+    })
+    .drop_without_applying_deltas();
+    assert!(
+        open,
+        "a narrow frame should hide the pane without closing it"
+    );
+
+    ctx.run_ui(sized(1300.0, 800.0), |ui| {
+        right_pane(ui, "narrow-then-wide", &mut saved, &mut open, |_| {});
+    })
+    .drop_without_applying_deltas();
+    assert!(
+        open,
+        "the pane should still be open after the window gets wider"
+    );
+    assert!((width_of(&ctx, "narrow-then-wide") - RIGHT_WIDTH).abs() < 1.0);
 }

@@ -83,6 +83,17 @@ pub struct ModelSpec {
     pub files: Vec<FileSpec>,
 }
 
+/// Rough GPU-memory estimates already used by Audio's load warning, in MiB.
+pub(crate) fn approximate_vram_mib(engine: &str) -> Option<u64> {
+    match engine {
+        "kokoro" => Some(2_000),
+        "qwen3-tts" | "qwen3-tts-clone" => Some(5_500),
+        "vibevoice" => Some(12_500),
+        "indextts2" => Some(5_400),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VoiceSetSpec {

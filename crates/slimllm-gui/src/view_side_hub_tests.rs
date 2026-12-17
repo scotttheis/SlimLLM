@@ -172,6 +172,54 @@ fn sections_appear_in_order_and_more_opens() {
 }
 
 #[test]
+fn chat_model_rows_explain_eight_twenty_four_and_unknown_memory() {
+    for (vram, card_line, small_badge, large_badge) in [
+        (
+            Some(8 * 1024),
+            "Your graphics card: 8 GB — suggested models fit it.",
+            Some("Fits your card"),
+            Some("Needs about 12 GB"),
+        ),
+        (
+            Some(24 * 1024),
+            "Your graphics card: 24 GB — suggested models fit it.",
+            Some("Fits your card"),
+            Some("Fits your card"),
+        ),
+        (
+            None,
+            "Couldn't read your graphics card's memory — showing the smallest models.",
+            None,
+            None,
+        ),
+    ] {
+        let mut state = hub_state();
+        let mut small = entry("Small-Q4", "Small model", 2_000_000_000, true);
+        small.min_vram_mib = Some(6 * 1024);
+        let mut large = entry("Large-Q4", "Large model", 2_000_000_000, false);
+        large.min_vram_mib = Some(12 * 1024);
+        state.hub.gpu_vram_mib = vram;
+        state.hub.entries = vec![small, large];
+
+        let (ctx, _) = open(&mut state);
+        let shown = texts(&ctx, &mut state);
+        assert!(place(&shown, card_line).is_some(), "{shown:?}");
+        let small_note = small_badge
+            .map(|badge| format!("Small model\n2.0 GB · {badge}"))
+            .unwrap_or_else(|| "Small model\n2.0 GB · not on this PC yet".into());
+        assert!(place(&shown, &small_note).is_some(), "{shown:?}");
+
+        let more = place(&shown, "More models").expect("the larger model stays available");
+        click(&ctx, &mut state, more.center());
+        let shown = texts(&ctx, &mut state);
+        let large_note = large_badge
+            .map(|badge| format!("Large model\n2.0 GB · {badge}"))
+            .unwrap_or_else(|| "Large model\n2.0 GB · not on this PC yet".into());
+        assert!(place(&shown, &large_note).is_some(), "{shown:?}");
+    }
+}
+
+#[test]
 fn a_found_model_shows_where_it_is_from() {
     let mut state = hub_state();
     let (ctx, _) = open(&mut state);

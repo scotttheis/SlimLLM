@@ -1,4 +1,4 @@
-//! The model list over MCP (task 18.10, Rule 17): every Chat, Audio and Voice model with where it
+//! The model list over MCP (task 18.10, Rule 17): every Chat, Audio, Voice and Image model with where it
 //! is, finding models already on the PC, downloading one in the background, and the one Hugging
 //! Face token. The work is `models_hub::Hub`, the same code as the app's lists and `slimllm models`.
 
@@ -22,7 +22,7 @@ pub(crate) type SharedResults = Arc<Mutex<HashMap<String, String>>>;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct ModelsListParams {
-    /// Only this kind: "chat", "audio" or "voice". Default: all.
+    /// Only this kind: "chat", "audio", "voice" or "image". Default: all.
     pub kind: Option<String>,
 }
 
@@ -99,7 +99,7 @@ fn parse_kind(text: &str) -> Option<Kind> {
 #[tool_router(router = models_router, vis = "pub(crate)")]
 impl SlimServer {
     #[tool(
-        description = "List every model SlimLLM knows (Chat, Audio, Voice) with its availability: ready (on this computer, also when found in another program's folder such as LM Studio), a download with its size, needs_sign_in or needs_terms (Hugging Face), downloading, or unavailable; also `suggested` for this graphics card and `place`. Ready first, then suggested. Never returns a token.",
+        description = "List every model SlimLLM knows (Chat, Audio, Voice, Images) with its availability: ready (on this computer, also when found in another program's folder such as LM Studio), a download with its size, needs_sign_in or needs_terms (Hugging Face), downloading, or unavailable. The result includes `gpu_vram_mib` (null if it could not be read); each model includes `min_vram_mib` and whether it is `suggested` for this card, plus `place`. Ready first, then suggested. Never returns a token.",
         annotations(title = "List models", read_only_hint = true, open_world_hint = false)
     )]
     async fn models_list(
@@ -110,14 +110,21 @@ impl SlimServer {
             None => None,
             Some(text) => match parse_kind(text) {
                 Some(kind) => Some(kind),
-                None => return error(format!("Unknown kind '{text}'; use chat, audio or voice.")),
+                None => {
+                    return error(format!(
+                        "Unknown kind '{text}'; use chat, audio, voice or image."
+                    ));
+                }
             },
         };
         let hub = Arc::clone(&self.hub);
-        match tokio::task::spawn_blocking(move || hub.list(kind)).await {
-            Ok(models) => success(
-                format!("{} models.", models.len()),
-                json!({"models": models}),
+        match tokio::task::spawn_blocking(move || hub.list_report(kind)).await {
+            Ok(report) => success(
+                format!("{} models.", report.models.len()),
+                json!({
+                    "gpu_vram_mib": report.gpu_vram_mib,
+                    "models": report.models
+                }),
             ),
             Err(e) => error(e),
         }

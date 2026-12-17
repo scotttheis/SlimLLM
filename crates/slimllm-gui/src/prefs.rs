@@ -23,6 +23,8 @@ pub struct Prefs {
     pub model: Option<String>,
     pub show_chats: bool,
     pub show_side: bool,
+    /// One-time repair for settings saved by builds that hid the panel at a narrow size.
+    pub side_fix_101: bool,
     /// The Internet button was on.
     pub internet: bool,
     /// Last active tool; unknown names are treated as Chat.
@@ -94,6 +96,7 @@ impl Default for Prefs {
             model: None,
             show_chats: true,
             show_side: true,
+            side_fix_101: false,
             internet: false,
             tool: "chat".into(),
             audio_confirm_unload: None,
@@ -139,6 +142,7 @@ impl Prefs {
             model: state.settings.model.clone(),
             show_chats: state.show_chats,
             show_side: state.show_side,
+            side_fix_101: true,
             internet: state.internet,
             tool: state.tool.preference_name().into(),
             #[cfg(feature = "audio")]
@@ -157,10 +161,18 @@ impl Prefs {
 
     /// Reads the file; defaults if it is missing or unreadable.
     pub fn load(data_dir: &Path) -> Self {
-        std::fs::read_to_string(data_dir.join(FILE))
+        let Some(mut prefs) = std::fs::read_to_string(data_dir.join(FILE))
             .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+            .and_then(|text| serde_json::from_str::<Self>(&text).ok())
+        else {
+            return Self::default();
+        };
+        if !prefs.side_fix_101 {
+            prefs.show_side = true;
+            prefs.side_fix_101 = true;
+            prefs.save(data_dir);
+        }
+        prefs
     }
 
     /// Puts the saved settings in place. A saved model replaces the configured one.
@@ -227,6 +239,35 @@ mod tests {
     }
 
     #[test]
+    fn older_settings_restore_the_right_panel_and_save_the_fix() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(FILE), r#"{"show_side":false}"#).unwrap();
+
+        let prefs = Prefs::load(dir.path());
+        assert!(prefs.show_side);
+        assert!(prefs.side_fix_101);
+
+        let saved: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.path().join(FILE)).unwrap()).unwrap();
+        assert_eq!(saved["show_side"], true);
+        assert_eq!(saved["side_fix_101"], true);
+    }
+
+    #[test]
+    fn a_saved_hidden_panel_stays_hidden_after_the_fix() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join(FILE),
+            r#"{"show_side":false,"side_fix_101":true}"#,
+        )
+        .unwrap();
+
+        let prefs = Prefs::load(dir.path());
+        assert!(!prefs.show_side);
+        assert!(prefs.side_fix_101);
+    }
+
+    #[test]
     fn saved_settings_come_back() {
         let dir = tempfile::tempdir().unwrap();
         let prefs = Prefs {
@@ -234,6 +275,7 @@ mod tests {
             model: Some("chimera".into()),
             show_chats: false,
             show_side: true,
+            side_fix_101: true,
             internet: true,
             tool: "audio".into(),
             audio_confirm_unload: Some(false),
