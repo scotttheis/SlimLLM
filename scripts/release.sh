@@ -21,7 +21,13 @@ OUT="dist/${NAME}"
 # The flags below cover Rust code only. C code keeps the path of its crate, so to ship, point
 # CARGO_HOME at a folder without your user name, holding a real copy of registry/ and git/ (one
 # library follows a junction back to the original).
-native() { if [ "$OS" = windows ]; then cygpath -a -w "$1"; else realpath -m "$1"; fi; }
+native() {
+  if [ "$OS" = windows ]; then
+    cygpath -a -w "$1"
+  else
+    python3 -c 'import os, sys; print(os.path.abspath(sys.argv[1]))' "$1"
+  fi
+}
 CARGO_DIR=$(native "${CARGO_HOME:-$HOME/.cargo}")
 SOURCE_DIR=$(native .)
 BUILD_DIR=$(native "$TARGET_DIR")
@@ -107,6 +113,27 @@ if [ "$OS" = windows ]; then
   done
 fi
 
+if [ "$OS" = macos ]; then
+cat > "$OUT/INSTALL.txt" <<NOTE
+SlimLLM ${VERSION} for macOS (Apple Silicon)
+
+Unpack ${NAME}.tar.gz and keep the folder together. SlimLLM is a command-line program with a
+desktop window; no separate app bundle is included.
+
+To open the desktop app, open Terminal, change to the unpacked folder, and run:
+
+  ./slimllm gui
+
+On first run, choose setup to download the Apple Silicon chat engine and a chat model. Models
+and engines are downloads and are not included in this archive. The Images tab can install its
+own engine and model. Run ./slimllm doctor to check your setup.
+
+Optional configuration: copy slimllm.example.toml to
+~/Library/Application Support/slimllm/slimllm.toml. Audio and Voice need their separate model
+files; see AUDIO.md and VOICE.md. The other guides and third-party notices are included here.
+
+NOTE
+else
 cat > "$OUT/INSTALL.txt" <<NOTE
 SlimLLM ${VERSION} (${OS})
 
@@ -161,6 +188,7 @@ https://crates.io/crates/option-ext/0.2.0. The desktop app bundles fonts (SIL Op
 License, Ubuntu Font Licence, MIT) and uses libloading (ISC); their licence texts are in
 THIRD_PARTY/.
 NOTE
+fi
 
 if [ "$OS" = windows ]; then
   # A zip Windows Explorer opens. Zip without zip64 tops out at 4 GiB, and some unzip tools
