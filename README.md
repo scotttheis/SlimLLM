@@ -105,7 +105,7 @@ SlimLLM runs an OpenAI-compatible server on your own computer, at `http://127.0.
 slimllm image create "a red cube on a blue ball, studio lighting" --size 1024x1024
 ```
 
-Guides: [HTTP API](docs/API.md), [MCP tools and setup](docs/MCP.md), [all documents](DOCS_INDEX.md). Pictures, Voice and Audio have their own guides: [docs/IMAGES.md](docs/IMAGES.md), [docs/VOICE.md](docs/VOICE.md), [docs/AUDIO.md](docs/AUDIO.md).
+Guides: [HTTP API](docs/API.md), [MCP tools and setup](docs/MCP.md), all documents. Pictures, Voice and Audio have their own guides: [docs/IMAGES.md](docs/IMAGES.md), [docs/VOICE.md](docs/VOICE.md), [docs/AUDIO.md](docs/AUDIO.md).
 
 ## Privacy and network
 
@@ -158,4 +158,9 @@ To build SlimLLM from source you need [Rust](https://rustup.rs) (stable), Git an
 2. `target/release/slimllm setup` fetches the pinned chat engine and a starter model; `target/release/slimllm doctor` checks everything.
 3. `bash scripts/check.sh` runs format, Clippy, tests and doc tests (`--full` adds `cargo audit` and `cargo deny`).
 
-The settings are listed in [config/slimllm.example.toml](config/slimllm.example.toml). The rules and build plan are in [PLAN.md](PLAN.md).
+The settings are listed in [config/slimllm.example.toml](config/slimllm.example.toml). The rules and build plan are in the project plan.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Borrowed code, fonts, the dictionary and the models keep their
+own licences: [DEPENDENCIES.md](DEPENDENCIES.md), [THIRD_PARTY_MODELS.md](THIRD_PARTY_MODELS.md).
