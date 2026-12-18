@@ -2,9 +2,15 @@
 
 **SlimLLM replaces Ollama and text-generation-webui.** One app to get models, chat with them and serve them to your other programs (OpenAI-compatible), on your own Windows PC with an NVIDIA graphics card.
 
-[![SlimLLM: every local AI tool, in one app (58 s film)](docs/films/hero-1920x1080.png)](https://github.com/scotttheis/SlimLLM/raw/main/docs/films/slimllm-hero.mp4)
+[![SlimLLM: every local AI tool, in one app (58 s film). Click to play.](docs/films/hero-1920x1080.png)](https://github.com/scotttheis/SlimLLM/blob/main/docs/films/slimllm-hero.mp4)
 
-Short films: [Chat](https://github.com/scotttheis/SlimLLM/raw/main/docs/films/slimllm-chat.mp4) · [Images](https://github.com/scotttheis/SlimLLM/raw/main/docs/films/slimllm-images.mp4) · [Audio](https://github.com/scotttheis/SlimLLM/raw/main/docs/films/slimllm-audio.mp4)
+<table>
+<tr>
+<td align="center"><a href="https://github.com/scotttheis/SlimLLM/blob/main/docs/films/slimllm-chat.mp4"><img src="docs/films/chat-1280x720.png" alt="Chat film"></a><br><b>Chat</b></td>
+<td align="center"><a href="https://github.com/scotttheis/SlimLLM/blob/main/docs/films/slimllm-images.mp4"><img src="docs/films/images-1280x720.png" alt="Images film"></a><br><b>Images</b></td>
+<td align="center"><a href="https://github.com/scotttheis/SlimLLM/blob/main/docs/films/slimllm-audio.mp4"><img src="docs/films/audio-1280x720.png" alt="Audio film"></a><br><b>Audio</b></td>
+</tr>
+</table>
 
 **[Download the Windows version 1.0.4](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.4)** (`slimllm-1.0.4-windows.zip`): one zip, no installer. Unpack it and double-click `slimllm-app.exe`.
 
@@ -99,7 +105,7 @@ SlimLLM runs an OpenAI-compatible server on your own computer, at `http://127.0.
 slimllm image create "a red cube on a blue ball, studio lighting" --size 1024x1024
 ```
 
-Guides: [HTTP API](docs/API.md), [MCP tools and setup](docs/MCP.md), all documents. Pictures, Voice and Audio have their own guides: [docs/IMAGES.md](docs/IMAGES.md), [docs/VOICE.md](docs/VOICE.md), [docs/AUDIO.md](docs/AUDIO.md).
+Guides: [HTTP API](docs/API.md), [MCP tools and setup](docs/MCP.md), [all documents](DOCS_INDEX.md). Pictures, Voice and Audio have their own guides: [docs/IMAGES.md](docs/IMAGES.md), [docs/VOICE.md](docs/VOICE.md), [docs/AUDIO.md](docs/AUDIO.md).
 
 ## Privacy and network
 
@@ -152,9 +158,4 @@ To build SlimLLM from source you need [Rust](https://rustup.rs) (stable), Git an
 2. `target/release/slimllm setup` fetches the pinned chat engine and a starter model; `target/release/slimllm doctor` checks everything.
 3. `bash scripts/check.sh` runs format, Clippy, tests and doc tests (`--full` adds `cargo audit` and `cargo deny`).
 
-The settings are listed in [config/slimllm.example.toml](config/slimllm.example.toml). The rules and build plan are in the project plan.
-
-## Licence
-
-MIT, see [LICENSE](LICENSE). Borrowed code, fonts, the dictionary and the models keep their
-own licences: [DEPENDENCIES.md](DEPENDENCIES.md), [THIRD_PARTY_MODELS.md](THIRD_PARTY_MODELS.md).
+The settings are listed in [config/slimllm.example.toml](config/slimllm.example.toml). The rules and build plan are in [PLAN.md](PLAN.md).
