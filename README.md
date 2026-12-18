@@ -2,7 +2,7 @@
 
 **SlimLLM replaces Ollama and text-generation-webui.** One app to get models, chat with them and serve them to your other programs (OpenAI-compatible), on your own Windows PC with an NVIDIA graphics card.
 
-https://github.com/user-attachments/assets/d878c53c-abac-43f6-8cbe-47f91d6a5e86
+https://github.com/user-attachments/assets/57ca7f7c-3f02-4b28-b613-875c4ebfe393
 
 <table>
 <tr>
