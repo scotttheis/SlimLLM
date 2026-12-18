@@ -2,15 +2,19 @@
 
 **SlimLLM replaces Ollama and text-generation-webui.** One app to get models, chat with them and serve them to your other programs (OpenAI-compatible), on your own Windows PC with an NVIDIA graphics card.
 
-[![SlimLLM: every local AI tool, in one app (58 s film). Click to play.](docs/films/hero-1920x1080.png)](https://github.com/scotttheis/SlimLLM/blob/main/docs/films/slimllm-hero.mp4)
+https://github.com/user-attachments/assets/d878c53c-abac-43f6-8cbe-47f91d6a5e86
 
-<table>
-<tr>
-<td align="center"><a href="https://github.com/scotttheis/SlimLLM/blob/main/docs/films/slimllm-chat.mp4"><img src="docs/films/chat-1280x720.png" alt="Chat film"></a><br><b>Chat</b></td>
-<td align="center"><a href="https://github.com/scotttheis/SlimLLM/blob/main/docs/films/slimllm-images.mp4"><img src="docs/films/images-1280x720.png" alt="Images film"></a><br><b>Images</b></td>
-<td align="center"><a href="https://github.com/scotttheis/SlimLLM/blob/main/docs/films/slimllm-audio.mp4"><img src="docs/films/audio-1280x720.png" alt="Audio film"></a><br><b>Audio</b></td>
-</tr>
-</table>
+**Chat**
+
+https://github.com/user-attachments/assets/315aca2c-ff8c-4242-a9bb-f387c6c51edf
+
+**Images**
+
+https://github.com/user-attachments/assets/555aff4f-d7fb-47d9-b60e-888ffac295ff
+
+**Audio**
+
+https://github.com/user-attachments/assets/2d603818-29f3-4691-b95c-e35f4dab3c90
 
 **[Download the Windows version 1.0.4](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.4)** (`slimllm-1.0.4-windows.zip`): one zip, no installer. Unpack it and double-click `slimllm-app.exe`.
 
