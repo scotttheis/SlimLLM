@@ -4,17 +4,13 @@
 
 https://github.com/user-attachments/assets/d878c53c-abac-43f6-8cbe-47f91d6a5e86
 
-**Chat**
-
-https://github.com/user-attachments/assets/315aca2c-ff8c-4242-a9bb-f387c6c51edf
-
-**Images**
-
-https://github.com/user-attachments/assets/555aff4f-d7fb-47d9-b60e-888ffac295ff
-
-**Audio**
-
-https://github.com/user-attachments/assets/2d603818-29f3-4691-b95c-e35f4dab3c90
+<table>
+<tr>
+<td align="center"><a href="https://github.com/user-attachments/assets/315aca2c-ff8c-4242-a9bb-f387c6c51edf"><img src="docs/films/chat-preview.webp" alt="Chat film"></a><br><b>Chat</b></td>
+<td align="center"><a href="https://github.com/user-attachments/assets/555aff4f-d7fb-47d9-b60e-888ffac295ff"><img src="docs/films/images-preview.webp" alt="Images film"></a><br><b>Images</b></td>
+<td align="center"><a href="https://github.com/user-attachments/assets/2d603818-29f3-4691-b95c-e35f4dab3c90"><img src="docs/films/audio-preview.webp" alt="Audio film"></a><br><b>Audio</b></td>
+</tr>
+</table>
 
 **[Download the Windows version 1.0.4](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.4)** (`slimllm-1.0.4-windows.zip`): one zip, no installer. Unpack it and double-click `slimllm-app.exe`.
 
