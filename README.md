@@ -2,6 +2,10 @@
 
 **SlimLLM replaces Ollama and text-generation-webui.** One app to get models, chat with them and serve them to your other programs (OpenAI-compatible), on your own Windows PC with an NVIDIA graphics card.
 
+[![SlimLLM: every local AI tool, in one app (58 s film)](docs/films/hero-1920x1080.png)](https://github.com/scotttheis/SlimLLM/raw/main/docs/films/slimllm-hero.mp4)
+
+Short films: [Chat](https://github.com/scotttheis/SlimLLM/raw/main/docs/films/slimllm-chat.mp4) · [Images](https://github.com/scotttheis/SlimLLM/raw/main/docs/films/slimllm-images.mp4) · [Audio](https://github.com/scotttheis/SlimLLM/raw/main/docs/films/slimllm-audio.mp4)
+
 **[Download the Windows version 1.0.4](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.4)** (`slimllm-1.0.4-windows.zip`): one zip, no installer. Unpack it and double-click `slimllm-app.exe`.
 
 **Will it run on my PC?**
