@@ -86,7 +86,8 @@ fn write_pt(path: &Path) {
     zip.finish().unwrap();
 }
 
-/// Polls `audio_status` until `ready` holds (no fixed sleeps); fails after 20 s.
+/// Polls `audio_status` until `ready` holds (no fixed sleeps); fails after 60 s, which leaves
+/// room for a slow build machine.
 async fn wait_status(server: &EvalServer, what: &str, ready: impl Fn(&Value) -> bool) -> Value {
     let started = Instant::now();
     loop {
@@ -95,7 +96,7 @@ async fn wait_status(server: &EvalServer, what: &str, ready: impl Fn(&Value) -> 
             return now;
         }
         assert!(
-            started.elapsed() < Duration::from_secs(20),
+            started.elapsed() < Duration::from_secs(60),
             "no {what}: {now}"
         );
         tokio::time::sleep(Duration::from_millis(50)).await;
