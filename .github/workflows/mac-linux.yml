@@ -20,13 +20,18 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+      # The audio export tests need it.
+      - name: FFmpeg
+        run: brew install ffmpeg
+      # nextest gives each test its own process, which some tests rely on.
+      - uses: taiki-e/install-action@nextest
       - name: Rust
         run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt
       - name: Code checks
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         if: ${{ !cancelled() }}
-        run: cargo test --workspace --no-fail-fast -- --test-threads=2
+        run: cargo nextest run --workspace --no-fail-fast --test-threads=3 && cargo test --workspace --doc
       - name: Package
         if: ${{ !cancelled() }}
         run: bash scripts/release.sh && bash scripts/package-mac.sh
@@ -50,7 +55,7 @@ jobs:
       - name: System libraries and CUDA
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q cmake pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libudev-dev
+          sudo apt-get install -y -q cmake pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libudev-dev ffmpeg
           curl -fsSL -o /tmp/cuda-keyring.deb https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
           sudo dpkg -i /tmp/cuda-keyring.deb
           echo 'deb [signed-by=/usr/share/keyrings/cuda-archive-keyring.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/ /' | sudo tee /etc/apt/sources.list.d/cuda.list
@@ -63,13 +68,15 @@ jobs:
           echo "LD_LIBRARY_PATH=/tmp/cuda-stub" >> "$GITHUB_ENV"
           # The CUDA kernel build runs `nvcc` from the search path.
           echo "/usr/local/cuda-12.6/bin" >> "$GITHUB_PATH"
+      # nextest gives each test its own process, which some tests rely on.
+      - uses: taiki-e/install-action@nextest
       - name: Rust
         run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt
       - name: Code checks
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         if: ${{ !cancelled() }}
-        run: cargo test --workspace --no-fail-fast -- --test-threads=2
+        run: cargo nextest run --workspace --no-fail-fast --test-threads=3 && cargo test --workspace --doc
       - name: Package
         if: ${{ !cancelled() }}
         run: bash scripts/release.sh

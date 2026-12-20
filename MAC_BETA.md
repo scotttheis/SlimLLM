@@ -45,3 +45,7 @@ so please try by hand:
 - New in 1.0.5: the `.MD` and Assistant buttons, Clear history, the side bar icon at the top
   right, and the Folder button in Images.
 - One chat, one picture, one audio export.
+
+GitHub's Mac build (2026-12-20) notes:
+- MP3 and M4B export need FFmpeg: `brew install ffmpeg`.
+- To check: the model list on a Mac still offers the Qwen picture models next to the Mac one (FLUX.2 Klein). Whether they run on a Mac has not been tried.

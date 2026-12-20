@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+#[cfg(not(target_os = "macos"))]
 use crate::engine::process::hide_std;
 use crate::{Error, Result};
 
