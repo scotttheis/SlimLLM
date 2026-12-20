@@ -1,7 +1,6 @@
 //! 8.14 acceptance: chat edits against the mock engine and `mock-mcp`, saved to real files.
 
 use slimllm_core::chats::{ChatStore, JsonChatStore};
-use slimllm_mcp::toolloop::Approval;
 
 use crate::backend::tests::ask;
 use crate::state::{Action, Role};
@@ -19,10 +18,8 @@ async fn redo_and_remove_handle_tool_turns_and_the_saved_chat_still_works() {
     ask(&mut state, &mut backend, "hello");
     answer_all(&mut state, &mut backend, &[]).await;
     ask(&mut state, &mut backend, r#"CALL mock__echo {"text":"hi"}"#);
-    assert_eq!(
-        answer_all(&mut state, &mut backend, &[Approval::Once]).await,
-        1
-    );
+    // The Assistant uses apps without asking.
+    assert_eq!(answer_all(&mut state, &mut backend, &[]).await, 0);
     assert_eq!(tool_count(&state), 1);
 
     // Nothing can be edited while an answer streams.
@@ -43,15 +40,12 @@ async fn redo_and_remove_handle_tool_turns_and_the_saved_chat_still_works() {
     }
 
     // Redo the tool turn: its call and result go, the question is sent again and the
-    // tool asks for approval again.
+    // tool is used again.
     let last = state.lines.len() - 1;
     let redo = state.redo_line(last).expect("redo sends");
     assert_eq!(tool_count(&state), 0);
     backend.perform(&mut state, redo);
-    assert_eq!(
-        answer_all(&mut state, &mut backend, &[Approval::Once]).await,
-        1
-    );
+    answer_all(&mut state, &mut backend, &[]).await;
     assert_eq!(tool_count(&state), 1);
     let answer = state.lines.last().unwrap();
     assert!(answer.text.starts_with("Tool result: "), "{}", answer.text);
@@ -139,6 +133,8 @@ async fn edited_answer_is_sent_and_edit_and_resend_replaces_the_turn() {
     let (mut state, mut backend, _logs) = setup(vec![entry("mock", &[])], store).await;
     ask(&mut state, &mut backend, "first");
     answer_all(&mut state, &mut backend, &[]).await;
+    // Without the Assistant: its instructions would be one more message in the request.
+    state.switches.assistant = false;
 
     // Edit the answer in place: the next request carries the edited text.
     state.begin_edit_line(state.lines.len() - 1);

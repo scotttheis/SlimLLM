@@ -17,6 +17,7 @@ env:
 jobs:
   mac:
     runs-on: macos-latest
+    timeout-minutes: 120
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +40,7 @@ jobs:
 
   linux:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     timeout-minutes: 150
     env:
       CUDA_PATH: /usr/local/cuda-12.6
@@ -61,6 +63,8 @@ jobs:
           mkdir -p /tmp/cuda-stub
           ln -s "$(find /usr/local/cuda-12.6 -path '*stubs*' -name libcuda.so | head -1)" /tmp/cuda-stub/libcuda.so.1
           echo "LD_LIBRARY_PATH=/tmp/cuda-stub" >> "$GITHUB_ENV"
+          # The CUDA kernel build runs `nvcc` from the search path.
+          echo "/usr/local/cuda-12.6/bin" >> "$GITHUB_PATH"
       - name: Rust
         run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt
       - name: Code checks

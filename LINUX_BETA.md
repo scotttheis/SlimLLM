@@ -16,7 +16,7 @@ Linux computer, follow these steps** and explain things to the owner in plain wo
    already installed).
 3. `.cargo/config.toml` holds Windows paths. Do not edit it. Set the variables yourself before
    any cargo command, for example:
-   `export CUDA_PATH=/usr/local/cuda-12.6 NVCC_CCBIN="$(command -v g++)"`. On a computer with
+   `export CUDA_PATH=/usr/local/cuda-12.6 NVCC_CCBIN="$(command -v g++)" PATH="/usr/local/cuda-12.6/bin:$PATH"`. On a computer with
    no NVIDIA card there is no `nvidia-smi`, so candle's kernel build cannot detect the card
    and fails with `ComputeCapDetectionFailed`. Set `CUDA_COMPUTE_CAP` to the compute
    capability of the card the binary will run on (for example `86` for the RTX 3090 used on
