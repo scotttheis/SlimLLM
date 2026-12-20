@@ -177,10 +177,34 @@ pub fn is_alive(pid: u32) -> bool {
     {
         process_name(pid).is_some()
     }
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(target_os = "linux")]
     {
-        run_quiet("kill", &["-0", &pid.to_string()]).is_some_and(|out| out.status.success())
+        // Not `kill -0`: it succeeds for a finished process its parent has not collected yet,
+        // and reads a number too large for a PID as "every process".
+        std::fs::read_to_string(format!("/proc/{pid}/stat"))
+            .is_ok_and(|stat| stat_is_running(&stat))
     }
+    #[cfg(all(unix, not(any(target_os = "macos", target_os = "linux"))))]
+    {
+        real_pid(pid)
+            && run_quiet("kill", &["-0", &pid.to_string()]).is_some_and(|out| out.status.success())
+    }
+}
+
+/// Whether `/proc/<pid>/stat` describes a running process. The state letter follows the program
+/// name, which is in brackets and may itself hold brackets; `Z` and `X` have finished.
+#[cfg(any(target_os = "linux", test))]
+fn stat_is_running(stat: &str) -> bool {
+    stat.rsplit_once(')').is_some_and(|(_, rest)| {
+        !matches!(rest.trim_start().chars().next(), None | Some('Z' | 'X'))
+    })
+}
+
+/// Whether `pid` can name one Unix process. `kill` reads 0 and numbers past `i32::MAX` as
+/// groups of processes, so neither may ever reach it.
+#[cfg(any(unix, test))]
+fn real_pid(pid: u32) -> bool {
+    i32::try_from(pid).is_ok_and(|pid| pid > 0)
 }
 
 /// Asks the process group led by `pid` to exit (Unix SIGTERM). Windows has no graceful
@@ -195,7 +219,9 @@ pub fn request_exit(pid: u32) -> bool {
     }
     #[cfg(unix)]
     {
-        run_quiet("kill", &["-TERM", &format!("-{pid}")]).is_some_and(|out| out.status.success())
+        real_pid(pid)
+            && run_quiet("kill", &["-TERM", &format!("-{pid}")])
+                .is_some_and(|out| out.status.success())
     }
 }
 
@@ -221,7 +247,7 @@ pub fn force_kill_tree(pid: u32) -> Vec<u32> {
         }
     }
     #[cfg(unix)]
-    {
+    if real_pid(pid) {
         let _ = run_quiet("kill", &["-KILL", &format!("-{pid}")]);
         let _ = run_quiet("kill", &["-KILL", &pid.to_string()]);
     }
@@ -369,6 +395,15 @@ mod tests {
             program_name(std::path::Path::new("dir with space/Llama-Server.EXE")).as_deref(),
             Some("llama-server")
         );
+    }
+
+    #[test]
+    fn finished_processes_and_impossible_pids_are_not_running() {
+        assert!(super::stat_is_running("12 (a) b) S 1 12"));
+        assert!(!super::stat_is_running("12 (llama-server) Z 1 12"));
+        assert!(super::real_pid(1));
+        assert!(!super::real_pid(0));
+        assert!(!super::real_pid(u32::MAX));
     }
 
     #[test]
