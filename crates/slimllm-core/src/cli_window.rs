@@ -10,8 +10,15 @@ use crate::{Error, Result};
 /// Characters the Windows command interpreter would read as syntax.
 const UNSAFE: [char; 7] = ['&', '|', '<', '>', '^', '%', '"'];
 
-/// Starts `slimllm tui --full-access` in `dir`, with `model` when one is given.
-pub fn open(exe: &Path, config_path: Option<&Path>, dir: &Path, model: Option<&str>) -> Result<()> {
+/// Starts `slimllm tui --full-access` in `dir`, with `model` when one is given. The window
+/// reads `agents` (the `.MD` file) when it is given, and no agents file otherwise.
+pub fn open(
+    exe: &Path,
+    config_path: Option<&Path>,
+    dir: &Path,
+    model: Option<&str>,
+    agents: Option<&Path>,
+) -> Result<()> {
     if !dir.is_dir() {
         return Err(Error::Message(format!(
             "the starting folder {} does not exist ([client] work_dir)",
@@ -26,6 +33,10 @@ pub fn open(exe: &Path, config_path: Option<&Path>, dir: &Path, model: Option<&s
     }
     args.extend(["tui".into(), "--full-access".into(), "--dir".into()]);
     args.push(dir.display().to_string());
+    match agents {
+        Some(file) => args.extend(["--agents-file".into(), file.display().to_string()]),
+        None => args.push("--no-agents-file".into()),
+    }
     if let Some(model) = model {
         args.extend(["--model".into(), model.to_owned()]);
     }

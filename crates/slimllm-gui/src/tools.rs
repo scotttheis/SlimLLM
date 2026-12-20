@@ -1,9 +1,8 @@
-//! MCP tools in the GUI (task 8.7): server states, tools switched on and off per chat, the
+//! MCP tools in the GUI (task 8.7): server states, the
 //! approval modal, tool-call blocks, and rebuilding a finished turn from the tool loop's
 //! messages so it is shown and saved exactly as it was sent. Tool results are untrusted
 //! data (the project plan Rule 16): they are shown and sent back to the model, nothing else.
 
-use std::collections::HashSet;
 use std::time::Duration;
 
 use slimllm_mcp::client::{ServerStatus, ServerView};
@@ -27,48 +26,14 @@ pub struct ToolsState {
     /// Server states; empty until the manager has started.
     pub servers: Vec<ServerView>,
     pub started: bool,
-    /// Tools switched off for the current chat (`<server>__<tool>`).
-    pub disabled: HashSet<String>,
     /// "Always this chat" answers.
     pub approvals: ChatApprovals,
     pub approval: Option<ApprovalPrompt>,
-    /// The MCP window is open.
-    pub window: bool,
 }
 
 impl ToolsState {
-    /// Every tool of the ready servers: (namespaced name, description).
-    pub fn rows(&self) -> Vec<(String, String)> {
-        self.servers
-            .iter()
-            .filter(|s| s.status == ServerStatus::Ready)
-            .flat_map(|server| {
-                server.tools.iter().map(|tool| {
-                    let name = format!("{}__{}", server.name, tool.name);
-                    (name, tool.description.as_deref().unwrap_or("").to_owned())
-                })
-            })
-            .collect()
-    }
-
-    /// Ready tools that are switched on.
-    pub fn enabled_count(&self) -> usize {
-        self.rows()
-            .iter()
-            .filter(|(n, _)| !self.disabled.contains(n))
-            .count()
-    }
-
-    /// Switches a tool on or off for this chat.
-    pub fn toggle(&mut self, name: &str) {
-        if !self.disabled.remove(name) {
-            self.disabled.insert(name.to_owned());
-        }
-    }
-
     /// Resets per-chat choices for a new or resumed chat.
     pub fn new_chat(&mut self) {
-        self.disabled.clear();
         self.approvals = ChatApprovals::default();
     }
 
@@ -90,11 +55,21 @@ impl ToolsState {
             .iter()
             .filter(|s| matches!(s.status, ServerStatus::Failed(_)))
             .count();
+        let idle = self
+            .servers
+            .iter()
+            .filter(|s| s.status == ServerStatus::Idle)
+            .count();
+        if ok == 0 && failed == 0 && idle > 0 {
+            let s = if idle == 1 { "" } else { "s" };
+            return format!("MCP {idle} app{s}");
+        }
         let mut text = format!("MCP {ok} ok");
         if failed > 0 {
             text.push_str(&format!(", {failed} failed"));
         }
-        format!("{text}, {} tools", self.enabled_count())
+        let tools: usize = self.servers.iter().map(|s| s.tools.len()).sum();
+        format!("{text}, {tools} tools")
     }
 }
 

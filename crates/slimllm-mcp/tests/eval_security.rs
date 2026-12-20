@@ -307,6 +307,27 @@ async fn full_access_tools_are_never_offered_or_callable() {
 }
 
 #[tokio::test]
+async fn set_chat_tools_is_refused_over_http() {
+    let all = all_tools();
+    let http = door(&[("all", all.as_slice())]).await;
+    let open = http.connect(None).await.unwrap();
+    let keyed = http.connect(Some(http.key("all"))).await.unwrap();
+    for (door, server) in [("open HTTP", &open), ("keyed HTTP", &keyed)] {
+        let listed = names(server).await;
+        assert!(
+            !listed.iter().any(|n| n == "set_chat_tools"),
+            "{door}: {listed:?}"
+        );
+        let reply = call(server, "set_chat_tools", json!({"assistant": true})).await;
+        assert!(
+            reply.failed() && reply.text().contains("not available over HTTP"),
+            "{door}: {}",
+            reply.text()
+        );
+    }
+}
+
+#[tokio::test]
 async fn open_cli_is_refused_over_http() {
     let all = all_tools();
     let http = door(&[("all", all.as_slice())]).await;

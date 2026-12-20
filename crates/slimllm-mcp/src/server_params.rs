@@ -44,6 +44,9 @@ pub struct RecentErrorsParams {
 pub struct OpenCliParams {
     /// Model id from list_models (default: [client] model, then the loaded model).
     pub model: Option<String>,
+    /// Like the CLI button with .MD lit: read the chosen agents file (see chat_tools).
+    /// Default false: the terminal reads no agents file.
+    pub use_agents_file: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

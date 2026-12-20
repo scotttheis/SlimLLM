@@ -380,3 +380,37 @@ async fn open_cli_is_opt_in_and_refuses_a_model_name_the_terminal_would_misread(
     assert_eq!(result.is_error, Some(true));
     assert!(text(&result).contains("misread"), "{}", text(&result));
 }
+
+#[tokio::test]
+async fn chat_tools_choose_rename_and_ask_the_window_to_switch() {
+    let mut config = Config::default();
+    config.mcp_server.allow_engine_control = true;
+    let setup = setup(config).await;
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("AGENTS.md");
+    std::fs::write(&file, "Say pear.").unwrap();
+
+    let result = call(&setup, "set_chat_tools", json!({"md": true})).await;
+    assert!(
+        text(&result).contains("No agents file"),
+        "{}",
+        text(&result)
+    );
+    let missing = folder.path().join("nothing.md");
+    let result = call(&setup, "set_chat_tools", json!({"agents_file": missing})).await;
+    assert!(text(&result).contains("not there"), "{}", text(&result));
+
+    let args = json!({"agents_file": file, "assistant_name": "Jarvis", "md": true});
+    let result = call(&setup, "set_chat_tools", args).await;
+    assert_ne!(result.is_error, Some(true), "{}", text(&result));
+    let result = call(&setup, "chat_tools", json!({})).await;
+    assert!(text(&result).contains("AGENTS.md") && text(&result).contains("Jarvis"));
+
+    let result = call(
+        &setup,
+        "set_chat_tools",
+        json!({"forget_agents_file": true}),
+    )
+    .await;
+    assert!(text(&result).contains("none chosen"), "{}", text(&result));
+}

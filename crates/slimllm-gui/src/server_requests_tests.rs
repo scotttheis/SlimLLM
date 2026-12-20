@@ -5,7 +5,6 @@
 use std::time::Duration;
 
 use slimllm_mcp::client::ServerRequest;
-use slimllm_mcp::toolloop::Approval;
 
 use crate::backend::Backend;
 use crate::backend::tests::{ask, memory_store, until};
@@ -18,11 +17,9 @@ async fn asking_setup() -> (GuiState, Backend, tempfile::TempDir) {
     setup(vec![ask_entry], memory_store()).await
 }
 
-/// Asks the model to call `tool`, approves the call and waits for the server's request.
+/// Asks the model to call `tool` and waits for the server's request.
 async fn call_until_request(state: &mut GuiState, backend: &mut Backend, tool: &str) {
     ask(state, backend, &format!("CALL ask__{tool} {{}}"));
-    until(state, backend, |s| s.tools.approval.is_some()).await;
-    state.answer_approval(Approval::Once);
     until(state, backend, |s| s.server_requests.active.is_some()).await;
 }
 

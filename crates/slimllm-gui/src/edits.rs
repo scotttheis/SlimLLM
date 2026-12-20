@@ -79,6 +79,9 @@ impl GuiState {
             return None;
         }
         let user = self.turn_start(index)?;
+        if !self.agents_ready() {
+            return None;
+        }
         self.lines.truncate(user + 1);
         self.dirty = true;
         Some(self.start_request())
@@ -152,7 +155,7 @@ impl GuiState {
     }
 
     pub(crate) fn continue_line(&mut self, index: usize) -> Option<Action> {
-        if self.continue_line_blocked(index).is_some() {
+        if self.continue_line_blocked(index).is_some() || !self.agents_ready() {
             return None;
         }
         self.lines.truncate(index + 1);
@@ -186,6 +189,9 @@ impl GuiState {
             .rposition(|line| line.role != Role::Info)?;
         if self.lines[last].role == Role::Assistant && !self.lines[last].text.is_empty() {
             return self.continue_line(last);
+        }
+        if !self.agents_ready() {
+            return None;
         }
         // Notes such as "Cancelled." are not part of the conversation.
         while self.lines.last().is_some_and(|l| l.role == Role::Info) {

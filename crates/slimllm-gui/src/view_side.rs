@@ -75,14 +75,18 @@ fn settings(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
     });
     get::progress_bar(ui, state);
     ui.add_space(theme::SP3);
-    // Tools sit high so MCP and Internet stay visible without scrolling in a short window.
+    // Tools sit high so Internet and CLI stay visible without scrolling in a short window.
     ui.label(theme::section(ui, "TOOLS"));
     card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            crate::view_tools::mcp_button(ui, state, actions);
             crate::view_tools::internet_button(ui, state);
             cli_button(ui, state, actions);
+            crate::view_switches::md_button(ui, state, actions);
         });
+        if !crate::view_switches::shares_voice_row(state) {
+            ui.add_space(theme::SP2);
+            crate::view_switches::assistant_button(ui, state);
+        }
         match &state.cli_note {
             Some(Ok(note)) => {
                 ui.label(theme::muted(ui, note.clone()));
@@ -128,7 +132,12 @@ fn cli_button(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>
     ui.interact(button.rect, cli_button_id(), egui::Sense::hover());
     if button.clicked() {
         state.cli_note = None;
-        actions.push(Action::OpenCli(state.settings.model.clone()));
+        let agents = state
+            .switches
+            .md
+            .then(|| state.switches.tools.agents_file.clone())
+            .flatten();
+        actions.push(Action::OpenCli(state.settings.model.clone(), agents));
     }
 }
 

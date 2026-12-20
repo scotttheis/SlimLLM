@@ -130,10 +130,21 @@ pub fn chat_models(paths: &crate::paths::AppPaths) -> Vec<ModelEntry> {
 /// subfolder holding one model (as `scan_models_dir` lists it), else the file stem.
 #[must_use]
 pub fn find_model_file(models_dir: &Path, file_name: &str) -> Option<(String, PathBuf)> {
+    find_model_file_where(models_dir, file_name, |_| true)
+}
+
+/// As [`find_model_file`], taking the first file of that name that `accept` agrees to: two
+/// folders can hold different builds under one name.
+#[must_use]
+pub fn find_model_file_where(
+    models_dir: &Path,
+    file_name: &str,
+    accept: impl Fn(&Path) -> bool,
+) -> Option<(String, PathBuf)> {
     let mut hits = Vec::new();
     find_walk(models_dir, file_name, 0, &mut hits);
     hits.sort_by(|a, b| a.1.cmp(&b.1));
-    let (depth, path) = hits.into_iter().next()?;
+    let (depth, path) = hits.into_iter().find(|(_, path)| accept(path))?;
     let stem = gguf_stem(path.file_name()?.to_str()?)?.to_owned();
     let parent = path.parent()?;
     let id = match parent.file_name().and_then(|n| n.to_str()) {
@@ -346,9 +357,17 @@ fn router_entry_is_chat(model: &Value) -> bool {
         return false;
     }
     let id = model.get("id").and_then(Value::as_str);
+    // Not arbitrary after all: the folder's picture model (the only entry that can see
+    // pictures), or a file named after its folder.
+    let named = file
+        .file_name()
+        .and_then(|name| gguf_stem(name.to_str()?))
+        .zip(id)
+        .is_some_and(|(stem, id)| stem.eq_ignore_ascii_case(id));
+    let sees = args.iter().any(|arg| arg.as_str() == Some("--mmproj"));
     match file.parent() {
         Some(dir) if dir.file_name().and_then(|name| name.to_str()) == id => {
-            folder_models(dir).len() <= 1
+            named || sees || folder_models(dir).len() <= 1
         }
         _ => true,
     }

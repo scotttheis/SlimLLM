@@ -42,3 +42,51 @@ fn cd_moves_and_keeps_the_starting_instructions() {
     );
     assert!(start.change_dir("").unwrap_err().contains("You are in"));
 }
+
+#[test]
+fn a_chosen_file_replaces_agents_md_in_every_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let sub = dir.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::write(dir.path().join("AGENTS.md"), "Folder rule.").unwrap();
+    std::fs::write(sub.join("AGENTS.md"), "Sub rule.").unwrap();
+    let chosen = dir.path().join("mine.md");
+    std::fs::write(&chosen, "My rule.").unwrap();
+
+    let full = FullAccess::open_with(dir.path(), Instructions::File(chosen.clone())).unwrap();
+    let moved = full.change_dir("sub").unwrap();
+    for access in [&full, &moved] {
+        assert!(access.system_prompt.contains("My rule."));
+        assert!(!access.system_prompt.contains("Folder rule."));
+        assert!(!access.system_prompt.contains("Sub rule."));
+    }
+
+    std::fs::remove_file(&chosen).unwrap();
+    let gone = full.change_dir("sub").unwrap();
+    assert!(
+        gone.notice.contains("not there any more"),
+        "{}",
+        gone.notice
+    );
+    assert!(!gone.system_prompt.contains("My rule."));
+}
+
+#[test]
+fn no_agents_file_means_none_in_any_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let sub = dir.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::write(dir.path().join("AGENTS.md"), "Folder rule.").unwrap();
+    std::fs::write(sub.join("AGENTS.md"), "Sub rule.").unwrap();
+
+    let full = FullAccess::open_with(dir.path(), Instructions::None).unwrap();
+    let moved = full.change_dir("sub").unwrap();
+    for access in [&full, &moved] {
+        assert!(
+            !access.system_prompt.contains("rule."),
+            "{}",
+            access.system_prompt
+        );
+        assert!(access.notice.contains(".MD is off"), "{}", access.notice);
+    }
+}

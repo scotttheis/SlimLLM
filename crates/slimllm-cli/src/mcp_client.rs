@@ -116,6 +116,7 @@ fn status_text(status: &ServerStatus) -> String {
     match status {
         ServerStatus::Ready => "ready".into(),
         ServerStatus::Starting => "starting".into(),
+        ServerStatus::Idle => "starts when needed".into(),
         ServerStatus::Disabled => "disabled".into(),
         ServerStatus::Failed(why) => format!("failed: {why}"),
     }
@@ -210,6 +211,7 @@ pub async fn chat_with_tools(
         web: None,
         computer: None,
         picture: false,
+        disabled: None,
     };
     let mut approver = CliApprover { yes };
     let mut events = |event| {

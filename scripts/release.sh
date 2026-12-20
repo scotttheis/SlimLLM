@@ -64,6 +64,7 @@ cp docs/CONTEXT.md "$OUT/CONTEXT.md"
 cp docs/SEARCH.md "$OUT/SEARCH.md"
 cp THIRD_PARTY_MODELS.md "$OUT/THIRD_PARTY_MODELS.md"
 cp LICENSE "$OUT/LICENSE.txt"
+cp THIRD_PARTY_NOTICES.md "$OUT/THIRD_PARTY_NOTICES.md"
 
 # Licence texts that must travel with the binary: the fonts egui bundles (OFL-1.1,
 # Ubuntu Font Licence, MIT for the emoji/icon fonts) and libloading (ISC). See DEPENDENCIES.md.

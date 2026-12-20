@@ -97,7 +97,7 @@ impl SlimServer {
     }
 
     #[tool(
-        description = "Open a visible terminal window on this computer with a SlimLLM chat that has FULL ACCESS (the app's CLI button): the local model reads AGENTS.md from [client] work_dir and can change files and run commands without asking. The person at the computer types in it.",
+        description = "Open a visible terminal window on this computer with a SlimLLM chat that has FULL ACCESS (the app's CLI button): the local model works in [client] work_dir (reading the chosen agents file only with use_agents_file) and can change files and run commands without asking. The person at the computer types in it.",
         annotations(
             title = "Open full-access CLI",
             read_only_hint = false,
@@ -122,11 +122,22 @@ impl SlimServer {
         }
         let ctx = &self.ctx;
         let dir = ctx.config.client.work_dir();
+        let agents = if params.use_agents_file == Some(true) {
+            let chosen =
+                slimllm_core::chat_tools::ChatTools::load(ctx.paths.data_dir()).agents_file;
+            if chosen.is_none() {
+                return tool_error("No agents file is chosen: set one with set_chat_tools.");
+            }
+            chosen
+        } else {
+            None
+        };
         match slimllm_core::cli_window::open(
             &ctx.exe,
             ctx.config_path.as_deref(),
             &dir,
             params.model.as_deref(),
+            agents.as_deref(),
         ) {
             Ok(()) => done(format!("CLI opened in {}.", dir.display())),
             Err(error) => tool_error(error),

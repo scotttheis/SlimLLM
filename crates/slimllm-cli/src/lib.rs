@@ -362,12 +362,12 @@ fn gui(
             .client
             .max_tool_rounds
             .unwrap_or(slimllm_mcp::toolloop::DEFAULT_MAX_TOOL_ROUNDS),
-        max_resource_kib: ctx.config.client.max_resource_kib.unwrap_or(256),
         change_models_folder: Some(models_folder_hook(ctx.config_path.clone())),
         apply_load_mode: Some(load_mode_hook(ctx.config_path.clone())),
         start_engine: Some(start_engine_hook(ctx.config_path.clone())),
         stop_engine: Some(stop_engine_hook(ctx.config_path.clone())),
         open_cli: Some(full_access::open_cli_hook(ctx.config_path.clone())),
+        work_dir: ctx.config.client.work_dir(),
         models_folder: Some(ctx.paths.models_dir().to_path_buf()),
         setup: Some(setup_loader(ctx.config_path.clone())),
         config_path: slimllm_core::config::config_file_path(ctx.config_path.as_deref()),

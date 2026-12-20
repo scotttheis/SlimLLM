@@ -6,6 +6,8 @@ pub const ALL_TOOLS: &[&str] = &[
     "favorite_model",
     "reset_pane_widths",
     "view_settings",
+    "chat_tools",
+    "set_chat_tools",
     "keep_loaded",
     "update_status",
     "update_install",
@@ -260,7 +262,7 @@ pub const AUDIO_TOOLS: &[&str] = &[
     "audio_release_lease",
 ];
 /// Offered only with `[mcp_server] allow_engine_control = true`.
-pub const ENGINE_CONTROL_TOOLS: [&str; 9] = [
+pub const ENGINE_CONTROL_TOOLS: [&str; 10] = [
     "load_model",
     "unload_model",
     "start_engine",
@@ -269,6 +271,8 @@ pub const ENGINE_CONTROL_TOOLS: [&str; 9] = [
     "set_models_folder",
     "refresh_models",
     "open_cli",
+    // Not an engine tool either: it can give the chat full access.
+    "set_chat_tools",
     // Not an engine tool, but it replaces the program: the same switch guards it.
     "update_install",
 ];

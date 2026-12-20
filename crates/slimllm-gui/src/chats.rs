@@ -54,7 +54,12 @@ pub enum ChatsAction {
     List,
     Open(String),
     Delete(String),
-    Rename { id: String, title: String },
+    /// Clear history: these saved chats.
+    DeleteAll(Vec<String>),
+    Rename {
+        id: String,
+        title: String,
+    },
 }
 
 /// The side panel.
@@ -66,6 +71,8 @@ pub struct ChatsPanel {
     pub renaming: Option<(String, String)>,
     /// Chat waiting for delete confirmation.
     pub confirm_delete: Option<String>,
+    /// The "Clear history" question is open.
+    pub confirm_clear: bool,
 }
 
 const BUSY: &str = "Wait for the answer or press Stop first.";
@@ -92,6 +99,7 @@ impl GuiState {
         self.tokens_per_sec = None;
         self.chats.error = None;
         self.tools.new_chat();
+        self.switches.new_chat();
     }
 
     /// Clicking a chat in the list; refused while an answer streams.
@@ -125,6 +133,19 @@ impl GuiState {
             self.start_new_chat();
         }
         Some(Action::Chats(ChatsAction::Delete(id)))
+    }
+
+    /// Confirmed "Clear history": every listed chat goes and a new one starts.
+    pub fn clear_history(&mut self) -> Option<Action> {
+        if self.streaming.is_some() {
+            self.chats.error = Some(BUSY.into());
+            return None;
+        }
+        self.start_new_chat();
+        self.chats.renaming = None;
+        self.chats.confirm_delete = None;
+        let ids = self.chats.list.chats.iter().map(|c| c.id.clone()).collect();
+        Some(Action::Chats(ChatsAction::DeleteAll(ids)))
     }
 
     pub fn on_chat_list(&mut self, result: Result<ChatList, String>) {
@@ -170,6 +191,7 @@ impl GuiState {
         self.tokens_per_sec = None;
         self.chats.error = None;
         self.tools.new_chat();
+        self.switches.new_chat();
     }
 
     /// The chat to save, if it changed and has at least one question. Clears `dirty`.

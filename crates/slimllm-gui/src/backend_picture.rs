@@ -17,12 +17,14 @@ impl Backend {
     pub(crate) fn send_chat(&mut self, state: &GuiState, outgoing: Outgoing) {
         let (client, settings, tx) = (self.client.clone(), state.settings.clone(), self.tx.clone());
         let web = outgoing.internet.then(|| self.web_tools()).flatten();
+        // Apps come with the Assistant only.
+        let manager = outgoing.assistant.as_ref().and(self.manager.clone());
         let tools = !outgoing.continue_last
-            && (self.manager.is_some() || web.is_some() || outgoing.picture);
+            && (web.is_some() || outgoing.picture || outgoing.assistant.is_some());
         let task = if tools {
             self.rt.spawn(answer_with_tools(
                 client,
-                self.manager.clone(),
+                manager,
                 web,
                 settings,
                 outgoing,

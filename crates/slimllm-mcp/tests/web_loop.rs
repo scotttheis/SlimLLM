@@ -65,6 +65,7 @@ async fn run(web: Option<&WebTools>, script: &str) -> (LoopOutcome, Vec<LoopEven
         web,
         computer: None,
         picture: false,
+        disabled: None,
     };
     let request = ChatRequest {
         model: Some("mock-model".into()),

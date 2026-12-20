@@ -52,6 +52,7 @@ impl GuiState {
                 self.cli_note = Some(result);
                 return;
             }
+            Reply::AgentsFile(picked) => return self.on_agents_file(picked),
             Reply::Image(reply) => return self.on_image_reply(reply),
             Reply::Update(reply) => return self.update.on_reply(reply),
             #[cfg(feature = "audio")]
@@ -71,8 +72,6 @@ impl GuiState {
                 total,
                 message,
             } => return self.on_progress(progress, total, message),
-            Reply::Resource(result) => return self.on_resource(result),
-            Reply::Prompt(result) => return self.on_prompt(result),
             Reply::ServerRequest(request) => return self.server_requests.push(request),
             other => other,
         };
@@ -92,11 +91,10 @@ impl GuiState {
             | Reply::Setup(_)
             | Reply::Hub(_)
             | Reply::CliOpened(_)
+            | Reply::AgentsFile(_)
             | Reply::ImportPicked { .. }
             | Reply::Mcp(_)
             | Reply::Progress { .. }
-            | Reply::Resource(_)
-            | Reply::Prompt(_)
             | Reply::ChatActivity(..)
             | Reply::Update(_)
             | Reply::ServerRequest(_)
@@ -149,6 +147,13 @@ impl GuiState {
             Reply::Failed(error) => {
                 self.end_without_answer();
                 self.push(Role::Info, format!("Error: {error}"));
+                if self.switches.md && error.contains("exceeds the available context size") {
+                    self.switches.md = false;
+                    self.push(
+                        Role::Info,
+                        "Your agents file is too big for this model's memory. .MD is now off.",
+                    );
+                }
             }
         }
     }

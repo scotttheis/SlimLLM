@@ -172,11 +172,14 @@ fn audio_tabs_are_exact_and_chat_tabs_keep_their_existing_list() {
         .map(AudioRibbonTab::label)
         .collect();
     assert_eq!(audio, ["Tools", "View", "Help"]);
-    assert_eq!(state.ribbon_tabs(), [RibbonTab::View, RibbonTab::Help]);
+    assert_eq!(
+        state.ribbon_tabs(),
+        [RibbonTab::Tools, RibbonTab::View, RibbonTab::Help]
+    );
     state.tools.configured = true;
     assert_eq!(
         state.ribbon_tabs(),
-        [RibbonTab::Mcp, RibbonTab::View, RibbonTab::Help]
+        [RibbonTab::Tools, RibbonTab::View, RibbonTab::Help]
     );
 }
 

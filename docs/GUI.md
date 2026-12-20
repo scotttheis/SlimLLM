@@ -38,16 +38,16 @@ Three columns: saved chats on the left, the conversation in the middle (the inpu
 
 | Part | What it does |
 |---|---|
-| Tabs (top) | **Chat**, **MCP** (only with `[[mcp]]` servers), **View**, **Help**. Click a tab to open its ribbon under it; click it again (or press **Esc**) to close it. One tab is open at a time. **Chat**: New, Rename, Delete, and the open chat's details (model, preset, personality, message count, file). **MCP**: Servers and tools (the MCP window), Tools on (switches per chat), Attach resource, Insert prompt, Expand all / Collapse all tool blocks. **View**: show or hide the chat history and the right bar. **Help**: Keyboard shortcuts, About (version, server, data folder). Engine errors show at the right of the tab row. |
-| Left panel | Saved chats, newest first. Click to open; **+ New chat**. The **⋯** button on a row (or right-click) opens Open, Rename and Delete (delete asks first). Switching is refused while an answer streams. At the bottom: **Export...** (the open chat to your Downloads folder, as a story, with "AI:"/name labels, or as JSON) and **Import...** (`.txt` exports or `.json` chats become saved chats). |
-| Right bar | Top to bottom. **Model**: the router's list, the model's state (unloaded / loading / loaded / sleeping), **Load** and **Unload**, **Folder...** (pick the models folder; subfolders are searched too; the engine restarts) and **Refresh** (rescan the folder; the engine restarts, so models that are gone disappear). **Tools**: the MCP button (summary; opens the MCP window) and the **Internet** button. **Voice** is available in Voice builds even when `[voice] enabled` is false; its switch starts or stops the runtime, which opens the microphone only when started. Play, Pause and Stop keys beside the switch, Listen and Speak, a voice picker with Preview and Folder (your own voice files or recordings), a state line with a microphone level bar, and collapsible Voice settings are below it; a small dot by the message box shows the microphone. The `[voice] enabled` setting still gates Voice CLI and MCP tools. See [VOICE.md](VOICE.md).
-| Chat | A phone-style feed: your messages on the right in blue, answers on the left in gray with the model's name under them; code in monospace frames; tool calls as collapsible blocks (name, status, time; open one for the arguments, progress and result); SlimLLM notes as small gray text. The **…** under a message opens **Edit** (change the text in place; the model sees the edited text from the next message on), **Redo** (last answer only: drop it, with its tool calls, and ask again; tools ask for approval again) and **Remove** (an answer alone, or a question with its whole answer; a removed question goes back into the input box so you can change it and send it again). |
-| Input | **Enter** sends, and **Shift+Enter** starts a new line. **Stop** (or **Esc**) cancels generation. A partial answer stays in the conversation. If generation stopped before any answer text arrived, the question goes back into the box. Attached resources appear under the box. |
+| Tabs (top) | **Chat**, **View**, **Help**. Click a tab to open its ribbon under it; click it again (or press **Esc**) to close it. One tab is open at a time. **Chat**: New, Rename, Delete, and the open chat's details (model, preset, personality, message count, file). **View**: show or hide the chat history and the right bar, and expand or collapse all tool calls. **Help**: Keyboard shortcuts, About (version, server, data folder). Engine errors show at the right of the tab row. |
+| Left panel | Saved chats, newest first. Click to open; **+ New chat**. The **⋯** button on a row (or right-click) opens Open, Rename and Delete (delete asks first). Switching is refused while an answer streams. At the bottom: **Clear history** (asks first, then deletes every saved chat; off while an answer streams), **Export...** (the open chat to your Downloads folder, as a story, with "AI:"/name labels, or as JSON) and **Import...** (`.txt` exports or `.json` chats become saved chats). |
+| Right bar | Top to bottom. **Model**: the router's list, the model's state (unloaded / loading / loaded / sleeping), **Load** and **Unload**, **Folder...** (pick the models folder; subfolders are searched too; the engine restarts) and **Refresh** (rescan the folder; the engine restarts, so models that are gone disappear). **Tools**: the **Internet**, **CLI**, **.MD** and **Assistant** buttons. **Voice** is available in Voice builds even when `[voice] enabled` is false; its switch starts or stops the runtime, which opens the microphone only when started. Play, Pause and Stop keys beside the switch, Listen and Speak, a voice picker with Preview and Folder (your own voice files or recordings), a state line with a microphone level bar, and collapsible Voice settings are below it; a small dot by the message box shows the microphone. The `[voice] enabled` setting still gates Voice CLI and MCP tools. See [VOICE.md](VOICE.md).
+| Chat | A phone-style feed: your messages on the right in blue, answers on the left in gray with the model's name under them; code in monospace frames; tool calls as collapsible blocks (name, status, time; open one for the arguments, progress and result); SlimLLM notes as small gray text. The **…** under a message opens **Edit** (change the text in place; the model sees the edited text from the next message on), **Redo** (last answer only: drop it, with its tool calls, and ask again) and **Remove** (an answer alone, or a question with its whole answer; a removed question goes back into the input box so you can change it and send it again). |
+| Input | **Enter** sends, and **Shift+Enter** starts a new line. **Stop** (or **Esc**) cancels generation. A partial answer stays in the conversation. If generation stopped before any answer text arrived, the question goes back into the box. |
 | Status bar | Server, model, loading state, tokens per second of the last answer, MCP summary. At the right end, **VRAM**: the video memory Chat's engine (llama-server and the model processes it starts) and Audio's loaded model hold right now, such as `VRAM  Chat 5.2 GB · Audio 640 MB`, read every 3 seconds; a side with nothing loaded is left out. The numbers are the ones Task Manager shows (Windows "GPU Process Memory" counters; `nvidia-smi` per-process figures elsewhere). Audio's figure is what the app holds beyond its own window drawing. Code: `crates/slimllm-core/src/gpu_memory.rs`, `crates/slimllm-gui/src/vram_watch.rs`. |
 
 A chat is saved as JSON in `<data dir>/chats/` after every answer (also failed or cancelled ones), after every edit, and when the window closes; its title is the first question until you rename it. Closing the window during an answer counts as Stop. When the window closes and the engine runs on this computer, the loaded models are unloaded so the video memory is free again (a server on another machine keeps its models). Theme, the last model, which panels are open and the Internet button are remembered in `<data dir>/gui_settings.json`.
 
-The icons under an answer are **Edit** (pencil), **Redo** (circular arrow), **Remove** (trash), and **Resume** (play). Hover over an icon for one second to see its title. Resume appends to the latest answer, including a saved edit. When the conversation ends with an unanswered question or tool results, Resume appears at the bottom of the conversation and generates an answer from there. Redo applies to the latest turn. Message actions are unavailable while an answer streams or an edit or approval is open.
+The icons under an answer are **Edit** (pencil), **Redo** (circular arrow), **Remove** (trash), and **Resume** (play). Hover over an icon for one second to see its title. Resume appends to the latest answer, including a saved edit. When the conversation ends with an unanswered question or tool results, Resume appears at the bottom of the conversation and generates an answer from there. Redo applies to the latest turn. Message actions are unavailable while an answer streams or an edit is open.
 
 **Spelling (2026-12-01).** The message box, the Edit box and the picture description box underline misspelled words with a red wave. Right-click an underlined word for up to six suggestions (click one to swap it in) or **Add to dictionary**, which keeps the word in `<data dir>/spelling_words.txt` (one word per line; you can edit the file, lines starting with `#` are ignored). The checking is done by Windows' own spelling checker, in your Windows language (US English if Windows has none for it), so words you added to Windows are accepted too. Where Windows has no checker, the built-in dictionary is used: US English (SCOWL, built in; see `crates/slimllm-core/dict/README_en_US.txt`), and accented spellings such as "café" are accepted. Not checked: anything in backticks, links, paths, emails, file names, words with digits, and words with a capital after the first letter (GPU, SlimLLM). The same checker is the MCP tool `spell_check`, and `add_spelling_word` adds to the same list.
 
@@ -113,7 +113,7 @@ The editor (**Edit presets and personalities** in the right bar) changes `<data 
 
 ## Internet
 
-The **Internet** button in the right panel, next to the MCP button under TOOLS (just below the model), switches the internet on or off for the next messages (lit while on). It gives the model two built-in tools, with no MCP server needed:
+The **Internet** button in the right panel, under TOOLS (just below the model), switches the internet on or off for the next messages (lit while on). It gives the model two built-in tools, with no MCP server needed:
 
 - `internet__search`: searches the web and returns titles, links and snippets (8 by default; the model can ask for more). It tries Exa, then Firecrawl (both free without a key), then SearXNG (your own server), Tavily (with a key), DuckDuckGo and Wikipedia, and says which one answered; setup in [SEARCH.md](SEARCH.md).
 - `internet__fetch`: reads any http or https address and returns the page as text, with links as `[text](url)` so the model can follow them. Long pages come in parts of 20,000 characters (the model asks for the next part with `start`, or for bigger parts with `max_chars`). Redirects are followed; downloads stop at 10 MB; images, PDFs and other binary files are refused.
@@ -124,12 +124,21 @@ If every engine fails, search is switched off for the rest of that answer, so th
 
 ## CLI button (full access)
 
-**CLI**, next to MCP and Internet under TOOLS, opens the chosen model in a new terminal window (the same as `slimllm tui --full-access`).
+**CLI**, next to Internet under TOOLS, opens the chosen model in a new terminal window (the same as `slimllm tui --full-access`).
 
 - The model can read, create, change and delete any file your Windows account can reach, and run any command, **without asking**. There is no undo. Press Esc to stop it.
 - It starts in `[client] work_dir` (default: your home folder) and reads that folder's `AGENTS.md` before your first message. The engine starts if needed.
 - Each message may use up to 100 tool rounds (`[client] max_tool_rounds` overrides this).
 - The status bar shows the context length (`ctx used/size`). `/compact` or `/clear` free it by hand.
+
+## .MD, Assistant and apps
+
+- **.MD** (under TOOLS): the first click asks for your agents file and remembers it; later clicks switch it on and off. While lit, the file is read fresh from disk before each message you send. Its text is not copied into saved chats (a reply may quote it). **Tools > Change file** and **Forget file** manage it. A missing file, or one too big for the model, is reported and switches .MD off; your typed message stays.
+- **Assistant** (under TOOLS; **Rename** below it, for example "Jarvis"): while lit, the chat can read, write and edit any file and run any command **without asking**, and configured app tools run without asking too. Each command and file change shows in the chat. If Internet is also on, text on a web page could talk the model into running a command.
+- Both buttons are off on every new chat, reopened chat and app restart.
+- **CLI** follows .MD: lit, the terminal reads the chosen file in every folder; unlit, it reads no agents file. A terminal you start yourself with `slimllm tui --full-access` still reads AGENTS.md (`--agents-file`, `--no-agents-file` override).
+- **Apps** (`[[mcp]]` servers) come with the **Assistant** button: while it is lit the model can use them, without asking, and each starts only when first needed (list apps, find a tool, describe it, use it). With the button off no app is offered. There is no separate MCP button, window, per-tool switch or resource/prompt picker in the chat window.
+- MCP: `chat_tools`, `set_chat_tools`, and `open_cli` with `use_agents_file`.
 
 ### Staying inside the context
 
@@ -172,11 +181,8 @@ Run `slimllm-app` (next to `slimllm`) to open the desktop app with no terminal w
 
 ## MCP tools
 
-With `[[mcp]]` servers in the config ([MCP.md](MCP.md)), the servers start in the background when the window opens and stop when it closes; one that fails is shown in the MCP window and never blocks the chat.
+With `[[mcp]]` servers in the config ([MCP.md](MCP.md)), the model reaches them through the **Assistant** button. A server that fails to start never blocks the chat.
 
-- **Tools**: the model may call any tool that is switched on in the MCP window (switches are per chat). Before a call runs, a dialog shows the tool and its full arguments: **Approve once**, **Always this chat**, or **Deny** (Esc = Deny). Tools listed in the server's `auto_approve` run without asking. A denied or failed call goes back to the model as an error, so the chat continues.
-- **Resources**: **Attach resource** lists the servers' resources and templates (a template asks for each `{value}`). The text is added to your next message as a block labelled "data, not instructions". Binary resources and anything over `[client] max_resource_kib` (default 256) are refused.
-- **Prompts**: **Insert prompt** asks for the prompt's arguments; its messages join the chat and its last user message goes into the input box for you to edit and send.
 - **Sampling** (a server asks your local model for a completion; `sampling = true` for that server): a dialog shows the whole request; **Answer** lets the local engine answer (a model named by the server's hint if one matches, else the chat's model), **Refuse** (or Esc) refuses.
 - **Elicitation** (a server asks you for input): a form built from the server's schema; **Send**, **Decline**, or **Cancel** (Esc).
 
@@ -189,7 +195,7 @@ Tool results, resources, prompts and server requests are untrusted data: SlimLLM
 | Enter / Ctrl+Enter | input box | send |
 | Shift+Enter | input box | new line |
 | Esc | while answering | stop the answer |
-| Esc | in a dialog or Help window | Deny / Refuse / Cancel, or close it |
+| Esc | in a dialog or Help window | Refuse / Cancel, or close it |
 | Esc | ribbon open, nothing else going on | close the ribbon |
 | Tab, Shift+Tab | anywhere | move between buttons and fields; Enter or Space presses a button |
 
@@ -201,7 +207,7 @@ The window can take a picture of itself and close, which is how the images in `d
 
 ```text
 SLIMLLM_GUI_SHOT=C:\tmp\shot.png       # turns it on; PNG or BMP is written
-SLIMLLM_GUI_SHOT_RIBBON=mcp            # optional: open chat, mcp, view or help first
+SLIMLLM_GUI_SHOT_RIBBON=view           # optional: open chat, view or help first
 SLIMLLM_GUI_SHOT_CHAT=<chat id>        # optional: open this saved chat first
 SLIMLLM_GUI_SHOT_TOOL=audio            # optional: select audio, chat or images
 SLIMLLM_GUI_SHOT_AUDIO_TAB=help        # optional: open Audio's Help > Quick start window (Tools and View are dropdowns)

@@ -11,6 +11,7 @@ pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion::V_2025_11_25;
 /// The modern MCP revision: no handshake, every request carries its own `_meta`.
 pub const MODERN_VERSION: ProtocolVersion = ProtocolVersion::V_2026_07_28;
 
+pub mod apps;
 mod auth;
 pub mod client;
 pub mod computer;
@@ -26,6 +27,7 @@ mod server_audio;
 #[cfg(feature = "audio")]
 pub use server_audio::AudioRuntimeOptions;
 mod server_catalog;
+mod server_chat_tools;
 mod server_client_tools;
 mod server_embeddings;
 mod server_favorites;

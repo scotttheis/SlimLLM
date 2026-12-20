@@ -7,6 +7,49 @@ use crate::theme;
 
 const SEGMENT_HEIGHT: f32 = 30.0;
 
+/// Id of the top bar's right sidebar button, the same on every tab.
+pub(crate) fn side_toggle_id() -> egui::Id {
+    egui::Id::unique("side-toggle")
+}
+
+/// The open / close sidebar icon at the right end of the top bar: a window whose right part
+/// is filled while the right bar is shown. A click flips `shown`.
+pub(crate) fn side_toggle(ui: &mut egui::Ui, shown: &mut bool) -> Response {
+    let colors = theme::colors(ui);
+    let (rect, _) = ui.allocate_exact_size(vec2(32.0, SEGMENT_HEIGHT), Sense::hover());
+    let response = ui.interact(rect, side_toggle_id(), Sense::click());
+    let hint = if *shown {
+        "Hide right bar"
+    } else {
+        "Show right bar"
+    };
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, hint));
+    let painter = ui.painter();
+    if response.hovered() {
+        painter.rect_filled(rect, theme::RADIUS_CONTROL, colors.hover);
+    }
+    let ink = if response.hovered() {
+        colors.text
+    } else {
+        colors.muted
+    };
+    let frame = Rect::from_center_size(rect.center(), vec2(18.0, 14.0));
+    let split = frame.right() - 6.0;
+    if *shown {
+        let pane = Rect::from_min_max(egui::pos2(split, frame.top()), frame.max);
+        painter.rect_filled(pane, 2.0, ink);
+    }
+    let stroke = Stroke::new(1.5, ink);
+    painter.rect_stroke(frame, 3.0, stroke, egui::StrokeKind::Inside);
+    painter.vline(split, frame.y_range(), stroke);
+    if response.clicked() {
+        *shown = !*shown;
+    }
+    response
+        .on_hover_text(hint)
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 /// A segmented control: one rounded track with the chosen segment raised on it. Returns one
 /// response per option, in order.
 pub fn segmented(ui: &mut egui::Ui, options: &[(&str, bool)]) -> Vec<Response> {

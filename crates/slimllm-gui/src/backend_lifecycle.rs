@@ -149,8 +149,6 @@ fn log_failure(reply: &Reply) {
         Reply::ModelsFolder(Err(error)) => Some(("change models folder", error.as_str())),
         Reply::Engine(EngineEvent::Failed(error)) => Some(("start engine", error.as_str())),
         Reply::CliOpened(Err(error)) => Some(("open CLI", error.as_str())),
-        Reply::Resource(Err(error)) => Some(("attach resource", error.as_str())),
-        Reply::Prompt(Err(error)) => Some(("MCP prompt", error.as_str())),
         _ => None,
     };
     if let Some((action, error)) = failure {

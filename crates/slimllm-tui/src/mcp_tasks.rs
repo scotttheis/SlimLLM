@@ -58,7 +58,7 @@ pub fn start(
         chat: Some(settings),
     };
     tokio::spawn(async move {
-        let (manager, events) = McpManager::start(&entries, logs_dir, hooks).await;
+        let (manager, events) = McpManager::start_lazy(&entries, logs_dir, hooks).await;
         let _ = tx.send((0, Reply::Mcp(manager.servers().await)));
         forward_events(manager.clone(), events, tx);
         let _ = ready_tx.send(manager);
@@ -96,9 +96,11 @@ fn forward_events(
     });
 }
 
+/// The server list for the screen. Asking to see the tools starts the apps.
 pub fn fetch_servers(manager: &McpManager, tx: &ReplySender) {
     let (manager, tx) = (manager.clone(), tx.clone());
     tokio::spawn(async move {
+        manager.start_all().await;
         let _ = tx.send((0, Reply::Mcp(manager.servers().await)));
     });
 }
@@ -174,6 +176,7 @@ pub async fn answer_with_tools(
         web: None,
         computer: full_access.as_ref().map(|full| &full.tools),
         picture: false,
+        disabled: Some(&outgoing.disabled_tools),
     };
     let mut approvals = outgoing.approvals;
     let mut approver = ChannelApprover {

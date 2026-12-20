@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use serde::Serialize;
 use slimllm_core::config::Config;
 use slimllm_core::download::Cancel;
-use slimllm_core::engine::models::{chat_models, find_model_file};
+use slimllm_core::engine::models::{chat_models, find_model_file_where};
 use slimllm_core::models::hash_cache::HashCache;
 use slimllm_core::models::places::{PlaceEntry, Places};
 use slimllm_core::models::scan::{ProcessEnvironment, ScanPlaces, scan};
@@ -357,6 +357,16 @@ fn starter_engine_id(starter: &StarterModel) -> String {
     }
 }
 
+/// The direct subfolder called `name`, ignoring case, with the spelling it has on disk.
+fn folder_on_disk(models_dir: &Path, name: &str) -> Option<String> {
+    std::fs::read_dir(models_dir)
+        .ok()?
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .find(|folder| folder.eq_ignore_ascii_case(name))
+}
+
 fn starter_entry(starter: &StarterModel, models_dir: &Path, places: &Places) -> Entry {
     let mut entry = Entry {
         id: starter.id.clone(),
@@ -390,14 +400,25 @@ fn starter_entry(starter: &StarterModel, models_dir: &Path, places: &Places) -> 
     let sized = |path: &std::path::Path, bytes: u64| {
         std::fs::metadata(path).is_ok_and(|m| m.len() == bytes)
     };
-    let here = find_model_file(models_dir, name).filter(|(_, path)| {
+    let here = find_model_file_where(models_dir, name, |path| {
         sized(path, starter.bytes)
             && starter.mmproj.as_ref().is_none_or(|extra| {
                 let extra_name = extra.file.rsplit('/').next().unwrap_or(&extra.file);
                 sized(&path.with_file_name(extra_name), extra.bytes)
             })
     });
+    // With a picture file the engine names the model after its folder, spelled as on disk.
+    let folder = starter
+        .mmproj
+        .as_ref()
+        .and_then(|_| folder_on_disk(models_dir, &starter_engine_id(starter)));
+    if let Some(folder) = &folder {
+        entry.engine_id = Some(folder.clone());
+    }
     if let Some((engine_id, path)) = here {
+        let engine_id = folder
+            .filter(|f| path.parent() == Some(models_dir.join(f).as_path()))
+            .unwrap_or(engine_id);
         entry.engine_id = Some(engine_id);
         entry.place = Some(Place {
             path,

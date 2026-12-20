@@ -132,6 +132,9 @@ impl eframe::App for GuiApp {
             if let Some(view) = slimllm_core::panes::take_view_request(&self.data_dir) {
                 prefs::apply_view(&view, &mut self.state, ui.ctx());
             }
+            if let Some(switch) = slimllm_core::chat_tools::take_switch_request(&self.data_dir) {
+                self.state.apply_switch(switch);
+            }
         }
         let actions = view::draw(ui, &mut self.state);
         #[cfg(feature = "voice")]
@@ -242,7 +245,6 @@ pub fn run(
                 max_tool_rounds: options.max_tool_rounds,
             };
             backend.start_mcp(&mut state, &setup);
-            state.max_resource_kib = options.max_resource_kib;
             backend.presets_path = Some(presets_path.clone());
             backend.search_key_file = Some(data_dir.join(slimllm_core::secret::TAVILY_KEY_FILE));
             backend.searxng_url = options.searxng_url.clone();
@@ -264,6 +266,7 @@ pub fn run(
                 backend.setup_check();
             }
             state.can_open_cli = options.open_cli.is_some();
+            state.load_chat_tools(data_dir.clone(), options.work_dir.clone());
             state.can_change_models_folder = options.change_models_folder.is_some();
             state.load_presets(&presets_path);
             state.load_export_prefs(&data_dir);
@@ -302,6 +305,7 @@ pub fn run(
             });
             let shot = shot::Shot::from_env();
             backend.updates = update_work;
+            state.ribbon.updates_on = !backend.updates.feed.is_empty();
             // A screenshot run never goes looking.
             if shot.is_none() {
                 backend.check_for_update();

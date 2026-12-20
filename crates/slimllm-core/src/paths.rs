@@ -12,6 +12,38 @@ const APP_DIR_NAME: &str = "slimllm";
 /// File in the data folder holding the models folder picked in the app.
 const CHOSEN_MODELS_FILE: &str = "models_folder.txt";
 
+/// Where models go when nobody has said: the data folder's `models` if it already holds
+/// some, else `models` beside the program (not under Program Files, which cannot be written).
+fn default_models_folder(data_dir: &Path, app_dir: &Path) -> PathBuf {
+    let before = data_dir.join("models");
+    let locked = ["ProgramFiles", "ProgramFiles(x86)"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .any(|root| app_dir.starts_with(root));
+    if locked || holds_model(&before, 3) {
+        before
+    } else {
+        app_dir.join("models")
+    }
+}
+
+/// True when a GGUF file is in `dir` or at most `depth` folders below it.
+fn holds_model(dir: &Path, depth: usize) -> bool {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| {
+            let path = entry.path();
+            if path.is_dir() {
+                depth > 0 && holds_model(&path, depth - 1)
+            } else {
+                path.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("gguf"))
+            }
+        })
+}
+
 fn chosen_models_folder(data_dir: &Path) -> Option<PathBuf> {
     let text = fs::read_to_string(data_dir.join(CHOSEN_MODELS_FILE)).ok()?;
     let path = PathBuf::from(text.trim());
@@ -49,7 +81,17 @@ impl AppPaths {
         // A folder chosen in the app wins over the config file.
         let models_dir = chosen_models_folder(&data_dir)
             .or_else(|| config.engine.models_dir.clone())
-            .unwrap_or_else(|| install_dir.join("models"));
+            .unwrap_or_else(|| {
+                let moved = config.paths.data_dir.is_some() || config.paths.install_dir.is_some();
+                match std::env::current_exe()
+                    .ok()
+                    .as_deref()
+                    .and_then(Path::parent)
+                {
+                    Some(app) if cfg!(windows) && !moved => default_models_folder(&data_dir, app),
+                    _ => install_dir.join("models"),
+                }
+            });
         Ok(Self::from_roots_with_install(
             base.config_dir().join(APP_DIR_NAME),
             data_dir,
@@ -172,7 +214,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use super::AppPaths;
+    use super::{AppPaths, default_models_folder};
     use crate::config::Config;
 
     #[test]
@@ -264,5 +306,16 @@ mod tests {
         assert_eq!(paths.data_dir(), PathBuf::from("custom-data"));
         assert_eq!(paths.models_dir(), PathBuf::from("custom-models"));
         assert!(paths.config_dir().ends_with("slimllm"));
+    }
+
+    #[test]
+    fn the_default_folder_keeps_existing_models_else_sits_beside_the_program() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (data, app) = (tmp.path().join("data"), tmp.path().join("app"));
+        assert_eq!(default_models_folder(&data, &app), app.join("models"));
+        let kept = data.join("models").join("Some Model");
+        fs::create_dir_all(&kept).unwrap();
+        fs::write(kept.join("m.gguf"), [0]).unwrap();
+        assert_eq!(default_models_folder(&data, &app), data.join("models"));
     }
 }

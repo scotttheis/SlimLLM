@@ -81,6 +81,9 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
         {
             ui.label(theme::muted(ui, note));
         }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            crate::view_widgets::side_toggle(ui, &mut state.show_side);
+        });
     });
 }
 

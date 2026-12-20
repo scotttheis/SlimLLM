@@ -288,6 +288,9 @@ fn listed() -> Vec<Case> {
         c("hf_disconnect", E, Del, "{}").idempotent().expect(&["deleted"]),
         c("favorite_model", C, Adds, r#"{"list":"chat","id":"eval-model"}"#).idempotent()
             .expect(&["eval-model"]),
+        c("chat_tools", C, Read, "{}").idempotent().expect(&["Agents file"]),
+        c("set_chat_tools", C, Del, r#"{"assistant_name":"Jarvis"}"#).control().idempotent()
+            .expect(&["Jarvis"]),
         c("reset_pane_widths", C, Adds, r#"{"tab":"chat"}"#).idempotent()
             .expect(&["default widths"]),
         c("keep_loaded", C, Adds, "{}").idempotent().expect(&["Chat"]),

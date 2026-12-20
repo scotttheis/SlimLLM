@@ -15,7 +15,7 @@ pub use args::{
     render_presets,
 };
 pub use models::{
-    ModelEntry, NestedModel, RouterClient, chat_models, find_model_file, nested_models,
-    scan_models_dir,
+    ModelEntry, NestedModel, RouterClient, chat_models, find_model_file, find_model_file_where,
+    nested_models, scan_models_dir,
 };
 pub use supervisor::{EngineStatus, EngineSupervisor, SupervisorOptions, local_base_url};

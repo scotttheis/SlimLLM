@@ -35,10 +35,6 @@ fn tabs_are_dropdowns() {
     assert!(ctx.read_response(tab_id(RibbonTab::View)).is_some());
     assert!(ctx.read_response(tab_id(RibbonTab::Help)).is_some());
     assert!(
-        ctx.read_response(tab_id(RibbonTab::Mcp)).is_none(),
-        "no servers"
-    );
-    assert!(
         ctx.read_response(button_id("About")).is_none(),
         "menu closed"
     );
@@ -56,30 +52,6 @@ fn tabs_are_dropdowns() {
     assert_eq!(state.ribbon.help, Some(HelpPage::About));
     frame(&ctx, &mut state, crate::view::tests::key(egui::Key::Escape));
     assert_eq!(state.ribbon.help, None);
-}
-
-#[test]
-fn the_mcp_tab_opens_the_old_windows() {
-    let ctx = egui::Context::default();
-    let mut state = state();
-    state.tools.configured = true;
-    state.tools.started = true;
-    click(&ctx, &mut state, tab_id(RibbonTab::Mcp));
-    // Servers and tools: the same as the old MCP button (window + refresh).
-    let actions = click(&ctx, &mut state, button_id("Servers and tools"));
-    assert!(state.tools.window);
-    assert!(
-        actions.iter().any(|a| matches!(a, Action::FetchMcp)),
-        "{actions:?}"
-    );
-    state.tools.window = false;
-    click(&ctx, &mut state, tab_id(RibbonTab::Mcp));
-    click(&ctx, &mut state, button_id("Attach resource"));
-    assert!(state.pick.is_some(), "resource picker opened");
-    state.pick = None;
-    click(&ctx, &mut state, tab_id(RibbonTab::Mcp));
-    click(&ctx, &mut state, button_id("Insert prompt"));
-    assert!(state.pick.is_some(), "prompt picker opened");
 }
 
 #[cfg(not(feature = "audio"))]
