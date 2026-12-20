@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use crate::state::GuiState;
 #[cfg(feature = "audio")]
 use crate::state::Tool;
+pub use slimllm_core::app_info::KEYS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RibbonTab {
@@ -31,21 +32,6 @@ pub enum HelpPage {
     Keys,
     About,
 }
-
-/// Every key the window reacts to: (key, where, what). One table, shown by Help > Keyboard.
-pub const KEYS: &[(&str, &str, &str)] = &[
-    ("Enter / Ctrl+Enter", "input box", "send"),
-    ("Shift+Enter", "input box", "new line"),
-    ("Esc", "while answering", "stop the answer"),
-    ("Esc", "in a dialog", "Deny / Refuse / Cancel"),
-    ("Esc", "ribbon open, nothing else", "close the ribbon"),
-    (
-        "Tab, Shift+Tab",
-        "anywhere",
-        "move between buttons and fields",
-    ),
-    ("Enter, Space", "on a button", "press it"),
-];
 
 #[derive(Debug, Default)]
 pub struct Ribbon {

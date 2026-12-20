@@ -6,32 +6,14 @@ pub(crate) fn open_page(url: &str) -> Result<(), String> {
     if !allowed(url) {
         return Err("Only Hugging Face and GitHub pages are opened.".into());
     }
-    #[cfg(windows)]
-    let mut command = {
-        use std::os::windows::process::CommandExt as _;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let mut command = std::process::Command::new("rundll32");
-        command
-            .args(["url.dll,FileProtocolHandler", url])
-            .creation_flags(CREATE_NO_WINDOW);
-        command
-    };
-    #[cfg(not(windows))]
-    let mut command = {
-        let mut command = std::process::Command::new("xdg-open");
-        command.arg(url);
-        command
-    };
-    command
-        .spawn()
-        .map(drop)
+    slimllm_core::app_info::open_in_browser(url)
         .map_err(|error| format!("Could not open the browser: {error}"))
 }
 
 fn allowed(url: &str) -> bool {
     url.starts_with("https://huggingface.co/")
         || url.starts_with("https://github.com/")
-        || url == crate::view_about::SUPPORT_URL
+        || url == slimllm_core::app_info::SUPPORT_URL
 }
 
 #[cfg(test)]

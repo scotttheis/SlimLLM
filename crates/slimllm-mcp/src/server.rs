@@ -131,6 +131,7 @@ impl SlimServer {
             + Self::keep_loaded_router()
             + Self::updates_router()
             + Self::panes_router()
+            + Self::window_router()
             + Self::chat_tools_router()
             + Self::engine_router();
         if audio.is_some() {
@@ -203,6 +204,7 @@ impl SlimServer {
             + Self::keep_loaded_router()
             + Self::updates_router()
             + Self::panes_router()
+            + Self::window_router()
             + Self::chat_tools_router()
             + Self::engine_router();
         if images.is_some() && ctx.config.images.enabled {

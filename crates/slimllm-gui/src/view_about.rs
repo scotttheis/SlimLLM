@@ -7,17 +7,15 @@ use std::sync::{Arc, OnceLock};
 
 use eframe::egui::{self, Button, Color32, Id, RichText, Sense, vec2};
 
+use slimllm_core::app_info::{
+    GITHUB_URL, LICENSE_TEXT, NOTICES_TEXT, REPORT_URL, SUPPORT_URL, VERSION, build_date, info_text,
+};
+
 use crate::hub_state::HubAction;
 use crate::state::{Action, GuiState};
 use crate::theme;
 use crate::view_dialog::modal;
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-const GITHUB_URL: &str = "https://github.com/scotttheis/SlimLLM";
-const REPORT_URL: &str = "https://github.com/scotttheis/SlimLLM/issues/new?template=bug_report.yml";
-pub(crate) const SUPPORT_URL: &str = "https://ko-fi.com/scotttheis";
-const LICENSE_TEXT: &str = include_str!("../../../LICENSE");
-const NOTICES_TEXT: &str = include_str!("../../../THIRD_PARTY_NOTICES.md");
 const WIDTH: f32 = 340.0;
 const BUTTON_WIDTH: f32 = 156.0;
 const BUTTON_HEIGHT: f32 = 30.0;
@@ -259,132 +257,12 @@ fn text_page(ui: &mut egui::Ui, about: &mut AboutState, title: &str, text: &str)
     }
 }
 
-/// The text Copy info puts on the clipboard. No folder paths: they hold the user's name.
-fn info_text(gpu: Option<&str>) -> String {
-    let mut text = format!("SlimLLM {VERSION}\nOS: {}", os_name());
-    if let Some(gpu) = gpu.filter(|g| !g.is_empty()) {
-        text.push_str(&format!("\nGPU: {gpu}"));
-    }
-    if let Ok(threads) = std::thread::available_parallelism() {
-        text.push_str(&format!("\nCPU threads: {threads}"));
-    }
-    if let Some(built) = build_date() {
-        text.push_str(&format!("\nBuilt: {built}"));
-    }
-    text
-}
-
-/// A command's output, without a console window.
-fn quiet_output(program: &str, args: &[&str]) -> Option<String> {
-    let mut command = std::process::Command::new(program);
-    command.args(args);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    let output = command.output().ok().filter(|o| o.status.success())?;
-    Some(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-/// Such as "Windows 10 (build 19045)".
-fn os_name() -> String {
-    if cfg!(windows)
-        && let Some(build) = quiet_output("cmd", &["/c", "ver"]).and_then(|v| windows_build(&v))
-    {
-        let name = if build >= 22_000 { 11 } else { 10 };
-        return format!("Windows {name} (build {build})");
-    }
-    std::env::consts::OS.to_owned()
-}
-
-/// The build number in `ver`'s "[Version 10.0.19045.1234]".
-fn windows_build(ver: &str) -> Option<u32> {
-    ver.split_once("10.0.")?
-        .1
-        .split(['.', ']'])
-        .next()?
-        .parse()
-        .ok()
-}
-
-/// Asks `nvidia-smi` in the background, so the window never waits for it.
+/// Asks for the graphics card in the background, so the window never waits for it.
 fn read_gpu() -> Arc<OnceLock<String>> {
     let slot = Arc::new(OnceLock::new());
     let filled = Arc::clone(&slot);
     std::thread::spawn(move || {
-        let line = quiet_output(
-            "nvidia-smi",
-            &[
-                "--query-gpu=name,memory.total,driver_version",
-                "--format=csv,noheader,nounits",
-            ],
-        );
-        let _ = filled.set(line.as_deref().and_then(gpu_line).unwrap_or_default());
+        let _ = filled.set(slimllm_core::app_info::gpu());
     });
     slot
-}
-
-/// "name, MiB, driver" as "name, 24 GB, driver 576.57".
-fn gpu_line(csv: &str) -> Option<String> {
-    let mut parts = csv.lines().next()?.split(',').map(str::trim);
-    let (name, mib, driver) = (parts.next()?, parts.next()?, parts.next()?);
-    let gb = (mib.parse::<u32>().ok()? + 512) / 1024;
-    Some(format!("{name}, {gb} GB, driver {driver}"))
-}
-
-/// The date the running program file was made, such as "Dec 20, 2026".
-fn build_date() -> Option<String> {
-    let modified = std::env::current_exe()
-        .ok()?
-        .metadata()
-        .ok()?
-        .modified()
-        .ok()?;
-    let seconds = modified
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_secs();
-    Some(calendar_date(seconds / 86_400))
-}
-
-/// Days since 1970-01-01 as "Mon D, YYYY" (Howard Hinnant's civil date).
-fn calendar_date(days: u64) -> String {
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    let z = days + 719_468;
-    let era = z / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + u64::from(month <= 2);
-    let name = MONTHS
-        .get(usize::try_from(month - 1).unwrap_or(0))
-        .copied()
-        .unwrap_or("Jan");
-    format!("{name} {day}, {year}")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{calendar_date, gpu_line, windows_build};
-
-    #[test]
-    fn details_are_read_and_written_plainly() {
-        assert_eq!(calendar_date(0), "Jan 1, 1970");
-        assert_eq!(calendar_date(11_016), "Feb 29, 2000");
-        assert_eq!(
-            windows_build("Microsoft Windows [Version 10.0.19045.1]"),
-            Some(19045)
-        );
-        assert_eq!(
-            gpu_line("NVIDIA GeForce RTX 3090, 24576, 576.57\n").as_deref(),
-            Some("NVIDIA GeForce RTX 3090, 24 GB, driver 576.57")
-        );
-    }
 }

@@ -187,7 +187,9 @@ async fn http_mode_on_loopback_and_with_keys() {
     let tools = client.list_all_tools().await.unwrap();
     assert_eq!(
         tools.len(),
-        offered_without_voice() - slimllm_mcp::server::ENGINE_CONTROL_TOOLS.len()
+        // Over HTTP also without the window tools only the person here may use: open_link,
+        // window_voice, answer_popup and set_install_folder.
+        offered_without_voice() - slimllm_mcp::server::ENGINE_CONTROL_TOOLS.len() - 4
     );
     client.cancel().await.unwrap();
 

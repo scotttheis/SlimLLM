@@ -48,6 +48,7 @@ mod server_updates;
 mod server_voice;
 #[cfg(feature = "voice")]
 mod server_voice_work;
+mod server_window;
 #[cfg(feature = "voice")]
 pub use server_voice::{EncoderFactory, VoiceToolOptions, real_voice_options};
 pub mod toolloop;

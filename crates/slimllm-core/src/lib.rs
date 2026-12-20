@@ -1,5 +1,6 @@
 //! Shared core types and services for the SlimLLM workspace.
 
+pub mod app_info;
 pub mod audio_config;
 pub mod chat;
 pub mod chat_tools;
@@ -32,6 +33,7 @@ pub mod spell;
 mod spell_affix;
 pub mod updates;
 pub mod voice_config;
+pub mod window;
 
 pub use error::{Error, Result};
 pub mod models_config;

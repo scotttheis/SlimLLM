@@ -1,6 +1,7 @@
 //! The Audio Help page shown from the Audio ribbon.
 
 use eframe::egui::{self, Sense};
+use slimllm_core::app_info::{AUDIO_KEYS, AUDIO_STEPS};
 
 pub(crate) fn help_item_id(label: &str) -> egui::Id {
     egui::Id::unique(("audio-help-item", label))
@@ -12,37 +13,15 @@ pub(crate) fn show(ui: &mut egui::Ui) {
     ui.columns(2, |columns| {
         columns[0].vertical(|ui| {
             ui.label(crate::theme::strong("Quick start"));
-            tutorial_step(
-                ui,
-                "Open a book",
-                "Use Open Text / EPUB or Paste Text on the left, or Tools to open a saved book.",
-            );
-            tutorial_step(
-                ui,
-                "Add narrators",
-                "Choose a loaded-engine preset, a WAV clip of at least 3 seconds, or a converted voice prompt.",
-            );
-            tutorial_step(
-                ui,
-                "Assign a narrator",
-                "Click any part of a line's row other than a button or narrator dropdown to select it, then click a narrator in the right-hand list or use its narrator menu. Ctrl-click selects lines and Shift-click selects a range.",
-            );
-            tutorial_step(
-                ui,
-                "Generate",
-                "Load a model on the right, then press Generate All or Generate Selected Line.",
-            );
-            tutorial_step(
-                ui,
-                "Export",
-                "Pick MP3 or M4B at the bottom left and press Export Audiobook.",
-            );
+            for (title, detail) in AUDIO_STEPS {
+                tutorial_step(ui, title, detail);
+            }
         });
         columns[1].vertical(|ui| {
             ui.label(crate::theme::strong("Keys and selection"));
-            shortcut(ui, "Ctrl+S", "Save the current working book.");
-            shortcut(ui, "Ctrl-click", "Select or deselect one line.");
-            shortcut(ui, "Shift-click", "Select a range of lines.");
+            for (key, detail) in AUDIO_KEYS {
+                shortcut(ui, key, detail);
+            }
         });
     });
 }

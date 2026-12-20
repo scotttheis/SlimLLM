@@ -113,17 +113,34 @@ pub fn apply_view(
     change: &slimllm_core::panes::ViewChange,
     state: &mut GuiState,
     ctx: &egui::Context,
-) {
+) -> Vec<crate::state::Action> {
+    let mut actions = Vec::new();
     state.show_chats = change.show_chats.unwrap_or(state.show_chats);
     state.show_side = change.show_side.unwrap_or(state.show_side);
+    if let Some(tab) = &change.tab {
+        state.select_tool(Tool::from_preference(tab));
+    }
+    state.internet = change.internet.unwrap_or(state.internet);
+    #[cfg(feature = "audio")]
+    if let Some(ask) = change.ask_before_unloading {
+        state.audio.confirm_unload = ask;
+    }
+    state.ribbon.tools_open = change.tool_calls_open.or(state.ribbon.tools_open);
+    if let Some(id) = &change.open_chat {
+        state.select_tool(Tool::Chat);
+        actions.push(crate::state::Action::Chats(
+            crate::chats::ChatsAction::Open(id.clone()),
+        ));
+    }
     let theme = match change.theme.as_deref() {
         Some("light") => egui::ThemePreference::Light,
         Some("dark") => egui::ThemePreference::Dark,
         Some("system") => egui::ThemePreference::System,
-        _ => return,
+        _ => return actions,
     };
     ctx.set_theme(theme);
     crate::theme::apply_preference(ctx);
+    actions
 }
 
 fn theme_name(preference: egui::ThemePreference) -> &'static str {

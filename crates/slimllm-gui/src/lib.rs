@@ -158,6 +158,7 @@ mod view_widgets;
 pub mod voice_backend;
 #[cfg(feature = "voice")]
 pub mod voice_state;
+mod window_link;
 
 use std::path::PathBuf;
 use std::sync::Arc;

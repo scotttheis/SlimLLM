@@ -79,6 +79,16 @@ pub struct ViewChange {
     pub show_chats: Option<bool>,
     /// The panel on the right.
     pub show_side: Option<bool>,
+    /// `chat`, `audio` or `images`.
+    pub tab: Option<String>,
+    /// The Internet switch under Chat's box.
+    pub internet: Option<bool>,
+    /// Audio asks before unloading the chat model.
+    pub ask_before_unloading: Option<bool>,
+    /// Expand (`true`) or collapse every tool call in the open window; not saved.
+    pub tool_calls_open: Option<bool>,
+    /// Open this saved chat in the open window; not saved.
+    pub open_chat: Option<String>,
 }
 
 impl ViewChange {
@@ -88,6 +98,11 @@ impl ViewChange {
             theme: newer.theme.clone().or(self.theme),
             show_chats: newer.show_chats.or(self.show_chats),
             show_side: newer.show_side.or(self.show_side),
+            tab: newer.tab.clone().or(self.tab),
+            internet: newer.internet.or(self.internet),
+            ask_before_unloading: newer.ask_before_unloading.or(self.ask_before_unloading),
+            tool_calls_open: newer.tool_calls_open.or(self.tool_calls_open),
+            open_chat: newer.open_chat.clone().or(self.open_chat),
         }
     }
 }
@@ -113,6 +128,17 @@ pub fn view(data_dir: &Path) -> std::io::Result<ViewChange> {
         theme: Some(theme.unwrap_or("system").to_owned()),
         show_chats: Some(flag("show_chats")),
         show_side: Some(flag("show_side")),
+        tab: Some(
+            saved
+                .get("tool")
+                .and_then(Value::as_str)
+                .unwrap_or("chat")
+                .to_owned(),
+        ),
+        internet: Some(saved.get("internet").and_then(Value::as_bool) == Some(true)),
+        ask_before_unloading: saved.get("audio_confirm_unload").and_then(Value::as_bool),
+        tool_calls_open: None,
+        open_chat: None,
     })
 }
 
@@ -134,6 +160,15 @@ pub fn change_view(data_dir: &Path, change: &ViewChange) -> std::io::Result<View
     if let Some(show) = change.show_side {
         map.insert("show_side".into(), show.into());
     }
+    if let Some(tab) = &change.tab {
+        map.insert("tool".into(), tab.clone().into());
+    }
+    if let Some(on) = change.internet {
+        map.insert("internet".into(), on.into());
+    }
+    if let Some(ask) = change.ask_before_unloading {
+        map.insert("audio_confirm_unload".into(), ask.into());
+    }
     std::fs::write(
         data_dir.join(SETTINGS),
         serde_json::to_string_pretty(&saved)?,
@@ -145,6 +180,11 @@ pub fn change_view(data_dir: &Path, change: &ViewChange) -> std::io::Result<View
         .unwrap_or_default();
     std::fs::write(request, serde_json::to_string(&pending.then(change))?)?;
     view(data_dir)
+}
+
+/// Whether the window has a view change to pick up.
+pub fn has_view_request(data_dir: &Path) -> bool {
+    data_dir.join(VIEW_REQUEST).exists()
 }
 
 /// The change asked for since the last call, reported once.
