@@ -290,6 +290,21 @@ impl GuiState {
         waiting || self.model_status.as_deref() == Some("loading")
     }
 
+    /// A remembered choice that differs from the engine's name only in capitals is that
+    /// model: the engine only answers to its own spelling.
+    fn adopt_listed_spelling(&mut self) {
+        let Some(chosen) = &self.settings.model else {
+            return;
+        };
+        let models = &self.model_list.models;
+        if models.iter().any(|m| &m.id == chosen) {
+            return;
+        }
+        if let Some(listed) = models.iter().find(|m| m.id.eq_ignore_ascii_case(chosen)) {
+            self.settings.model = Some(listed.id.clone());
+        }
+    }
+
     pub(crate) fn on_models(&mut self, result: std::result::Result<Vec<ModelEntry>, String>) {
         self.model_list.fetching = false;
         self.model_list.background = false;
@@ -297,6 +312,7 @@ impl GuiState {
             Ok(models) => {
                 self.model_list.models = models;
                 self.model_list.error = None;
+                self.adopt_listed_spelling();
                 let selected_status = self.listed_status();
                 if selected_status.as_deref() == Some("loaded") {
                     self.model_list.keep_selection = false;

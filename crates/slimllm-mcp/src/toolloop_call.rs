@@ -56,9 +56,20 @@ impl ToolLoop<'_> {
                 Err(error) => (format!("Error: {error}"), true, started.elapsed()),
             };
         }
+        if self.manager.is_lazy() && apps::is_lookup(&call.name) {
+            events(LoopEvent::CallStarted(call.clone()));
+            let started = Instant::now();
+            let off = |name: &str| self.switched_off(name);
+            return match apps::look_up(self.manager, &call.name, &arguments, off).await {
+                Ok(text) => (text, false, started.elapsed()),
+                Err(error) => (format!("Error: {error}"), true, started.elapsed()),
+            };
+        }
         // A tool switched off for this chat is refused even if the model names it anyway
         // (from an earlier turn or made up); it never reaches approval or the server.
-        if self.enabled.is_some_and(|on| !on.contains(&call.name)) {
+        if self.switched_off(&call.name)
+            || (!self.manager.is_lazy() && self.enabled.is_some_and(|on| !on.contains(&call.name)))
+        {
             return (
                 format!(
                     "Error: the tool '{}' is switched off for this chat.",
@@ -75,6 +86,11 @@ impl ToolLoop<'_> {
                 Duration::ZERO,
             );
         };
+        if self.manager.is_lazy()
+            && let Err(error) = self.manager.ensure_started(&entry.name).await
+        {
+            return (format!("Error: {error}"), true, Duration::ZERO);
+        }
         let allowed = entry.auto_approved(&tool) || approvals.always.contains(&call.name) || {
             match approver.approve(call).await {
                 Approval::Once => true,

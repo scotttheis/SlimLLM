@@ -1,6 +1,6 @@
 use eframe::egui;
 
-use super::{attach_id, folder_id, halves, input_id, send_id, side_id, warning_id};
+use super::{attach_id, folder_id, halves, input_id, send_id, warning_id};
 use crate::image_menu::{menu_item_id, status_id, tools_id};
 use crate::image_state::ImageAction;
 use crate::state::{Action, GuiState, Tool};
@@ -96,7 +96,7 @@ fn image_view_three_attachments_disable_attach() {
 }
 
 #[test]
-fn image_view_folder_sits_left_of_the_side_toggle_and_asks_to_open_it() {
+fn image_view_folder_sits_in_the_left_bar_and_asks_to_open_it() {
     let ctx = egui::Context::default();
     let mut state = images();
     state.image.output = Some("pictures".into());
@@ -107,9 +107,9 @@ fn image_view_folder_sits_left_of_the_side_toggle_and_asks_to_open_it() {
             .any(|a| matches!(a, Action::Image(ImageAction::OpenFolder)))
     );
     let rect = |id| ctx.read_response(id).expect("widget is drawn").rect;
-    let (folder, side) = (rect(folder_id()), rect(side_id()));
-    assert!(folder.max.x <= side.min.x, "{folder:?} {side:?}");
-    assert!(side.min.x - folder.max.x < 16.0, "{folder:?} {side:?}");
+    let (folder, clear) = (rect(folder_id()), rect(crate::image_list::clear_id()));
+    assert!(folder.max.x <= clear.min.x, "{folder:?} {clear:?}");
+    assert!((folder.center().y - clear.center().y).abs() < 1.0);
 }
 
 #[cfg(feature = "audio")]
@@ -247,9 +247,10 @@ fn image_view_status_never_overlaps_the_folder_button() {
             frame(&ctx, &mut state, sized(width, 800.0));
         }
         let rect = |id| ctx.read_response(id).expect("widget is drawn").rect;
-        let (status, folder, tools) = (rect(status_id()), rect(folder_id()), rect(tools_id()));
-        let case = format!("{width} {side:?} {shown}: {status:?} {folder:?}");
-        assert!(status.max.x <= folder.min.x - 11.5, "{case}");
+        let toggle = crate::view_widgets::side_toggle_id();
+        let (status, toggle, tools) = (rect(status_id()), rect(toggle), rect(tools_id()));
+        let case = format!("{width} {side:?} {shown}: {status:?} {toggle:?}");
+        assert!(status.max.x <= toggle.min.x - 11.5, "{case}");
         assert!(status.min.x >= tools.max.x, "{case}");
         // With room for it, the status ends where the center pane does.
         if width > 1000.0 && shown && side.is_none() {

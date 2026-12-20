@@ -40,7 +40,7 @@ use tokio::task::JoinHandle;
 
 use crate::app::{Action, App, ChatsAction, Outgoing, Reply, Role};
 
-pub use crate::full_access::FullAccess;
+pub use crate::full_access::{FullAccess, Instructions};
 pub use crate::mcp_tasks::McpOptions;
 use crate::mcp_tasks::ReplySender;
 
@@ -128,6 +128,11 @@ async fn event_loop(
             client.clone(),
             app.settings.clone(),
             full.clone(),
+            mcp.entries
+                .iter()
+                .filter(|e| e.enabled)
+                .map(|e| e.name.clone())
+                .collect(),
             tx.clone(),
         );
     }

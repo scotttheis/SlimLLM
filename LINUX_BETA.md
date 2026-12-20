@@ -9,10 +9,19 @@ Linux computer, follow these steps** and explain things to the owner in plain wo
    as used on Windows) even on a computer with no NVIDIA card. Install the toolkit only, not a
    graphics driver, on a computer without the card. It is large: check free disk space first.
 2. Install Rust (rustup), a C/C++ compiler the toolkit supports, and whatever system packages
-   the build asks for. Ask the owner before anything that needs `sudo`.
+   the build asks for. Ask the owner before anything that needs `sudo`. On Ubuntu 24.04
+   (tried on Pop!_OS 24.04) this worked, with GCC 13.3 as the C/C++ compiler:
+   `sudo apt install build-essential cmake pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libudev-dev`.
+   `scripts/check.sh` also needs `cargo-nextest` (`cargo install cargo-nextest` if it is not
+   already installed).
 3. `.cargo/config.toml` holds Windows paths. Do not edit it. Set the variables yourself before
    any cargo command, for example:
-   `export CUDA_PATH=/usr/local/cuda-12.6 NVCC_CCBIN="$(command -v g++)"`
+   `export CUDA_PATH=/usr/local/cuda-12.6 NVCC_CCBIN="$(command -v g++)"`. On a computer with
+   no NVIDIA card there is no `nvidia-smi`, so candle's kernel build cannot detect the card
+   and fails with `ComputeCapDetectionFailed`. Set `CUDA_COMPUTE_CAP` to the compute
+   capability of the card the binary will run on (for example `86` for the RTX 3090 used on
+   Windows): `export CUDA_COMPUTE_CAP=86`. Do not set it on a computer that has its own card:
+   detection is right there, and a wrong value compiles kernels for the wrong card.
 
 ## Fix and send back
 
@@ -22,6 +31,15 @@ Linux computer, follow these steps** and explain things to the owner in plain wo
 2. Build (`cargo build --release -p slimllm-cli`) and run `bash scripts/check.sh`. Then open the
    window (`target/release/slimllm gui`) and ask the owner to try the menus and settings.
 3. Without an NVIDIA card, chat, voice, audio and pictures cannot be tested. Say so plainly.
+   On Linux the program also links `libcuda.so.1` directly (candle/cudarc dynamic-linking,
+   and ELF has no delay-load like the Windows build), so on a toolkit-only computer with no
+   driver the loader stops it before `main`: even `--help`, `doctor` and `gui` cannot open.
+   For local testing on such a computer only, point the loader at the toolkit stub (its CUDA
+   calls fail with `CUDA_ERROR_STUB_LIBRARY`):
+   `mkdir -p ~/.local/lib/slimllm-stub && ln -s /usr/local/cuda-12.6/targets/x86_64-linux/lib/stubs/libcuda.so ~/.local/lib/slimllm-stub/libcuda.so.1`,
+   then run with `LD_LIBRARY_PATH="$HOME/.local/lib/slimllm-stub"`. The window, menus,
+   settings and `doctor` then work; anything that needs the GPU still cannot be tested.
+   Loading the driver library at runtime on Linux, like the Windows delay-load, is still TODO.
 4. This repository is **public**. Commit no personal or work information: no names, emails,
    computer names, folder paths, addresses, tokens or logs. Use the repository owner's GitHub
    `noreply` address as the commit email.

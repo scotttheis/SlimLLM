@@ -93,6 +93,7 @@ impl SlimServer {
             .into_iter()
             .map(|server| {
                 let status = match server.status {
+                    ServerStatus::Idle => "starts when needed".to_owned(),
                     ServerStatus::Disabled => "disabled".to_owned(),
                     ServerStatus::Starting => "starting".to_owned(),
                     ServerStatus::Ready => "ready".to_owned(),

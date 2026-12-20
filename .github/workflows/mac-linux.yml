@@ -1,0 +1,79 @@
+# Builds and tests the Mac and Linux versions on GitHub's machines, which have no graphics card
+# we can use: it shows that the code compiles, passes its tests and packages, not that models run.
+name: Mac and Linux
+on:
+  push:
+    branches: [mac-changes, linux-changes]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Outside the home folder: release.sh refuses a program that names it.
+  CARGO_HOME: /tmp/cargo-home
+  CARGO_TARGET_DIR: /tmp/target
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt
+      - name: Code checks
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: cargo test --workspace --no-fail-fast -- --test-threads=2
+      - name: Package
+        if: ${{ !cancelled() }}
+        run: bash scripts/release.sh && bash scripts/package-mac.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: slimllm-mac
+          path: dist/*.dmg
+          if-no-files-found: ignore
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CUDA_PATH: /usr/local/cuda-12.6
+      NVCC_CCBIN: /usr/bin/g++
+      # No card on the build machine to detect; 86 is the RTX 3090.
+      CUDA_COMPUTE_CAP: "86"
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries and CUDA
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q cmake pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libudev-dev
+          curl -fsSL -o /tmp/cuda-keyring.deb https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i /tmp/cuda-keyring.deb
+          echo 'deb [signed-by=/usr/share/keyrings/cuda-archive-keyring.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/ /' | sudo tee /etc/apt/sources.list.d/cuda.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q cuda-nvcc-12-6 cuda-libraries-dev-12-6 cuda-driver-dev-12-6
+      - name: Stand-in for the graphics driver
+        run: |
+          mkdir -p /tmp/cuda-stub
+          ln -s "$(find /usr/local/cuda-12.6 -path '*stubs*' -name libcuda.so | head -1)" /tmp/cuda-stub/libcuda.so.1
+          echo "LD_LIBRARY_PATH=/tmp/cuda-stub" >> "$GITHUB_ENV"
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt
+      - name: Code checks
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: cargo test --workspace --no-fail-fast -- --test-threads=2
+      - name: Package
+        if: ${{ !cancelled() }}
+        run: bash scripts/release.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: slimllm-linux
+          path: dist/*.tar.gz
+          if-no-files-found: ignore

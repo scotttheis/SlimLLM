@@ -217,7 +217,7 @@ async fn reject_origin(request: Request, next: Next) -> Response {
 }
 
 /// Tools that only the person at this computer may use; refused and not listed over HTTP.
-pub(crate) const LOCAL_ONLY_TOOLS: [&str; 1] = ["open_cli"];
+pub(crate) const LOCAL_ONLY_TOOLS: [&str; 2] = ["open_cli", "set_chat_tools"];
 
 /// Never for a remote key, whatever its grant: a key that could make keys could name a new
 /// one after a key with a bigger grant, or revoke the others (14.3).

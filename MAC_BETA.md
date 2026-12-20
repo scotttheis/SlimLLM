@@ -29,3 +29,19 @@ Only when the owner asks for it.
 4. If something fails, fix it on the `mac-changes` branch (rules above) and stop.
 5. When the owner says it works, add the file to the existing release, and nothing else:
    `gh release upload v<version> dist/slimllm-<version>-macos.dmg -R scotttheis/SlimLLM`
+
+## Where 1.0.5 stands (2026-12-20)
+
+The `mac-changes` branch holds 1.0.5 plus Mac and Linux fixes, made on Windows and not yet tried
+on a real Mac. Start with `git switch mac-changes && git pull`, not from `main`.
+
+GitHub builds and tests each push (the "Mac and Linux" workflow, under Actions). Its Mac run
+leaves a `slimllm-mac` download with the `.dmg`. Those machines have no usable graphics card,
+so please try by hand:
+
+- Help, About: the macOS version and the chip with its memory are shown, and every link opens.
+- The button and the MCP `open_cli` tool that open the terminal chat: a Terminal window opens
+  (macOS asks once to allow it).
+- New in 1.0.5: the `.MD` and Assistant buttons, Clear history, the side bar icon at the top
+  right, and the Folder button in Images.
+- One chat, one picture, one audio export.

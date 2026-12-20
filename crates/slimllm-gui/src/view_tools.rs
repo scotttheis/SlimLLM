@@ -1,11 +1,10 @@
-//! MCP views (task 8.7): the approval dialog, the MCP window with per-chat tool switches,
-//! and tool-call blocks in the chat. Tool output is untrusted data and is only shown.
+//! The approval dialog, the Internet switch and tool-call blocks in the chat. Tool output is
+//! untrusted data and is only shown.
 
 use eframe::egui::{self, RichText, ScrollArea};
-use slimllm_mcp::client::ServerStatus;
 use slimllm_mcp::toolloop::Approval;
 
-use crate::state::{Action, GuiState, ToolBlock};
+use crate::state::{GuiState, ToolBlock};
 use crate::theme;
 
 /// The approval dialog: full arguments, Approve once / Always this chat / Deny. Closing it
@@ -66,82 +65,7 @@ pub fn approval_modal(ctx: &egui::Context, state: &mut GuiState) {
     }
 }
 
-/// The MCP window: servers with their status and errors, tools with on/off switches for
-/// this chat.
-pub fn mcp_window(ctx: &egui::Context, state: &mut GuiState) {
-    if !state.tools.window {
-        return;
-    }
-    let mut open = true;
-    crate::view_dialog::window(
-        ctx,
-        "MCP servers and tools",
-        &mut open,
-        |window| window.default_width(480.0),
-        |ui| {
-            if !state.tools.configured {
-                ui.label("No [[mcp]] servers are configured (see docs/MCP.md).");
-                return;
-            }
-            if !state.tools.started {
-                ui.horizontal(|ui| {
-                    ui.add(egui::Spinner::new().color(theme::colors(ui).accent));
-                    ui.label("Starting servers...");
-                });
-            }
-            ui.label("Switched-off tools are not offered to the model in this chat.");
-            ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-                let servers = state.tools.servers.clone();
-                for server in &servers {
-                    ui.separator();
-                    let (status, color) = match &server.status {
-                        ServerStatus::Ready => ("ready".to_owned(), theme::colors(ui).ok),
-                        ServerStatus::Starting => ("starting".to_owned(), theme::colors(ui).muted),
-                        ServerStatus::Disabled => ("disabled".to_owned(), theme::colors(ui).muted),
-                        ServerStatus::Failed(error) => {
-                            (format!("failed: {error}"), theme::colors(ui).danger)
-                        }
-                    };
-                    ui.horizontal(|ui| {
-                        ui.label(crate::theme::strong(&server.name));
-                        ui.label(RichText::new(status).color(color));
-                        if server.restarts > 0 {
-                            ui.label(format!("(restarted {}x)", server.restarts));
-                        }
-                    });
-                    if server.status != ServerStatus::Ready {
-                        continue;
-                    }
-                    for tool in &server.tools {
-                        let name = format!("{}__{}", server.name, tool.name);
-                        let mut on = !state.tools.disabled.contains(&name);
-                        let description = tool.description.as_deref().unwrap_or("");
-                        if ui
-                            .checkbox(&mut on, tool.name.as_ref() as &str)
-                            .on_hover_text(description)
-                            .changed()
-                        {
-                            state.tools.toggle(&name);
-                        }
-                    }
-                }
-            });
-        },
-    );
-    if !open {
-        state.tools.window = false;
-    }
-}
-
-/// The MCP button in the top bar; opening the window refreshes the server list.
-pub fn mcp_button(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
-    if ui.button(state.tools.summary()).clicked() {
-        state.tools.window = true;
-        actions.push(Action::FetchMcp);
-    }
-}
-
-/// The Internet switch, next to the MCP button: lit (accent colour) while on. Applies from
+/// The Internet switch, first under TOOLS: lit (accent colour) while on. Applies from
 /// the next message.
 pub(crate) fn internet_button_id() -> egui::Id {
     egui::Id::unique("slimllm-internet")
@@ -186,7 +110,8 @@ pub fn tool_block(ui: &mut egui::Ui, block: &ToolBlock, id: usize, open: Option<
     } else {
         theme::colors(ui).accent
     };
-    let header = RichText::new(format!("{} ({status}{time})", block.name)).color(color);
+    let title = crate::view_switches::call_title(&block.name, &block.arguments);
+    let header = RichText::new(format!("{title} ({status}{time})")).color(color);
     egui::CollapsingHeader::new(header)
         .id_salt(("tool-block", id))
         .open(open)

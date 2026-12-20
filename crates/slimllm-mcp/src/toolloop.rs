@@ -19,6 +19,7 @@ use slimllm_core::chat::{
 use slimllm_core::engine::RouterClient;
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use crate::apps;
 use crate::client::McpManager;
 use crate::computer::ComputerTools;
 use crate::context_fit;
@@ -48,6 +49,8 @@ fn search_withdrawn() -> String {
 
 /// Default `max_tool_rounds`.
 pub const DEFAULT_MAX_TOOL_ROUNDS: usize = 8;
+/// Rounds that only look up apps and tools are free up to this many in one answer.
+const FREE_LOOKUP_ROUNDS: usize = 12;
 
 const INTERNET_INSTRUCTIONS: &str = concat!(
     "Internet is enabled for this chat. For current or changing facts, including weather, ",
@@ -127,6 +130,9 @@ pub struct ToolLoop<'a> {
     pub max_tool_rounds: usize,
     /// Tools switched on for this chat (by namespaced name); `None` = all.
     pub enabled: Option<&'a HashSet<String>>,
+    /// Tools switched off for this chat. With apps started on demand the tool names are not
+    /// known up front, so this is how a switched-off tool stays off.
+    pub disabled: Option<&'a HashSet<String>>,
     /// The built-in internet tools, when the user switched the internet on. They are
     /// offered next to the MCP tools and run without asking (the user's choice).
     pub web: Option<&'a WebTools>,
@@ -273,14 +279,18 @@ impl ToolLoop<'_> {
         if self.web.is_some() {
             add_internet_instructions(&mut request);
         }
-        let mut tools: Vec<(String, Tool)> = self
-            .manager
-            .tools()
-            .await
-            .into_iter()
-            .filter(|(name, _)| self.enabled.is_none_or(|on| on.contains(name)))
-            .filter(|(name, _)| self.web.is_none() || !WebTools::handles(name))
-            .collect();
+        let mut tools: Vec<(String, Tool)> = if self.manager.is_lazy() {
+            apps::tools(&self.manager.app_names())
+        } else {
+            self.manager
+                .tools()
+                .await
+                .into_iter()
+                .filter(|(name, _)| self.enabled.is_none_or(|on| on.contains(name)))
+                .filter(|(name, _)| !self.switched_off(name))
+                .filter(|(name, _)| self.web.is_none() || !WebTools::handles(name))
+                .collect()
+        };
         if self.web.is_some() {
             tools.extend(WebTools::tools());
         }
@@ -312,6 +322,7 @@ impl ToolLoop<'_> {
         });
         let mut compacted = false;
         let mut tool_rounds = 0;
+        let mut lookup_rounds = 0;
         'rounds: loop {
             if let Some(receiver) = interjections.as_deref_mut()
                 && drain_interjections(receiver, &mut request, &mut outcome, turn_start, events)
@@ -470,11 +481,21 @@ impl ToolLoop<'_> {
                     continue 'rounds;
                 }
                 started_any = true;
-                let pending = PendingCall {
+                let mut pending = PendingCall {
                     id: call.id.clone(),
                     name: call.function.name.clone(),
                     arguments: call.function.arguments.clone(),
                 };
+                // `apps__use_tool` becomes the call it names, so approval, the switches and
+                // the screen all see the real tool.
+                if self.manager.is_lazy()
+                    && pending.name == apps::USE
+                    && let Ok(given) = parse_arguments(&pending.arguments)
+                    && let Ok((name, arguments)) = apps::target(&given)
+                {
+                    pending.name = name;
+                    pending.arguments = arguments;
+                }
                 let (text, is_error, elapsed) = match parse_arguments(&pending.arguments) {
                     Err(error) => {
                         malformed += 1;
@@ -535,8 +556,18 @@ impl ToolLoop<'_> {
                 request.messages.push(result.clone());
                 outcome.messages.push(result);
             }
-            tool_rounds += 1;
+            if calls.iter().all(|c| apps::is_lookup(&c.function.name))
+                && lookup_rounds < FREE_LOOKUP_ROUNDS
+            {
+                lookup_rounds += 1;
+            } else {
+                tool_rounds += 1;
+            }
         }
+    }
+
+    fn switched_off(&self, name: &str) -> bool {
+        self.disabled.is_some_and(|off| off.contains(name))
     }
 
     /// Summarizes the older work. A failure only shows a notice: the request then goes

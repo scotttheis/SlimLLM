@@ -92,6 +92,7 @@ pub fn draw_mcp(frame: &mut Frame, app: &App, selected: usize, area: Rect) {
                     ServerStatus::Ready => {
                         (format!("ready, {} tools", server.tools.len()), Color::Green)
                     }
+                    ServerStatus::Idle => ("starts when needed".to_owned(), Color::DarkGray),
                     ServerStatus::Starting => ("starting".to_owned(), Color::Yellow),
                     ServerStatus::Disabled => ("disabled in config".to_owned(), Color::DarkGray),
                     ServerStatus::Failed(why) => (format!("failed: {why}"), Color::Red),

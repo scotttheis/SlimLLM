@@ -257,3 +257,17 @@ fn find_model_file_gives_the_engine_id() {
     assert_eq!(id("deep.gguf").as_deref(), Some("deep"));
     assert_eq!(id("none.gguf"), None);
 }
+
+#[test]
+fn a_same_named_file_of_another_size_does_not_hide_the_right_one() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    for (folder, size) in [("Chat", 1), ("Vision", 2)] {
+        fs::create_dir_all(dir.join(folder)).unwrap();
+        fs::write(dir.join(folder).join("same.gguf"), vec![0; size]).unwrap();
+    }
+    let found = super::find_model_file_where(dir, "same.gguf", |p| {
+        fs::metadata(p).is_ok_and(|m| m.len() == 2)
+    });
+    assert_eq!(found.map(|(id, _)| id).as_deref(), Some("Vision"));
+}

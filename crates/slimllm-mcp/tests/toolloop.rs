@@ -99,6 +99,7 @@ async fn run(
         web: None,
         computer: None,
         picture: false,
+        disabled: None,
     };
     let mut events = Vec::new();
     let mut approvals = ChatApprovals::default();
@@ -290,6 +291,7 @@ async fn a_tool_switched_off_for_the_chat_is_refused() {
         web: None,
         computer: None,
         picture: false,
+        disabled: None,
     };
     let mut events = Vec::new();
     let outcome = tool_loop
@@ -326,6 +328,7 @@ async fn cancelling_stops_the_running_tool() {
         web: None,
         computer: None,
         picture: false,
+        disabled: None,
     };
     let request = ChatRequest {
         model: Some("mock-model".into()),
@@ -379,6 +382,7 @@ async fn full_access_tools_run_without_asking_and_only_when_switched_on() {
             web: None,
             computer: on.then_some(&computer),
             picture: false,
+            disabled: None,
         };
         let mut ask = approver(&[Approval::Deny]);
         tool_loop
@@ -421,6 +425,7 @@ async fn a_nearly_full_context_is_summarized_and_the_work_goes_on() {
             web: None,
             computer: None,
             picture: false,
+            disabled: None,
         };
         let outcome = tool_loop
             .run(
@@ -469,6 +474,7 @@ async fn an_unknown_context_size_is_read_during_the_turn() {
             web: None,
             computer: None,
             picture: false,
+            disabled: None,
         };
         let outcome = tool_loop
             .run_measuring(

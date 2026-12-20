@@ -175,6 +175,7 @@ impl Backend {
             Action::DrawPicture(prompt) => self.draw_picture(state, prompt),
             Action::DrawThis(ask) => self.draw_this(state, ask),
             Action::FetchModels => self.fetch_models(state),
+            Action::CheckForUpdates => self.check_for_update_now(),
             Action::InstallUpdate(offer) => self.install_update(offer),
             Action::PickModelsFolder => self.pick_models_folder(),
             Action::RefreshModels => self.refresh_models(state),
@@ -183,16 +184,10 @@ impl Backend {
             Action::RetryEngine => self.retry_engine(state),
             Action::Setup(action) => self.setup_action(state, action),
             Action::Hub(action) => self.hub_action(state, action),
-            Action::OpenCli(model) => self.open_cli(model),
+            Action::OpenCli(model, agents) => self.open_cli(model, agents),
+            Action::PickAgentsFile => self.pick_agents_file(state),
             Action::LoadModel(model) => self.load_model(state, model),
             Action::UnloadModel(model) => self.model_op(false, model),
-            Action::FetchMcp => self.fetch_mcp(),
-            Action::ReadResource { server, uri } => self.read_resource(state, server, uri),
-            Action::GetPrompt {
-                server,
-                name,
-                arguments,
-            } => self.get_prompt(state, server, name, arguments),
             Action::Chats(action) => self.chats_action(state, action),
             Action::SavePresets => {
                 let result = match &self.presets_path {
@@ -299,6 +294,16 @@ impl Backend {
         });
     }
 
+    /// Shows the file dialog off the window's thread.
+    fn pick_agents_file(&mut self, state: &GuiState) {
+        let tx = self.tx.clone();
+        let start = state.switches.work_dir.clone();
+        self.rt.spawn_blocking(move || {
+            let picked = crate::folder_dialog::pick_open_file(&start, &["md", "txt"]);
+            tx.send(0, Reply::AgentsFile(picked));
+        });
+    }
+
     fn chats_action(&mut self, state: &mut GuiState, action: ChatsAction) {
         // Save first so the list and a reopened chat show the latest state.
         self.save(state);
@@ -306,6 +311,7 @@ impl Backend {
             ChatsAction::List => Ok(()),
             ChatsAction::Open(id) => self.store.load(&id).map(|chat| state.open_chat(chat)),
             ChatsAction::Delete(id) => self.store.delete(&id),
+            ChatsAction::DeleteAll(ids) => ids.iter().try_for_each(|id| self.store.delete(id)),
             ChatsAction::Rename { id, title } => self.store.load(&id).and_then(|mut chat| {
                 chat.title = title;
                 self.store.save(&mut chat)

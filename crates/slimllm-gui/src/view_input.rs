@@ -217,9 +217,7 @@ fn input_box(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>)
             });
         });
     ui.interact(boxed.response.rect, input_frame_id(), egui::Sense::hover());
-    if state.tools.configured {
-        crate::view_attach::attach_row(ui, state);
-    }
+    if state.tools.configured {}
 }
 
 /// For chat models that do not use tools: asks for a picture prompt of the typed words.

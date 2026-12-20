@@ -2,6 +2,7 @@
 
 pub mod audio_config;
 pub mod chat;
+pub mod chat_tools;
 pub mod chats;
 pub mod cli_window;
 pub mod client;

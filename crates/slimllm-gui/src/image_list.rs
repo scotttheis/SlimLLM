@@ -6,6 +6,7 @@ use eframe::egui::{self, Button, Label, Popup, RichText, Sense, UiBuilder, vec2}
 
 use crate::image_cards::button;
 use crate::image_state::{Confirm, ConversationRow, Doomed, ImageAction, ImageState};
+use crate::image_view::folder_id;
 use crate::state::Action;
 use crate::theme;
 use crate::view_chats::{DOTS_SIZE, draw_dots, inline_frame};
@@ -53,7 +54,7 @@ pub(crate) fn conversation_list(
         }))
         .resizable(false)
         .show_separator_line(false)
-        .show(ui, |ui| clear_button(ui, image, actions));
+        .show(ui, |ui| list_tools(ui, image, actions));
     ui.add_space(theme::SP2);
     ui.horizontal(|ui| {
         ui.label(RichText::new("Pictures").strong());
@@ -83,8 +84,24 @@ pub(crate) fn conversation_list(
         });
 }
 
-fn clear_button(ui: &mut egui::Ui, image: &ImageState, actions: &mut Vec<Action>) {
+/// Folder at the left, Clear history at the right, on one line.
+fn list_tools(ui: &mut egui::Ui, image: &ImageState, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
+        let picked = image.output.is_some();
+        let folder =
+            button(ui, Button::new("Folder"), folder_id(), true).on_hover_text(if picked {
+                "Open the Output folder"
+            } else {
+                "Pick a folder where your pictures are copied"
+            });
+        if folder.clicked() {
+            let action = if picked {
+                ImageAction::OpenFolder
+            } else {
+                ImageAction::PickOutput
+            };
+            actions.push(Action::Image(action));
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let enabled = !image.conversations.is_empty();
             let response = button(ui, Button::new("Clear history"), clear_id(), enabled)

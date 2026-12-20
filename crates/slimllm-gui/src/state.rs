@@ -2,8 +2,6 @@
 //! (like the TUI's `App`). Views read it and call its methods; methods that need work in
 //! the background return an [`Action`] for the backend.
 
-use std::collections::HashSet;
-
 use slimllm_core::chat::{ChatRequest, StreamEvent, ToolCall, WireMessage};
 use slimllm_core::chats::{Chat, now};
 use slimllm_core::client::ClientSettings;
@@ -13,7 +11,6 @@ use slimllm_mcp::client::ServerView;
 use slimllm_mcp::toolloop::{Approval, ChatApprovals, LoopEvent, LoopOutcome, PendingCall};
 use tokio::sync::oneshot;
 
-use crate::attach::{AttachPicker, Attachment, DEFAULT_MAX_RESOURCE_KIB, attachment_block};
 use crate::chats::{ChatsAction, ChatsPanel};
 use crate::engine_state::{EngineEvent, EngineState};
 use crate::models::ModelList;
@@ -123,16 +120,12 @@ pub struct GuiState {
     pub vram: crate::vram_watch::VramWatch,
     /// The "CLI" button is offered.
     pub can_open_cli: bool,
+    /// The .MD and Assistant buttons.
+    pub switches: crate::chat_switches::ChatSwitches,
     /// What the last click on it did.
     pub cli_note: Option<std::result::Result<String, String>>,
     /// MCP servers, tool switches, approvals (task 8.7).
     pub tools: ToolsState,
-    /// Open resource or prompt picker.
-    pub pick: Option<AttachPicker>,
-    /// Resources attached to the next message.
-    pub attachments: Vec<Attachment>,
-    /// `[client] max_resource_kib`.
-    pub max_resource_kib: u64,
     /// Sampling and elicitation requests from MCP servers.
     pub server_requests: ServerRequests,
     /// The current chat's saved fields; its messages are built from `lines` when saving.
@@ -207,10 +200,8 @@ impl GuiState {
             vram: Default::default(),
             can_open_cli: false,
             cli_note: None,
+            switches: Default::default(),
             tools: ToolsState::default(),
-            pick: None,
-            attachments: Vec::new(),
-            max_resource_kib: DEFAULT_MAX_RESOURCE_KIB,
             server_requests: ServerRequests::default(),
             chat: Chat::new(),
             dirty: false,
@@ -249,9 +240,7 @@ impl GuiState {
         if text.is_empty() || self.streaming.is_some() || self.context.compacting.is_some() {
             return None;
         }
-        if self.attachments.is_empty()
-            && let Some(action) = self.typed_yes(&text)
-        {
+        if let Some(action) = self.typed_yes(&text) {
             return Some(action);
         }
         // The text stays in the box until the graphics card is released.
@@ -266,14 +255,11 @@ impl GuiState {
             }
             return None;
         }
+        if !self.agents_ready() {
+            return None;
+        }
         self.input.clear();
-        // Attached resources go in front of the question as labelled data blocks.
-        let blocks: String = self
-            .attachments
-            .drain(..)
-            .map(|a| attachment_block(&a))
-            .collect();
-        self.push(Role::User, format!("{blocks}{text}"));
+        self.push(Role::User, text);
         Some(self.start_request())
     }
 
@@ -290,7 +276,10 @@ impl GuiState {
     }
 
     fn build_request(&mut self, continue_last: bool) -> Action {
-        let messages = self.history();
+        let mut messages = self.history();
+        if let Some(instructions) = self.switch_instructions() {
+            crate::chat_switches::prepend(&mut messages, &instructions);
+        }
         self.next_id += 1;
         self.streaming = Some(self.next_id);
         self.continuing_answer = continue_last;
@@ -307,9 +296,12 @@ impl GuiState {
             id: self.next_id,
             request,
             approvals: self.tools.approvals.clone(),
-            disabled_tools: self.tools.disabled.clone(),
             continue_last,
             internet: self.internet,
+            assistant: self
+                .switches
+                .assistant
+                .then(|| self.switches.work_dir.clone()),
             picture: self.picture_ready(),
         })
     }

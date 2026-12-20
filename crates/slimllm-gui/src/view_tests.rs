@@ -147,7 +147,7 @@ fn the_presets_window_draws_lists_and_forms() {
 }
 
 #[test]
-fn tool_blocks_the_mcp_window_and_the_approval_dialog_draw() {
+fn tool_blocks_and_the_approval_dialog_draw() {
     use slimllm_mcp::toolloop::{Approval, PendingCall};
 
     use crate::state::ToolBlock;
@@ -165,8 +165,6 @@ fn tool_blocks_the_mcp_window_and_the_approval_dialog_draw() {
             ..Default::default()
         });
     }
-    state.tools.configured = true;
-    state.tools.window = true;
     let (respond, answer) = tokio::sync::oneshot::channel();
     state.tools.approval = Some(ApprovalPrompt {
         call: PendingCall {
@@ -186,34 +184,6 @@ fn tool_blocks_the_mcp_window_and_the_approval_dialog_draw() {
     );
     assert!(state.tools.approval.is_none());
     assert_eq!(answer.blocking_recv().unwrap(), Approval::Deny);
-}
-
-#[test]
-fn the_pickers_and_attachments_draw() {
-    use crate::attach::{AttachPicker, Attachment, PickItem, PickKind};
-    let ctx = egui::Context::default();
-    let mut state = state();
-    state.tools.configured = true;
-    state.attachments.push(Attachment {
-        server: "s".into(),
-        uri: "mock://hello".into(),
-        text: "Hello".into(),
-    });
-    let item = PickItem::Prompt {
-        server: "s".into(),
-        name: "greet".into(),
-        description: "Greets".into(),
-        arguments: vec![("name".into(), true)],
-    };
-    state.pick = Some(AttachPicker {
-        kind: PickKind::Prompts,
-        items: vec![item],
-        form: None,
-        error: Some("bad".into()),
-    });
-    frame(&ctx, &mut state, egui::RawInput::default());
-    state.pick.as_mut().unwrap().form = Some((0, vec![("name".into(), String::new())]));
-    assert!(frame(&ctx, &mut state, egui::RawInput::default()).is_empty());
 }
 
 #[test]

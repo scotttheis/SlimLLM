@@ -1,6 +1,7 @@
 //! Opens a model or project web page in the default browser (only those pages).
 
-/// Only Hugging Face and GitHub pages are opened; anything else is refused.
+/// Only Hugging Face and GitHub pages (and the designer's support page) are opened;
+/// anything else is refused.
 pub(crate) fn open_page(url: &str) -> Result<(), String> {
     if !allowed(url) {
         return Err("Only Hugging Face and GitHub pages are opened.".into());
@@ -17,7 +18,12 @@ pub(crate) fn open_page(url: &str) -> Result<(), String> {
     };
     #[cfg(not(windows))]
     let mut command = {
-        let mut command = std::process::Command::new("xdg-open");
+        let opener = if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
+        let mut command = std::process::Command::new(opener);
         command.arg(url);
         command
     };
@@ -28,7 +34,9 @@ pub(crate) fn open_page(url: &str) -> Result<(), String> {
 }
 
 fn allowed(url: &str) -> bool {
-    url.starts_with("https://huggingface.co/") || url.starts_with("https://github.com/")
+    url.starts_with("https://huggingface.co/")
+        || url.starts_with("https://github.com/")
+        || url == crate::view_about::SUPPORT_URL
 }
 
 #[cfg(test)]

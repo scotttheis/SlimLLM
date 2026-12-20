@@ -31,6 +31,8 @@ pub const NAME_SEPARATOR: &str = "__";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ServerStatus {
     Disabled,
+    /// Not started yet: it starts when the model or the person first asks for it.
+    Idle,
     Starting,
     Ready,
     Failed(String),
@@ -76,6 +78,8 @@ struct Slot {
     state: RwLock<SlotState>,
     /// Set when SlimLLM stops the server itself: its end is then no crash.
     stopped: AtomicBool,
+    /// Held while a lazy server starts, so two askers start it once.
+    starting: tokio::sync::Mutex<()>,
 }
 
 struct SlotState {
@@ -96,6 +100,8 @@ struct Inner {
     events: mpsc::UnboundedSender<McpEvent>,
     refresh: mpsc::UnboundedSender<String>,
     shutting_down: AtomicBool,
+    /// Servers start when first asked for, not all at once.
+    lazy: bool,
 }
 
 #[derive(Clone)]
@@ -111,12 +117,32 @@ impl McpManager {
         logs_dir: PathBuf,
         hooks: ClientHooks,
     ) -> (Self, mpsc::UnboundedReceiver<McpEvent>) {
+        Self::begin(entries, logs_dir, hooks, false).await
+    }
+
+    /// Like [`Self::start`], but no server runs until [`Self::ensure_started`] asks for it.
+    pub async fn start_lazy(
+        entries: &[McpServerEntry],
+        logs_dir: PathBuf,
+        hooks: ClientHooks,
+    ) -> (Self, mpsc::UnboundedReceiver<McpEvent>) {
+        Self::begin(entries, logs_dir, hooks, true).await
+    }
+
+    async fn begin(
+        entries: &[McpServerEntry],
+        logs_dir: PathBuf,
+        hooks: ClientHooks,
+        lazy: bool,
+    ) -> (Self, mpsc::UnboundedReceiver<McpEvent>) {
         let (events, events_rx) = mpsc::unbounded_channel();
         let (refresh, mut refresh_rx) = mpsc::unbounded_channel::<String>();
         let slots = entries
             .iter()
             .map(|entry| {
-                let status = if entry.enabled {
+                let status = if entry.enabled && lazy {
+                    ServerStatus::Idle
+                } else if entry.enabled {
                     ServerStatus::Starting
                 } else {
                     ServerStatus::Disabled
@@ -140,6 +166,7 @@ impl McpManager {
                         listener: None,
                     }),
                     stopped: AtomicBool::new(false),
+                    starting: Default::default(),
                 })
             })
             .collect();
@@ -151,13 +178,14 @@ impl McpManager {
                 events,
                 refresh,
                 shutting_down: AtomicBool::new(false),
+                lazy,
             }),
         };
         let starts = manager
             .inner
             .slots
             .iter()
-            .filter(|slot| slot.entry.enabled)
+            .filter(|slot| slot.entry.enabled && !lazy)
             .map(|slot| manager.connect(slot.clone()));
         futures_util::future::join_all(starts).await;
         // Re-read a server's lists when it says they changed.
@@ -176,6 +204,57 @@ impl McpManager {
             }
         });
         (manager, events_rx)
+    }
+
+    /// True when servers start only when asked for.
+    #[must_use]
+    pub fn is_lazy(&self) -> bool {
+        self.inner.lazy
+    }
+
+    /// Names of the enabled servers, in config order.
+    #[must_use]
+    pub fn app_names(&self) -> Vec<String> {
+        self.inner
+            .slots
+            .iter()
+            .filter(|s| s.entry.enabled)
+            .map(|s| s.entry.name.clone())
+            .collect()
+    }
+
+    /// Starts `server` if it has not been started, and says why when it cannot be used.
+    pub async fn ensure_started(&self, server: &str) -> Result<(), String> {
+        let slot = self
+            .slot(server)
+            .ok_or_else(|| format!("there is no app named '{server}'"))?;
+        {
+            let _starting = slot.starting.lock().await;
+            if slot.state.read().await.view.status == ServerStatus::Idle {
+                slot.state.write().await.view.status = ServerStatus::Starting;
+                // Its own task: a cancelled answer must not leave the server half started.
+                let (manager, started) = (self.clone(), slot.clone());
+                let started_name = server.to_owned();
+                let _ = tokio::spawn(async move {
+                    manager.connect(started).await;
+                    let _ = manager.inner.events.send(McpEvent::ServerStatus {
+                        server: started_name,
+                    });
+                })
+                .await;
+            }
+        }
+        self.service(server)
+            .await
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// Starts every server not started yet (the person asked to see what they offer).
+    pub async fn start_all(&self) {
+        let names = self.app_names();
+        let starts = names.iter().map(|name| self.ensure_started(name));
+        futures_util::future::join_all(starts).await;
     }
 
     fn slot(&self, name: &str) -> Option<Arc<Slot>> {

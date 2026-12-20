@@ -3,9 +3,9 @@
 //! Section 9), so the app reads its own rendered pixels instead. Only active when
 //! `SLIMLLM_GUI_SHOT=<file.png|bmp>` is set:
 //!
-//! - `SLIMLLM_GUI_SHOT_RIBBON=chat|mcp|view|help` opens that ribbon tab first;
+//! - `SLIMLLM_GUI_SHOT_RIBBON=chat|view|help` opens that ribbon tab first;
 //! - `SLIMLLM_GUI_SHOT_CHAT=<chat id>` opens that saved chat first;
-//! - `SLIMLLM_GUI_SHOT_WINDOW=keys|about|presets|mcp` opens that window or section;
+//! - `SLIMLLM_GUI_SHOT_WINDOW=keys|about|presets` opens that window or section;
 //! - `SLIMLLM_GUI_SHOT_INPUT=<text>` puts that text in the message box (spelling shots);
 //! - `SLIMLLM_GUI_SHOT_TOOL=audio|chat|images` selects that tool;
 //! - `SLIMLLM_GUI_SHOT_IMAGES_DEMO=true` fills Images with demo turns and pictures (temp folder);
@@ -42,7 +42,7 @@ pub struct ShotPlan {
     pub ribbon: Option<RibbonTab>,
     pub chat: Option<String>,
     pub delay: Duration,
-    /// `SLIMLLM_GUI_SHOT_WINDOW=keys|about|presets|mcp` opens that window or section.
+    /// `SLIMLLM_GUI_SHOT_WINDOW=keys|about|presets` opens that window or section.
     pub window: Option<String>,
     /// `SLIMLLM_GUI_SHOT_INPUT=<text>` puts that text in the message box.
     pub input: Option<String>,
@@ -86,7 +86,6 @@ impl ShotPlan {
         let path = var("SLIMLLM_GUI_SHOT").filter(|p| !p.trim().is_empty())?;
         let ribbon = var("SLIMLLM_GUI_SHOT_RIBBON").and_then(|name| {
             match name.trim().to_ascii_lowercase().as_str() {
-                "mcp" => Some(RibbonTab::Mcp),
                 "view" => Some(RibbonTab::View),
                 "help" => Some(RibbonTab::Help),
                 _ => None,
@@ -98,7 +97,7 @@ impl ShotPlan {
             .map_or(Duration::from_millis(2500), Duration::from_millis);
         let window = var("SLIMLLM_GUI_SHOT_WINDOW")
             .map(|w| w.trim().to_ascii_lowercase())
-            .filter(|w| matches!(w.as_str(), "keys" | "about" | "presets" | "mcp"));
+            .filter(|w| matches!(w.as_str(), "keys" | "about" | "presets"));
         Some(Self {
             path: PathBuf::from(path),
             ribbon,
@@ -203,7 +202,6 @@ impl Shot {
                 Some("keys") => state.ribbon.help = Some(crate::ribbon::HelpPage::Keys),
                 Some("about") => state.ribbon.help = Some(crate::ribbon::HelpPage::About),
                 Some("presets") => state.preset_window = Some(Default::default()),
-                Some("mcp") => state.tools.window = true,
                 _ => {}
             }
             if let Some(text) = &self.plan.input {

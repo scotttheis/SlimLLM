@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use slimllm_core::chat::{ChatClient, ChatRequest, WireMessage, auto_model};
+use slimllm_core::chat_tools::read_agents;
 use slimllm_core::client::ClientSettings;
 use slimllm_mcp::computer::ComputerTools;
 use slimllm_mcp::toolloop::openai_tools;
@@ -13,6 +14,20 @@ use crate::app::Reply;
 use crate::mcp_tasks::ReplySender;
 
 const INSTRUCTIONS_FILE: &str = "AGENTS.md";
+/// Part of llama-server's answer to a request that does not fit.
+const TOO_LONG: &str = "exceeds the available context size";
+
+/// Which agents file the terminal reads.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Instructions {
+    /// AGENTS.md of the starting and current folder (a terminal you started yourself).
+    #[default]
+    Folders,
+    /// One chosen file, in every folder (the CLI button with `.MD` lit).
+    File(PathBuf),
+    /// No agents file at all (the CLI button with `.MD` unlit).
+    None,
+}
 
 /// What `slimllm tui --full-access` adds to a chat.
 #[derive(Clone, Debug)]
@@ -23,15 +38,22 @@ pub struct FullAccess {
     pub system_prompt: String,
     /// Shown on screen at the start and after `/cd`.
     pub notice: String,
-    /// The folder the CLI started in; its AGENTS.md always applies.
+    /// The folder the CLI started in; with [`Instructions::Folders`] its AGENTS.md always
+    /// applies.
     home: PathBuf,
+    instructions: Instructions,
     dir: PathBuf,
 }
 
 impl FullAccess {
-    /// Starts in `dir`.
+    /// Starts in `dir`, reading the folder's AGENTS.md.
     pub fn open(dir: &Path) -> std::io::Result<Self> {
-        Self::build(dir.to_path_buf(), dir.to_path_buf())
+        Self::open_with(dir, Instructions::Folders)
+    }
+
+    /// Starts in `dir` with the given choice of agents file.
+    pub fn open_with(dir: &Path, instructions: Instructions) -> std::io::Result<Self> {
+        Self::build(dir.to_path_buf(), dir.to_path_buf(), instructions)
     }
 
     #[must_use]
@@ -67,11 +89,11 @@ impl FullAccess {
         if !next.is_dir() {
             return Err(format!("There is no folder {}.", next.display()));
         }
-        Self::build(self.home.clone(), next)
+        Self::build(self.home.clone(), next, self.instructions.clone())
             .map_err(|error| format!("Cannot read {INSTRUCTIONS_FILE} there: {error}"))
     }
 
-    fn build(home: PathBuf, dir: PathBuf) -> std::io::Result<Self> {
+    fn build(home: PathBuf, dir: PathBuf, instructions: Instructions) -> std::io::Result<Self> {
         let os = std::env::consts::OS;
         let mut system_prompt = format!(
             "You are a local AI assistant working directly on the user's computer ({os}). \
@@ -81,20 +103,32 @@ impl FullAccess {
              report what happened truthfully.",
             dir.display()
         );
-        let mut folders = vec![&home];
-        if dir != home {
-            folders.push(&dir);
+        let mut files = Vec::new();
+        match &instructions {
+            Instructions::Folders => {
+                files.push(home.join(INSTRUCTIONS_FILE));
+                if dir != home {
+                    files.push(dir.join(INSTRUCTIONS_FILE));
+                }
+            }
+            Instructions::File(file) => files.push(file.clone()),
+            Instructions::None => {}
         }
         let mut read = Vec::new();
-        for folder in folders {
-            let file = folder.join(INSTRUCTIONS_FILE);
-            let bytes = match std::fs::read(&file) {
-                Ok(bytes) => bytes,
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(error),
+        let mut missing = None;
+        for file in files {
+            let text = match read_agents(&file) {
+                Ok(text) => text,
+                Err(_) if instructions == Instructions::Folders && !file.exists() => continue,
+                Err(error) if instructions == Instructions::Folders => {
+                    return Err(std::io::Error::other(error));
+                }
+                // The chosen file is gone or unreadable: say so and carry on without it.
+                Err(error) => {
+                    missing = Some(error);
+                    continue;
+                }
             };
-            let text = String::from_utf8_lossy(&bytes);
-            let text = text.trim_start_matches('\u{feff}');
             system_prompt.push_str(&format!(
                 "\n\nFollow these instructions from {}:\n\n{text}",
                 file.display()
@@ -105,10 +139,14 @@ impl FullAccess {
                 text.len().div_ceil(1024)
             ));
         }
-        let read = if read.is_empty() {
-            format!("No {INSTRUCTIONS_FILE} found.")
-        } else {
+        let read = if let Some(error) = missing {
+            format!("{error}. No agents file was read.")
+        } else if !read.is_empty() {
             format!("Read {}.", read.join(" and "))
+        } else if instructions == Instructions::None {
+            "No agents file (.MD is off).".to_owned()
+        } else {
+            format!("No {INSTRUCTIONS_FILE} found.")
         };
         let notice = format!(
             "FULL ACCESS in {}: the model changes files and runs commands without asking. \
@@ -120,6 +158,7 @@ impl FullAccess {
             system_prompt,
             notice,
             home,
+            instructions,
             dir,
         })
     }
@@ -142,6 +181,7 @@ pub(crate) fn warm_up(
     client: Arc<ChatClient>,
     settings: ClientSettings,
     full: FullAccess,
+    apps: Vec<String>,
     tx: ReplySender,
 ) {
     tokio::spawn(async move {
@@ -154,7 +194,9 @@ pub(crate) fn warm_up(
             full.prepend(&mut messages);
             let mut params = serde_json::Map::new();
             params.insert("max_tokens".into(), 1.into());
-            params.insert("tools".into(), openai_tools(&ComputerTools::tools()));
+            let mut tools = slimllm_mcp::apps::tools(&apps);
+            tools.extend(ComputerTools::tools());
+            params.insert("tools".into(), openai_tools(&tools));
             let request = ChatRequest {
                 model: Some(model.clone()),
                 messages,
@@ -169,6 +211,9 @@ pub(crate) fn warm_up(
         .await;
         let text = match result {
             Ok(model) => format!("Ready: {model} is loaded and has read its instructions."),
+            Err(error) if error.to_string().contains(TOO_LONG) => format!(
+                "Your agents file is too big for this model's memory. Nothing was sent. ({error})"
+            ),
             Err(error) => format!("Could not prepare the model: {error}"),
         };
         let _ = tx.send((0, Reply::Notice(text)));

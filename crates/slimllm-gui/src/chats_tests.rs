@@ -336,3 +336,29 @@ fn the_rename_box_saves_on_enter_and_keeps_the_old_title_on_escape() {
         }
     }
 }
+
+#[test]
+fn clear_history_deletes_every_listed_chat_and_starts_a_new_one() {
+    let mut state = GuiState::new(ClientSettings {
+        base_url: String::new(),
+        api_key: None,
+        model: None,
+    });
+    state.chats.list.chats = ["a", "b"]
+        .map(|id| slimllm_core::chats::ChatSummary {
+            id: id.into(),
+            title: id.into(),
+            updated: String::new(),
+            message_count: 1,
+            model: None,
+        })
+        .into();
+    state.push(Role::User, "hello");
+    let Some(Action::Chats(crate::chats::ChatsAction::DeleteAll(ids))) = state.clear_history()
+    else {
+        panic!("expected a delete of every chat");
+    };
+    assert_eq!(ids, ["a", "b"]);
+    assert_eq!(state.lines.len(), 1, "only the new-chat notice is left");
+    assert!(state.chat.messages.is_empty());
+}

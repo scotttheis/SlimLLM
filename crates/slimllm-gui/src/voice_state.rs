@@ -331,10 +331,7 @@ impl GuiState {
                 false
             }
         };
-        self.tools.approval.is_some()
-            || self.server_requests.active.is_some()
-            || self.pick.is_some()
-            || audio
+        self.tools.approval.is_some() || self.server_requests.active.is_some() || audio
     }
 }
 
