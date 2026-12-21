@@ -19,13 +19,8 @@ fn session(count: usize) -> Session {
         .map(|number| format!("Line {number} is short."))
         .collect::<Vec<_>>()
         .join(" ");
-    Session::from_text(
-        "Worker Book",
-        source,
-        BookSettings::default(),
-        Some("alice".into()),
-    )
-    .expect("sample session")
+    Session::from_text("Worker Book", source, BookSettings::default(), None)
+        .expect("sample session")
 }
 
 fn audio_state(count: usize) -> GuiState {
@@ -34,6 +29,10 @@ fn audio_state(count: usize) -> GuiState {
     state.select_tool(Tool::Audio);
     state.audio.loaded_model = Some("fake".into());
     state.audio.book.install_session(session(count));
+    state
+        .audio
+        .narrators
+        .set_engine(Some("fake".into()), vec!["alice".into()]);
     state
 }
 
@@ -234,7 +233,10 @@ fn fake_engine_failure_reports_the_worker_completion_message_and_line_number() {
     assert_eq!(state.audio.book.rows[1].status, LineStatus::Done);
     assert_eq!(state.audio.book.rows[3].status, LineStatus::Done);
     let expected = worker::complete_message(&["3".into()]);
-    assert_eq!(state.audio.book.message.as_deref(), Some(expected.as_str()));
+    let message = state.audio.book.message.as_deref().unwrap_or_default();
+    assert!(message.starts_with(&expected));
+    assert!(message.contains("Line 3:"));
+    assert!(message.contains("fake engine was told to fail"));
     assert!(phases.contains(&GenState::Complete {
         failed: vec!["3".into()]
     }));

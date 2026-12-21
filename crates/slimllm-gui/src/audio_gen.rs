@@ -52,6 +52,8 @@ pub struct AudioGenState {
     /// The line the generation worker is speaking now (its row shows a spinner). Separate
     /// from `current_line`, which playback also moves.
     pub generating_line: Option<String>,
+    /// First line-level synthesis error from the active job, retained after completion.
+    pub line_error: Option<String>,
 }
 
 impl Default for AudioGenState {
@@ -70,6 +72,7 @@ impl Default for AudioGenState {
             transport_status: String::new(),
             current_line: None,
             generating_line: None,
+            line_error: None,
         }
     }
 }
