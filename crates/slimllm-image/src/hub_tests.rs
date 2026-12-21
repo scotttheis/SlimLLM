@@ -37,8 +37,9 @@ fn a_complete_bundle_is_ready_with_its_place() {
         make(&dir, part, part.bytes);
     }
     let rows = hub_entries(tmp.path(), tmp.path(), &Places::default());
-    assert_eq!(rows[1].availability, Availability::Ready);
-    assert_eq!(rows[1].place.as_ref().unwrap().path, dir);
+    let row = rows.iter().find(|row| row.id == catalog.id).unwrap();
+    assert_eq!(row.availability, Availability::Ready);
+    assert_eq!(row.place.as_ref().unwrap().path, dir);
 }
 
 #[test]
@@ -50,8 +51,9 @@ fn a_partial_bundle_is_a_download_of_the_rest() {
         make(&dir, part, part.bytes);
     }
     let rows = hub_entries(tmp.path(), tmp.path(), &Places::default());
+    let row = rows.iter().find(|row| row.id == catalog.id).unwrap();
     assert_eq!(
-        rows[1].availability,
+        row.availability,
         Availability::Download {
             bytes_left: catalog.parts[0].bytes
         }
@@ -67,11 +69,9 @@ fn a_bundle_in_the_custom_images_folder_is_ready() {
         make(&custom.join(&catalog.id), part, part.bytes);
     }
     let rows = hub_entries(&tmp.path().join("models"), &custom, &Places::default());
-    assert_eq!(rows[1].availability, Availability::Ready);
-    assert_eq!(
-        rows[1].place.as_ref().unwrap().path,
-        custom.join(&catalog.id)
-    );
+    let row = rows.iter().find(|row| row.id == catalog.id).unwrap();
+    assert_eq!(row.availability, Availability::Ready);
+    assert_eq!(row.place.as_ref().unwrap().path, custom.join(&catalog.id));
 }
 
 #[test]
@@ -84,8 +84,9 @@ fn a_bundle_in_the_download_folder_is_ready_when_the_custom_folder_is_empty() {
         make(&dir, part, part.bytes);
     }
     let rows = hub_entries(&models, &tmp.path().join("custom"), &Places::default());
-    assert_eq!(rows[1].availability, Availability::Ready);
-    assert_eq!(rows[1].place.as_ref().unwrap().path, dir);
+    let row = rows.iter().find(|row| row.id == catalog.id).unwrap();
+    assert_eq!(row.availability, Availability::Ready);
+    assert_eq!(row.place.as_ref().unwrap().path, dir);
 }
 
 #[test]
