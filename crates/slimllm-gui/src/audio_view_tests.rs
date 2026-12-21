@@ -1,9 +1,8 @@
+use crate::gpu_handback::{release_error_id, release_id};
 use eframe::egui;
 use slimllm_core::engine::lease::Lease;
 
-use super::{
-    menu_item_id, modal_heading_id, release_error_id, release_id, reload_id, tab_id, tool_id,
-};
+use super::{menu_item_id, modal_heading_id, reload_id, tab_id, tool_id};
 use crate::audio_state::{AudioRibbonTab, ConfirmUnload};
 use crate::ribbon::RibbonTab;
 use crate::state::{Role, Tool};

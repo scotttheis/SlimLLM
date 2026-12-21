@@ -38,6 +38,7 @@ pub fn draw(ui: &mut egui::Ui, state: &mut GuiState) -> Vec<Action> {
     let approving = state.tools.approval.is_some()
         || state.server_requests.active.is_some()
         || confirming_audio
+        || state.image.confirm_gpu_action.is_some()
         || state.update.shown();
     // Esc that closes a Help window must not also close the ribbon.
     let help_open = state.ribbon.help.is_some();
@@ -66,6 +67,7 @@ pub fn draw(ui: &mut egui::Ui, state: &mut GuiState) -> Vec<Action> {
         crate::view_engine::failure_panel(ui, state, &mut actions);
     }
     side_panels(ui, state, &mut actions);
+    crate::gpu_handback::release_banner(ui, state, &mut actions);
     egui::CentralPanel::default()
         .frame(theme::canvas_frame(ui))
         .show(ui, |ui| {
@@ -77,13 +79,14 @@ pub fn draw(ui: &mut egui::Ui, state: &mut GuiState) -> Vec<Action> {
             if state.tool == crate::state::Tool::Audio {
                 crate::audio_view::central(ui, state, &mut actions);
             } else {
-                crate::audio_view::chat_lease_banner(ui, state, &mut actions);
+                crate::audio_view::chat_reload_buttons(ui, state, &mut actions);
                 column(ui, state, &mut actions);
             }
             #[cfg(not(feature = "audio"))]
             column(ui, state, &mut actions);
         });
     let ctx = ui.ctx().clone();
+    crate::gpu_handback::confirm_images_handoff(&ctx, state, &mut actions);
     crate::view_tools::approval_modal(&ctx, state);
     crate::view_requests::request_modal(&ctx, state);
     crate::view_ribbon::help_window(&ctx, state, &mut actions);

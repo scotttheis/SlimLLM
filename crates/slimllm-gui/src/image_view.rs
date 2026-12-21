@@ -164,6 +164,7 @@ fn side(ui: &mut egui::Ui, range: Rangef, contents: impl FnOnce(&mut egui::Ui)) 
 
 fn prompt_box(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
     let width = ui.available_width().min(760.0);
+    let gpu_blocked = state.image_gpu_blocked();
     ui.vertical_centered(|ui| {
         ui.set_max_width(width);
         theme::card_frame(ui).show(ui, |ui| {
@@ -172,6 +173,7 @@ fn prompt_box(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>
             for text in [image.error.as_deref(), image.notice.as_deref()]
                 .into_iter()
                 .flatten()
+                .filter(|text| !crate::gpu_handback::is_lease_conflict_error(text))
             {
                 ui.label(theme::muted(ui, text));
             }
@@ -203,7 +205,7 @@ fn prompt_box(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>
                 }
                 fresh_tick(ui, image);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    send_or_stop(ui, image, actions, enter);
+                    send_or_stop(ui, image, actions, enter, gpu_blocked);
                 });
             });
         });
@@ -280,6 +282,7 @@ fn send_or_stop(
     image: &crate::image_state::ImageState,
     actions: &mut Vec<Action>,
     enter: bool,
+    gpu_blocked: Option<&'static str>,
 ) {
     if image.status.state == ImageStatusState::Working {
         if button(ui, theme::danger_button(ui, "Stop"), send_id(), true).clicked() {
@@ -287,7 +290,7 @@ fn send_or_stop(
         }
         return;
     }
-    let blocked = image.send_blocked();
+    let blocked = image.send_blocked().or(gpu_blocked);
     let send = button(
         ui,
         theme::primary_button(ui, "Send"),

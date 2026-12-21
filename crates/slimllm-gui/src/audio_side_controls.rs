@@ -47,7 +47,9 @@ pub(super) fn load_buttons(ui: &mut egui::Ui, state: &mut GuiState, actions: &mu
         let load_blocked = if downloading {
             Some("The Audio model is downloading.")
         } else {
-            state.audio.load_blocked()
+            state
+                .audio_gpu_blocked()
+                .or_else(|| state.audio.load_blocked())
         };
         let load = next_step_button(
             ui,

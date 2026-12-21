@@ -205,7 +205,7 @@ impl AudioState {
         } else if self.loaded_model.is_some() {
             Some("Unload the current Audio model first.")
         } else if self.device == Device::Gpu && self.lease.is_some() {
-            Some("The GPU is already held by Audio.")
+            Some("Release the model using the GPU first.")
         } else if self.selected_model.is_none() {
             Some("Choose an installed Audio model first.")
         } else {
