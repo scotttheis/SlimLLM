@@ -2,7 +2,7 @@
 
 use crate::audio_guard::{GuardedOperation, blocked_reason};
 use crate::audio_narr::{AudioNarratorState, NarratorAction};
-use crate::audio_narr_list::{accent_name, gender_name};
+use crate::audio_narr_list::{accent_name, gender_name, narrator_row};
 pub(crate) use crate::audio_narr_list::{has_narrator_options, narrators_section};
 use crate::audio_narr_view_ids::{
     add_clip_id, add_preset_id, add_prompt_id, apply_id, delete_id, likeness_id,
@@ -88,22 +88,16 @@ fn manager_content(
                         || narrator.name.clone(),
                         |message| format!("{}  {message}", narrator.name),
                     );
-                    let color = if needs.is_some() {
-                        theme::colors(ui).muted
-                    } else {
-                        Color32::from_rgb(narrator.color[0], narrator.color[1], narrator.color[2])
-                    };
-                    let response = ui.add(
-                        Button::selectable(selected, RichText::new(label).color(color))
-                            .min_size(egui::vec2(ui.available_width(), 26.0)),
-                    );
-                    ui.interact(
-                        response.rect,
+                    let response = narrator_row(
+                        ui,
                         manage_narrator_entry_id(&narrator.name),
-                        Sense::hover(),
+                        narrator,
+                        &label,
+                        selected,
                     );
                     if response.clicked() {
                         state.select(Some(&narrator.name));
+                        ui.ctx().request_repaint();
                     }
                 }
             });

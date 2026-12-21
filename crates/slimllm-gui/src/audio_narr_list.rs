@@ -1,7 +1,7 @@
 //! The right bar's narrator list: the chosen model's narrators only, with search and one
 //! Filter button (sort, accent, gender, voice kind). Renaming lives in Manage Narrators.
 
-use eframe::egui::{self, Button, Color32, PopupCloseBehavior, RichText, Sense, TextEdit};
+use eframe::egui::{self, Button, Color32, PopupCloseBehavior, Sense, TextEdit};
 use slimllm_audio::narrators::{AccentTag, GenderTag, Narrator};
 
 use crate::audio_narr::{AudioNarratorState, NarratorSort, VoiceKind};
@@ -88,11 +88,19 @@ pub(crate) fn narrators_section(ui: &mut egui::Ui, state: &mut GuiState) {
         "Select lines, then click a narrator to assign it.",
     ));
     for narrator in &entries {
-        let loaded_engine = state.audio.narrators.loaded_engine.as_deref();
-        let needs = narrator.needs_engine(loaded_engine);
         let selected = assigned_to_selection(state, &narrator.name);
-        if narrator_row(ui, narrator, show_tags, selected, needs.as_deref()) {
+        let label = narrator_label(narrator, show_tags);
+        let response = narrator_row(
+            ui,
+            narrator_entry_id(&narrator.name),
+            narrator,
+            &label,
+            selected,
+        )
+        .on_hover_text("Assign this voice to the selected lines");
+        if response.clicked() {
             assign_to_selection(state, &narrator.name);
+            ui.ctx().request_repaint();
         }
     }
     ui.add_space(theme::SP1);
@@ -214,52 +222,74 @@ fn distinct<T: PartialEq + Copy>(items: impl Iterator<Item = T>) -> Vec<T> {
     out
 }
 
-/// One narrator: click its name to assign the voice to selected book lines.
-fn narrator_row(
+/// One full-width narrator target shared by the sidebar and the manager.
+pub(crate) fn narrator_row(
     ui: &mut egui::Ui,
+    id: egui::Id,
     narrator: &Narrator,
-    show_tags: bool,
+    label: &str,
     selected: bool,
-    needs_engine: Option<&str>,
-) -> bool {
-    let color = Color32::from_rgb(narrator.color[0], narrator.color[1], narrator.color[2]);
-    let mut clicked = false;
-    ui.horizontal_wrapped(|ui| {
-        let button = ui.add_enabled(
-            needs_engine.is_none(),
-            Button::selectable(selected, RichText::new(&narrator.name).color(color)),
-        );
-        let hint = needs_engine
-            .map(str::to_owned)
-            .unwrap_or_else(|| "Assign this voice to the selected lines".to_owned());
-        let button = if needs_engine.is_some() {
-            button.on_disabled_hover_text(hint)
-        } else {
-            button.on_hover_text(hint)
-        };
-        let response = ui.interact(
-            button.rect,
-            narrator_entry_id(&narrator.name),
-            if needs_engine.is_none() {
-                Sense::click()
-            } else {
-                Sense::hover()
-            },
-        );
-        clicked = needs_engine.is_none() && response.clicked();
-        // Unknown ("Other") accent or gender is left out, not shown.
-        let known: Vec<&str> = [
-            (narrator.accent != AccentTag::Other).then(|| accent_name(Some(narrator.accent))),
-            (narrator.gender != GenderTag::Other).then(|| gender_name(Some(narrator.gender))),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        if show_tags && !known.is_empty() {
-            ui.label(theme::muted(ui, known.join(" · ")));
-        }
+) -> egui::Response {
+    let colors = theme::colors(ui);
+    let width = ui.available_width();
+    let padding = theme::SP2;
+    let text_color = if selected {
+        colors.accent_text
+    } else {
+        Color32::from_rgb(narrator.color[0], narrator.color[1], narrator.color[2])
+    };
+    let galley = ui.painter().layout(
+        label.to_owned(),
+        theme::medium(theme::TEXT_BODY),
+        text_color,
+        (width - 2.0 * padding).max(1.0),
+    );
+    let height = (galley.size().y + 2.0 * theme::SP1).max(26.0);
+    let (_, rect) = ui.allocate_space(egui::vec2(width, height));
+    let response = ui
+        .interact(rect, id, Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, label)
     });
-    clicked
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let radius = theme::RADIUS_CONTROL;
+        if selected {
+            painter.rect_filled(rect, radius, colors.accent);
+        } else if response.contains_pointer() || response.has_focus() {
+            painter.rect_stroke(
+                rect,
+                radius,
+                egui::Stroke::new(1.5, colors.accent),
+                egui::StrokeKind::Inside,
+            );
+        }
+        painter.galley(
+            egui::pos2(
+                rect.left() + padding,
+                rect.center().y - galley.size().y / 2.0,
+            ),
+            galley,
+            text_color,
+        );
+    }
+    response
+}
+
+fn narrator_label(narrator: &Narrator, show_tags: bool) -> String {
+    let mut label = narrator.name.clone();
+    if show_tags {
+        if narrator.accent != AccentTag::Other {
+            label.push_str(" · ");
+            label.push_str(accent_name(Some(narrator.accent)));
+        }
+        if narrator.gender != GenderTag::Other {
+            label.push_str(" · ");
+            label.push_str(gender_name(Some(narrator.gender)));
+        }
+    }
+    label
 }
 
 fn assigned_to_selection(state: &GuiState, name: &str) -> bool {
