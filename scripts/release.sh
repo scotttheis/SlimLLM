@@ -98,10 +98,11 @@ if [ "$OS" = windows ]; then
   cp "$crt" "$OUT/"
   echo "vcruntime140.dll is Microsoft's Visual C++ runtime, redistributed under the Visual Studio redistributable terms." \
     > "$OUT/THIRD_PARTY/vcruntime-NOTICE.txt"
-  # Ready-made narrator clips the user picked (the open-questions list Q1), each a .wav plus the
-  # .reference.txt that add_from_clip reads beside it. A clip narrator keeps the clip's path,
-  # so they stay in narrators/ beside the program. Voices/ is private and never committed:
-  # SLIMLLM_VOICES points at it when it is not ./Voices (e.g. from a worktree).
+fi
+
+# Voices/ is private and never committed. For a Mac release, set SLIMLLM_VOICES to the
+# approved clips folder. CI can still build a Mac package without the private inputs.
+if [ "$OS" = windows ] || { [ "$OS" = macos ] && [ -n "${SLIMLLM_VOICES:-}" ]; }; then
   voices=${SLIMLLM_VOICES:-Voices}
   [ -d "$voices" ] || { echo "voice clips folder not found: $voices (set SLIMLLM_VOICES)" >&2; exit 1; }
   mkdir -p "$OUT/narrators"

@@ -21,6 +21,9 @@ ICONSET="$STAGE/SlimLLM.iconset"
 cargo run --release -p slimllm-gui --example export_macos_icon -- "$ICONSET"
 mkdir -p "$APP/Contents/Resources"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+if [ -d "$SRC/narrators" ]; then
+  cp -R "$SRC/narrators" "$APP/Contents/Resources/narrators"
+fi
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -43,7 +46,7 @@ codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 
 for item in "$SRC"/*; do
-  case "$(basename "$item")" in slimllm|INSTALL.txt) ;; *) cp -R "$item" "$STAGE/Guides and licences/" ;; esac
+  case "$(basename "$item")" in slimllm|INSTALL.txt|narrators) ;; *) cp -R "$item" "$STAGE/Guides and licences/" ;; esac
 done
 cat > "$STAGE/READ ME FIRST.txt" <<NOTE
 SlimLLM ${VERSION} for Mac (Apple Silicon) - beta

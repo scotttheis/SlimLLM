@@ -68,6 +68,19 @@ impl AudioBackend {
         };
         let mut store = store;
         let mut narrator_load_error = narrator_load_error;
+        #[cfg(target_os = "macos")]
+        if narrator_load_error.is_none()
+            && let Some(bundle_contents) = std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent()?.parent().map(std::path::Path::to_path_buf))
+            && let Err(error) = slimllm_audio::builtin::seed_packaged_narrators(
+                &data_dir,
+                &bundle_contents.join("Resources/narrators"),
+                &mut store,
+            )
+        {
+            narrator_load_error = Some(error.to_string());
+        }
         if narrator_load_error.is_none() {
             // Each installed model's own voices become narrators, once.
             let installed = options.factory.installed(&options.config);
