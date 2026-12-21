@@ -142,18 +142,19 @@ fn sidebar_narrators_outline_on_hover_and_fill_when_assigned() {
     assert_eq!(at(&over_uk, uk), Some((accent, egui::Color32::TRANSPARENT)));
     assert_eq!(at(&over_uk, us), None);
 
-    for pressed in [true, false] {
-        draw(
-            &mut state,
-            vec![egui::Event::PointerButton {
-                pos: uk_pos,
-                button: egui::PointerButton::Primary,
-                pressed,
-                modifiers: egui::Modifiers::NONE,
-            }],
-        )
-        .drop_without_applying_deltas();
-    }
+    let click = |state: &mut GuiState, pos| {
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        draw(state, vec![egui::Event::PointerMoved(pos), button(true)])
+            .drop_without_applying_deltas();
+        draw(state, vec![button(false)])
+    };
+    let first_click = click(&mut state, uk_pos);
+    assert_eq!(at(&first_click, uk).unwrap().1, accent);
     let selected = draw(&mut state, vec![egui::Event::PointerMoved(us.center())]);
     assert_eq!(at(&selected, uk).unwrap().1, accent);
     assert_eq!(
@@ -162,6 +163,12 @@ fn sidebar_narrators_outline_on_hover_and_fill_when_assigned() {
     );
     for row in &state.audio.book.rows[..2] {
         assert_eq!(row.narrator.as_deref(), Some("UK Reader"));
+    }
+    let switch = click(&mut state, us.center());
+    assert_eq!(at(&switch, us).unwrap().1, accent);
+    assert_eq!(at(&switch, uk), None);
+    for row in &state.audio.book.rows[..2] {
+        assert_eq!(row.narrator.as_deref(), Some("US Reader"));
     }
     assert!(state.audio.book.rows[2].narrator.is_none());
 }

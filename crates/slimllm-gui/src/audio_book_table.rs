@@ -203,7 +203,7 @@ fn draw_row(
     let editor = TextEdit::multiline(&mut text)
         .id(text_edit_id(line_id))
         .desired_rows(2);
-    // Text editing deliberately leaves selection alone; use the line-number cell to select rows.
+    // A text click selects its line unless the user already selected multiple lines.
     // Rows have a fixed height, so a longer line scrolls inside its own cell.
     let mut text_ui = row_ui.new_child(UiBuilder::new().max_rect(text_rect));
     text_ui.shrink_clip_rect(text_rect);
@@ -220,6 +220,9 @@ fn draw_row(
             )
         })
         .inner;
+    if response.clicked() && book.selection.len() <= 1 {
+        select_row_on_click(&row_ui, book, line_id);
+    }
     if response.changed()
         && let Err(error) = book.edit_line_text(line_id, &text)
     {
@@ -375,6 +378,7 @@ fn select_row_on_click(ui: &egui::Ui, book: &mut AudioBookState, line_id: &str) 
             shift: modifiers.shift,
         },
     );
+    ui.ctx().request_repaint();
 }
 
 fn cell_rect(row: Rect, offset: f32, width: f32) -> Rect {

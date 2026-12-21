@@ -211,6 +211,25 @@ fn row_regen_is_enabled_with_an_idle_loaded_engine_and_emits_a_worker_job() {
 }
 
 #[test]
+fn text_click_selects_its_line_for_narrator_assignment() {
+    let ctx = egui::Context::default();
+    let mut state = state_with_lines(2);
+    click(&ctx, &mut state, text_edit_id("2"), egui::Modifiers::NONE);
+    assert_eq!(state.audio.book.selection, HashSet::from(["2".to_owned()]));
+
+    click(
+        &ctx,
+        &mut state,
+        crate::audio_narr_view_ids::narrator_entry_id("Avery"),
+        egui::Modifiers::NONE,
+    );
+    assert!(state.audio.book.rows[0].narrator.is_none());
+    assert_eq!(state.audio.book.rows[1].narrator.as_deref(), Some("Avery"));
+    click(&ctx, &mut state, text_edit_id("1"), egui::Modifiers::NONE);
+    assert_eq!(state.audio.book.selection, HashSet::from(["1".to_owned()]));
+}
+
+#[test]
 fn text_editor_click_does_not_discard_a_multi_selection() {
     let ctx = egui::Context::default();
     let mut state = state_with_lines(5);

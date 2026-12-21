@@ -2,7 +2,7 @@
 
 use crate::audio_guard::{GuardedOperation, blocked_reason};
 use crate::audio_narr::{AudioNarratorState, NarratorAction};
-use crate::audio_narr_list::{accent_name, gender_name, narrator_row};
+use crate::audio_narr_list::{NarratorRow, accent_name, gender_name};
 pub(crate) use crate::audio_narr_list::{has_narrator_options, narrators_section};
 use crate::audio_narr_view_ids::{
     add_clip_id, add_preset_id, add_prompt_id, apply_id, delete_id, likeness_id,
@@ -81,24 +81,24 @@ fn manager_content(
         egui::ScrollArea::vertical()
             .max_height(230.0)
             .show(&mut columns[0], |ui| {
+                let mut rows = Vec::with_capacity(entries.len());
                 for narrator in &entries {
-                    let selected = state.selected.as_deref() == Some(narrator.name.as_str());
                     let needs = narrator.needs_engine(state.loaded_engine.as_deref());
                     let label = needs.as_ref().map_or_else(
                         || narrator.name.clone(),
                         |message| format!("{}  {message}", narrator.name),
                     );
-                    let response = narrator_row(
-                        ui,
-                        manage_narrator_entry_id(&narrator.name),
-                        narrator,
-                        &label,
-                        selected,
-                    );
-                    if response.clicked() {
+                    let row = NarratorRow::new(ui, manage_narrator_entry_id(&narrator.name), label);
+                    if row.response.clicked()
+                        && state.selected.as_deref() != Some(narrator.name.as_str())
+                    {
                         state.select(Some(&narrator.name));
-                        ui.ctx().request_repaint();
                     }
+                    rows.push(row);
+                }
+                for (narrator, row) in entries.iter().zip(rows) {
+                    let selected = state.selected.as_deref() == Some(narrator.name.as_str());
+                    row.paint(ui, narrator, selected);
                 }
             });
         columns[1].heading("Settings");
