@@ -50,6 +50,7 @@ pub mod paste;
 #[cfg(test)]
 #[path = "paste_tests.rs"]
 mod paste_tests;
+pub mod play_along;
 pub mod session;
 mod session_narrator;
 #[cfg(test)]

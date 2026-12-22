@@ -85,7 +85,10 @@ pub(crate) fn narrators_section(ui: &mut egui::Ui, state: &mut GuiState) {
     }
     let line_count = state.audio.book.selection.len();
     let hint = match line_count {
-        0 => "Click a line number to select a line.".to_owned(),
+        0 if state.audio.book.rows.is_empty() => {
+            "Click a narrator. The text you open next will use it.".to_owned()
+        }
+        0 => "Click a narrator to use it for every line.".to_owned(),
         1 => "1 line selected".to_owned(),
         count => format!("{count} lines selected"),
     };
@@ -98,11 +101,11 @@ pub(crate) fn narrators_section(ui: &mut egui::Ui, state: &mut GuiState) {
             narrator_label(narrator, show_tags),
         );
         if row.response.clicked() {
-            assign_to_selection(state, &narrator.name);
+            pick(state, &narrator.name);
         }
         rows.push(row);
     }
-    let selected = assigned_to_selection(state);
+    let selected = shown_as_picked(state);
     for (narrator, row) in entries.iter().zip(rows) {
         row.paint(ui, narrator, selected == Some(narrator.name.as_str()));
     }
@@ -305,41 +308,32 @@ fn narrator_label(narrator: &Narrator, show_tags: bool) -> String {
     label
 }
 
-fn assigned_to_selection(state: &GuiState) -> Option<&str> {
-    let mut selected = state
-        .audio
-        .book
+/// The narrator to highlight: the one every selected line has (every line when none is
+/// selected), or with no book open the one waiting for the next text.
+fn shown_as_picked(state: &GuiState) -> Option<&str> {
+    let book = &state.audio.book;
+    if book.rows.is_empty() {
+        return state.audio.narrators.picked_usable();
+    }
+    let mut rows = book
         .rows
         .iter()
-        .filter(|row| state.audio.book.selection.contains(&row.line_id));
-    let name = selected.next()?.narrator.as_deref()?;
-    selected
-        .all(|row| row.narrator.as_deref() == Some(name))
+        .filter(|row| book.selection.is_empty() || book.selection.contains(&row.line_id));
+    let name = rows.next()?.narrator.as_deref()?;
+    rows.all(|row| row.narrator.as_deref() == Some(name))
         .then_some(name)
 }
 
-fn assign_to_selection(state: &mut GuiState, name: &str) {
-    let line_id = state
-        .audio
-        .book
-        .rows
-        .iter()
-        .find(|row| state.audio.book.selection.contains(&row.line_id))
-        .map(|row| row.line_id.clone());
-    let Some(line_id) = line_id else {
-        state.audio.book.message = Some(if state.audio.book.session.is_some() {
-            "Select one or more lines first.".into()
-        } else {
-            "Open a book first.".into()
-        });
-        return;
-    };
-    if let Err(error) = state
-        .audio
-        .pick_line_narrator(&line_id, Some(name.to_owned()))
+/// A click on a narrator: the selected lines get it, or every line when none is selected.
+/// It also stays picked for the text opened next.
+fn pick(state: &mut GuiState, name: &str) {
+    if !state.audio.book.rows.is_empty()
+        && let Err(error) = state.audio.assign_narrator(name)
     {
         state.audio.book.message = Some(error);
+        return;
     }
+    state.audio.narrators.picked = Some(name.to_owned());
 }
 
 fn gender_word(gender: GenderTag) -> &'static str {

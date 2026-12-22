@@ -25,15 +25,16 @@ the `.dmg`. To make one on a Mac: `bash scripts/release.sh`, then `bash scripts/
 A published release cannot be changed, so never try to add a file to one: a Mac fix goes out
 with the next version.
 
-## Where 1.0.7 stands
+## Where 1.0.8 stands
 
-1.0.7 holds all Mac and Linux fixes sent back so far, so start new work from `main`. GitHub's
+1.0.8 holds all Mac and Linux fixes sent back so far, so start new work from `main`. GitHub's
 Macs have no usable graphics card, so please try by hand:
 
 - Help, About: the macOS version and the chip with its memory are shown, and every link opens.
 - The button and the MCP `open_cli` tool that open the terminal chat: a Terminal window opens
   (macOS asks once to allow it).
-- The Assistant tab, and the GPU notice in Chat, Audio and Images.
+- The Assistant tab, and the GPU notice in Chat, Audio and Images, also with a Chat model loaded.
+- Audio: Cmd+A and Cmd-click select lines, and a narrator's name stays inside its column.
 - One chat, one picture, one audio export. MP3 and M4B need FFmpeg: `brew install ffmpeg`. Apps
   opened from Applications do not get Terminal's search path, so check that FFmpeg is found.
 - The model list on a Mac still offers the Qwen picture models next to the Mac one (FLUX.2

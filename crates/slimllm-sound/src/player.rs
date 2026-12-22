@@ -30,6 +30,8 @@ pub enum PlayEvent {
 pub(crate) enum PlayerCommand {
     Play {
         items: Vec<PlayItem>,
+        /// Later items; the run ends once this closes and everything has played.
+        more: Option<Receiver<PlayItem>>,
         gap_ms: u32,
         generation: u64,
     },
@@ -84,6 +86,26 @@ impl Player {
 
     /// Plays exactly the items supplied, in their order, with silence between successful lines.
     pub fn play(&self, items: Vec<PlayItem>, gap_ms: u32) -> Result<(), SoundError> {
+        self.start(items, None, gap_ms)
+    }
+
+    /// Plays `items`, then whatever arrives on `more`, waiting quietly in between. Playback
+    /// finishes when the sender is dropped and the last item has played.
+    pub fn play_along(
+        &self,
+        items: Vec<PlayItem>,
+        more: Receiver<PlayItem>,
+        gap_ms: u32,
+    ) -> Result<(), SoundError> {
+        self.start(items, Some(more), gap_ms)
+    }
+
+    fn start(
+        &self,
+        items: Vec<PlayItem>,
+        more: Option<Receiver<PlayItem>>,
+        gap_ms: u32,
+    ) -> Result<(), SoundError> {
         let generation = self
             .generation
             .fetch_add(1, Ordering::AcqRel)
@@ -91,6 +113,7 @@ impl Player {
         self.commands
             .send(PlayerCommand::Play {
                 items,
+                more,
                 gap_ms,
                 generation,
             })

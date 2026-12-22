@@ -77,6 +77,9 @@ impl AudioState {
             Vec::new()
         };
         for event in events {
+            if let Some(along) = self.along.as_mut() {
+                along.note(&event);
+            }
             match event {
                 WorkerEvent::Progress { done, total } => {
                     self.generation.done = done;
@@ -100,6 +103,34 @@ impl AudioState {
                 | WorkerEvent::LineDone { .. }
                 | WorkerEvent::LineSkipped(_) => {}
             }
+        }
+    }
+
+    /// Hands lines the job has finished since to a player that follows it. When the job has
+    /// ended, the player gets the rest and then finishes by itself.
+    pub(super) fn play_finished_lines(&mut self, job_ended: bool) {
+        if let (Some(more), Some(along), Some(session)) = (
+            self.more.as_ref(),
+            self.along.as_mut(),
+            self.session.as_ref(),
+        ) && let Ok(session) = session.lock()
+        {
+            let ids = if job_ended {
+                along.rest(session.book())
+            } else {
+                along.ready(session.book())
+            };
+            for id in ids {
+                if let Ok(path) = session.audio_path(&id)
+                    && more.send(PlayItem { id, path }).is_ok()
+                {
+                    self.playback.total += 1;
+                }
+            }
+        }
+        if job_ended {
+            self.along = None;
+            self.more = None;
         }
     }
 

@@ -291,7 +291,12 @@ impl Shot {
                 .plan
                 .chat
                 .clone()
-                .map(|id| Action::Chats(ChatsAction::Open(id)));
+                .map(|id| Action::Chats(ChatsAction::Open(id)))
+                // Audio and Images show whether Chat has a model in memory.
+                .or_else(|| {
+                    matches!(state.tool, Tool::Audio | Tool::Images)
+                        .then_some(Action::RefreshModels)
+                });
         };
         if let Some(result) = self.saved.lock().ok().and_then(|mut s| s.take()) {
             match result {

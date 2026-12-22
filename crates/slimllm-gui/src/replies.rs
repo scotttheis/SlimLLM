@@ -21,7 +21,16 @@ impl GuiState {
                 if result.is_ok() {
                     self.audio.words.changed_line_ids.clear();
                 }
+                let opened = result.is_ok();
                 self.audio.book.finish_import(result);
+                let picked = self.audio.narrators.picked_usable().map(str::to_owned);
+                if opened && let Some(name) = picked {
+                    // Assigning clears the message line, which says how many lines came in.
+                    let imported = self.audio.book.message.take();
+                    if self.audio.book.assign_narrator(&name).is_ok() {
+                        self.audio.book.message = imported;
+                    }
+                }
             }
             crate::audio_book::BookReply::ImportCancelled => self.audio.book.cancel_import(),
         }

@@ -72,6 +72,68 @@ fn audio_offers_to_release_images_only_when_audio_needs_the_gpu() {
     );
 }
 
+fn chat_model(status: &str) -> slimllm_core::engine::models::ModelEntry {
+    slimllm_core::engine::models::ModelEntry {
+        id: "chat-model".into(),
+        status: Some(status.into()),
+        size_bytes: None,
+    }
+}
+
+/// 1.0.7 said nothing: Chat takes no lease, and only leases were looked at.
+#[test]
+fn a_loaded_chat_model_can_be_released_from_audio_and_images() {
+    let tools = [
+        Tool::Images,
+        #[cfg(feature = "audio")]
+        Tool::Audio,
+    ];
+    for tool in tools {
+        let ctx = egui::Context::default();
+        let mut state = crate::view::tests::state();
+        state.tool = tool;
+        draw(&ctx, &mut state, vec![]);
+        assert!(ctx.read_response(release_id()).is_none(), "nothing loaded");
+        state.model_list.models.push(chat_model("loaded"));
+        assert!(state.follows_chat_model());
+        draw(&ctx, &mut state, vec![]);
+        draw(&ctx, &mut state, vec![]);
+        let at = ctx.read_response(release_id()).expect("the notice").rect;
+        let actions = click(&ctx, &mut state, at.center());
+        assert!(
+            actions
+                .iter()
+                .any(|a| matches!(a, Action::UnloadModel(m) if m == "chat-model")),
+            "{tool:?}: {actions:?}"
+        );
+        state.on_model_op(false, "chat-model", Ok(()));
+        draw(&ctx, &mut state, vec![]);
+        draw(&ctx, &mut state, vec![]);
+        assert!(ctx.read_response(release_id()).is_none(), "released");
+        assert!(state.image_gpu_blocked().is_none());
+    }
+}
+
+#[test]
+fn chat_shows_no_notice_about_its_own_model() {
+    let ctx = egui::Context::default();
+    let mut state = crate::view::tests::state();
+    state.model_list.models.push(chat_model("loaded"));
+    state.tool = Tool::Chat;
+    draw(&ctx, &mut state, vec![]);
+    assert!(ctx.read_response(release_id()).is_none());
+    #[cfg(feature = "audio")]
+    {
+        state.tool = Tool::Audio;
+        state.audio.device = slimllm_audio::traits::Device::Cpu;
+        draw(&ctx, &mut state, vec![]);
+        assert!(
+            ctx.read_response(release_id()).is_none(),
+            "speech on the processor does not need the card"
+        );
+    }
+}
+
 #[test]
 fn loading_images_prompts_before_replacing_a_loaded_chat_model() {
     let ctx = egui::Context::default();

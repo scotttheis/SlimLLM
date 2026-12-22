@@ -85,6 +85,14 @@ impl AudioState {
         self.book.clear_narrators()
     }
 
+    /// Gives a narrator to the selected lines, or to every line when none is selected.
+    pub fn assign_narrator(&mut self, name: &str) -> Result<(), String> {
+        if let Some(reason) = blocked_reason(self, GuardedOperation::ChangeLineNarrator) {
+            return Err(reason.into());
+        }
+        self.book.assign_narrator(name)
+    }
+
     pub fn pick_line_narrator(
         &mut self,
         line_id: &str,

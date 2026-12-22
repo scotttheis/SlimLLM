@@ -91,7 +91,7 @@ fn help_window(ctx: &egui::Context, state: &mut GuiState) {
 }
 
 pub fn central(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
-    if ui.input(|input| input.modifiers.ctrl && input.key_pressed(Key::S))
+    if ui.input(|input| input.modifiers.command && input.key_pressed(Key::S))
         && let Some(action) = state.audio.handle_save_shortcut(true, true)
     {
         actions.push(action);

@@ -154,8 +154,7 @@ impl eframe::App for GuiApp {
         #[cfg(feature = "voice")]
         let voice_actions = self.voice_frame();
         let track_idle_models = self.shot.is_none()
-            && (matches!(self.state.tool, state::Tool::Chat | state::Tool::Assistant)
-                || self.state.idle_watched_model().is_some());
+            && (self.state.follows_chat_model() || self.state.idle_watched_model().is_some());
         if let Some(after) = self.backend.tick(&mut self.state, track_idle_models) {
             ui.ctx().request_repaint_after(after);
         }

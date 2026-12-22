@@ -84,6 +84,8 @@ pub(crate) fn install(state: &mut GuiState) {
         .audio
         .narrators
         .set_engine(Some("fake".into()), vec!["alice".into(), "bob".into()]);
+    // Loaded and with a narrator on both selected lines: Generate Selected Line is outlined.
+    state.audio.loaded_model = Some("Fake Audio Model".into());
     state.audio.book.selection = HashSet::from(["3".into(), "4".into()]);
     state.audio.book.anchor = Some("3".into());
 }

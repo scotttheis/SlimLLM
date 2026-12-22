@@ -95,6 +95,8 @@ pub struct AudioNarratorState {
     /// Engine of the speech model chosen in the Model dropdown: only its narrators are listed,
     /// even before it is loaded. `None` falls back to the loaded engine.
     pub shown_engine: Option<String>,
+    /// The narrator last clicked in the right bar: text opened next gets it on every line.
+    pub picked: Option<String>,
 }
 
 impl AudioNarratorState {
@@ -112,6 +114,15 @@ impl AudioNarratorState {
             .iter()
             .filter(|n| n.engine == engine)
             .collect()
+    }
+
+    /// The picked narrator, if the chosen speech model has it.
+    pub fn picked_usable(&self) -> Option<&str> {
+        let picked = self.picked.as_deref()?;
+        self.usable()
+            .into_iter()
+            .find(|narrator| narrator.name == picked)
+            .map(|narrator| narrator.name.as_str())
     }
 
     /// Usable narrators after the search and the accent and gender choices, in the chosen order.

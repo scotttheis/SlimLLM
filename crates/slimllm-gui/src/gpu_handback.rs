@@ -26,6 +26,18 @@ struct GpuConflict<'a> {
     local: bool,
 }
 
+/// What the notice above a tab is about.
+enum Holder {
+    /// Audio, Images or an unknown program holds the card.
+    Tool {
+        owner: Option<Owner>,
+        model: Option<String>,
+        local: bool,
+    },
+    /// Chat's model is in memory; it takes no lease, so the engine's own list tells.
+    Chat(String),
+}
+
 impl GuiState {
     fn gpu_conflict(&self, tool: Tool) -> Option<GpuConflict<'_>> {
         #[cfg(feature = "audio")]
@@ -62,6 +74,42 @@ impl GuiState {
             });
         }
         None
+    }
+
+    /// The Chat model in memory, when Audio or Images is open and would need its place.
+    fn chat_holds_card(&self) -> Option<String> {
+        match self.tool {
+            Tool::Images if self.image.status.holds_gpu => return None,
+            Tool::Images => {}
+            #[cfg(feature = "audio")]
+            Tool::Audio if self.audio.device == slimllm_audio::traits::Device::Gpu => {}
+            _ => return None,
+        }
+        #[cfg(feature = "audio")]
+        if self.audio.lease.is_some() {
+            return None;
+        }
+        self.unload_target()
+    }
+
+    /// Whether the open tab shows what Chat has in memory, so it must be kept up to date.
+    pub(crate) fn follows_chat_model(&self) -> bool {
+        match self.tool {
+            Tool::Chat | Tool::Assistant => true,
+            // Once Audio or Images holds the card, Chat's engine is stopped.
+            _ => {
+                self.gpu_conflict(self.tool).is_none() && !self.image.status.holds_gpu && {
+                    #[cfg(feature = "audio")]
+                    {
+                        self.audio.lease.is_none()
+                    }
+                    #[cfg(not(feature = "audio"))]
+                    {
+                        true
+                    }
+                }
+            }
+        }
     }
 
     pub(crate) fn image_gpu_blocked(&self) -> Option<&'static str> {
@@ -124,23 +172,23 @@ impl GuiState {
 }
 
 pub(crate) fn release_banner(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
-    let conflict = state.gpu_conflict(state.tool);
+    let holder = match state.gpu_conflict(state.tool) {
+        Some(conflict) => Some(Holder::Tool {
+            owner: conflict.owner,
+            model: conflict.model.map(str::to_owned),
+            local: conflict.local,
+        }),
+        None => state.chat_holds_card().map(Holder::Chat),
+    };
     let image_lease_error = state.tool == Tool::Images
         && state
             .image
             .error
             .as_deref()
             .is_some_and(is_lease_conflict_error);
-    if conflict.is_none() && !image_lease_error {
+    if holder.is_none() && !image_lease_error {
         return;
     }
-    let details = conflict.map(|conflict| {
-        (
-            conflict.owner,
-            conflict.model.map(str::to_owned),
-            conflict.local,
-        )
-    });
     egui::Panel::top("gpu-handoff")
         .resizable(false)
         .show_separator_line(false)
@@ -151,10 +199,18 @@ pub(crate) fn release_banner(ui: &mut egui::Ui, state: &mut GuiState, actions: &
         .show(ui, |ui| {
             crate::view_widgets::notice(ui, crate::view_widgets::Tone::Warn, |ui| {
                 ui.set_min_width(ui.available_width());
-                let Some((owner, model, local)) = details else {
-                    ui.label(theme::title("The GPU was busy"));
-                    ui.label("Try again once the GPU is free.");
-                    return;
+                let (owner, model, local) = match holder {
+                    None => {
+                        ui.label(theme::title("The GPU was busy"));
+                        ui.label("Try again once the GPU is free.");
+                        return;
+                    }
+                    Some(Holder::Chat(model)) => return chat_notice(ui, state, &model, actions),
+                    Some(Holder::Tool {
+                        owner,
+                        model,
+                        local,
+                    }) => (owner, model, local),
                 };
                 let owner_name = owner.map_or("another SlimLLM tool", Owner::name);
                 ui.label(theme::title(format!("The GPU is in use by {owner_name}")));
@@ -212,6 +268,27 @@ pub(crate) fn release_banner(ui: &mut egui::Ui, state: &mut GuiState, actions: &
                 }
             });
         });
+}
+
+/// The notice's contents while Chat's model is in memory.
+fn chat_notice(ui: &mut egui::Ui, state: &mut GuiState, model: &str, actions: &mut Vec<Action>) {
+    ui.label(theme::title("The GPU is in use by Chat"));
+    ui.label(model);
+    let blocked = state.unload_blocked();
+    if let Some(reason) = blocked {
+        ui.label(reason);
+    }
+    let release = ui.add_enabled(
+        blocked.is_none(),
+        theme::primary_button(ui, "Release Chat model"),
+    );
+    ui.interact(release.rect, release_id(), egui::Sense::hover());
+    if release.clicked() {
+        actions.extend(state.request_unload());
+    }
+    if let Some(error) = &state.model_list.op_error {
+        ui.label(RichText::new(error).color(theme::colors(ui).danger));
+    }
 }
 
 pub(crate) fn is_lease_conflict_error(message: &str) -> bool {

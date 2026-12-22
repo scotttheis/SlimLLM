@@ -735,6 +735,29 @@ async fn mcp_audio_plays_selected_lines_and_supports_transport_controls() {
 }
 
 #[tokio::test]
+async fn mcp_audio_play_follows_a_running_generation() {
+    let setup = setup().await;
+    let text = (1..=12)
+        .map(|n| format!("Followed line number {n} has a few words."))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let book = json!({"name": "Follow", "text": text, "split": "paragraph"});
+    structured(call(&setup, "audio_create_book", book).await);
+    let reader = json!({"name": "Reader", "model": "fake", "voice": "alice"});
+    structured(call(&setup, "audio_add_preset_narrator", reader).await);
+    structured(call(&setup, "audio_set_narrator", json!({"narrator": "Reader"})).await);
+    structured(call(&setup, "audio_generate", json!({})).await);
+    let started = structured(call(&setup, "audio_play", json!({})).await);
+    assert_eq!(started["following_generation"], true);
+    let first = started["lines"].as_u64().unwrap();
+    assert!(first < 12, "generation had already finished: {started}");
+
+    let status = wait_until(&setup, |status| status["playback"]["total"] == 12).await;
+    assert_eq!(status["playback"]["active"], true);
+    structured(call(&setup, "audio_playback_stop", json!({})).await);
+}
+
+#[tokio::test]
 async fn mcp_audio_live_stream_uses_fake_output_and_stops_generation() {
     let setup = setup().await;
     // Forty lines (about 30 s of fake playback) so the book cannot finish playing before

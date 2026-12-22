@@ -1,6 +1,5 @@
 //! State transitions and reply handling for Audio generation controls.
 
-use std::collections::HashSet;
 use std::path::PathBuf;
 
 use slimllm_audio::book::LineStatus;
@@ -234,14 +233,7 @@ impl AudioState {
             self.book.message = Some("Open a book first".into());
             return Err(());
         }
-        let loaded_engine = self.narrators.loaded_engine.as_deref();
-        let assigned: HashSet<&str> = self
-            .narrators
-            .narrators
-            .iter()
-            .filter(|narrator| Some(narrator.engine.as_str()) == loaded_engine)
-            .map(|narrator| narrator.name.as_str())
-            .collect();
+        let assigned = self.speakable_narrators();
         let default_available = !self.narrators.presets.is_empty();
         let target_rows: Vec<_> = match job {
             Job::GenerateAll => self
@@ -403,7 +395,11 @@ impl GuiState {
             PlayEvent::LineFailed { id, error } => {
                 self.audio.book.message = Some(format!("Line {id}: {error}"));
             }
-            PlayEvent::LineFinished(_) => {}
+            PlayEvent::LineFinished(_) => {
+                if self.audio.generating {
+                    self.audio.generation.transport_status = "Waiting for the next line".into();
+                }
+            }
             PlayEvent::Paused => self.audio.generation.playback_paused = true,
             PlayEvent::Resumed => self.audio.generation.playback_paused = false,
             PlayEvent::Stopped => {

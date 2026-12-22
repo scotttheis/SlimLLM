@@ -467,3 +467,6 @@ fn a_long_line_stays_inside_its_own_row() {
         "{first:?} runs into {second:?}"
     );
 }
+
+#[path = "audio_book_table_select_tests.rs"]
+mod select;

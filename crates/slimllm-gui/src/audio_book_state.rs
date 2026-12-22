@@ -127,18 +127,29 @@ impl AudioBookState {
         if !self.rows.iter().any(|row| row.line_id == picking_row) {
             return Err("The line is no longer in this book.".into());
         }
-        let apply_to_selection = self.selection.contains(picking_row);
+        if self.selection.contains(picking_row) {
+            self.set_narrators(narrator, |book, row| book.selection.contains(&row.line_id))
+        } else {
+            self.set_narrators(narrator, |_, row| row.line_id == picking_row)
+        }
+    }
+
+    /// Gives `name` to the selected lines, or to every line when none is selected.
+    pub fn assign_narrator(&mut self, name: &str) -> Result<(), String> {
+        self.set_narrators(Some(name.to_owned()), |book, row| {
+            book.selection.is_empty() || book.selection.contains(&row.line_id)
+        })
+    }
+
+    fn set_narrators(
+        &mut self,
+        narrator: Option<String>,
+        wanted: impl Fn(&Self, &BookRow) -> bool,
+    ) -> Result<(), String> {
         let changed: HashSet<&str> = self
             .rows
             .iter()
-            .filter(|row| {
-                row.narrator != narrator
-                    && if apply_to_selection {
-                        self.selection.contains(&row.line_id)
-                    } else {
-                        row.line_id == picking_row
-                    }
-            })
+            .filter(|row| row.narrator != narrator && wanted(self, row))
             .map(|row| row.line_id.as_str())
             .collect();
         if changed.is_empty() {
@@ -225,6 +236,10 @@ impl AudioBookState {
             self.selection.insert(line_id.to_owned());
             self.anchor = Some(line_id.to_owned());
         }
+    }
+
+    pub fn select_all(&mut self) {
+        self.selection = self.rows.iter().map(|row| row.line_id.clone()).collect();
     }
 
     pub fn set_hovered_row(&mut self, row: Option<String>) {

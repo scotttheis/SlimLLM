@@ -20,6 +20,8 @@ impl AudioGenBackend {
         if !self.ensure_worker(state, engine) {
             return;
         }
+        self.more = None;
+        self.along = session_snapshot(state).and_then(|(book, _)| PlayAlong::new(&book, &job));
         self.send_worker(state, WorkerCmd::Start(job));
     }
 

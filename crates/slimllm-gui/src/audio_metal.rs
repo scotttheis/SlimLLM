@@ -58,6 +58,8 @@ pub struct Metal<'a> {
     pub glow: f32,
     /// A mode that is on (playing, paused, generating) keeps the icon's edge lit.
     pub mode: Mode,
+    /// The button to press next: a blue outline, as on Load.
+    pub next: bool,
 }
 
 impl<'a> Metal<'a> {
@@ -69,7 +71,13 @@ impl<'a> Metal<'a> {
             size: vec2(0.0, 40.0),
             glow: 0.0,
             mode: Mode::Idle,
+            next: false,
         }
+    }
+
+    pub fn next(mut self, next: bool) -> Self {
+        self.next = next;
+        self
     }
 
     pub fn mode(mut self, mode: Mode) -> Self {
@@ -193,6 +201,19 @@ pub fn metal_button(ui: &mut egui::Ui, spec: Metal<'_>, enabled: bool) -> Respon
         Stroke::new(1.0, f.outline),
         StrokeKind::Inside,
     );
+    let next = ui.ctx().animate_bool_with_time(
+        response.id.with("next-step"),
+        spec.next && enabled,
+        crate::theme::ANIM,
+    );
+    if next > 0.0 {
+        painter.rect_stroke(
+            rect,
+            radius,
+            Stroke::new(2.0, palette.accent.gamma_multiply(next)),
+            StrokeKind::Inside,
+        );
+    }
 
     // Layout: icon and label centered as one group; a press nudges them down a pixel.
     let font = |size: f32| FontId::new(size, crate::theme_fonts::medium_family());

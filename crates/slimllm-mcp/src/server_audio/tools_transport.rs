@@ -5,7 +5,7 @@ use super::*;
 #[tool_router(router = audio_transport_router, vis = "pub(super)")]
 impl SlimServer {
     #[tool(
-        description = "Play completed lines from the open Audio book. Omit line_ids to play from the start, or provide selected completed line IDs in book order. Audio is sent to this computer's default output device; ask the user before starting playback.",
+        description = "Play completed lines from the open Audio book. Omit line_ids to play from the start, or provide selected completed line IDs in book order. While audio_generate or audio_regenerate_all is still running, omitting line_ids plays that job's finished lines and then each further line as soon as it is ready. Audio is sent to this computer's default output device; ask the user before starting playback.",
         annotations(
             title = "Play Audio book",
             read_only_hint = false,

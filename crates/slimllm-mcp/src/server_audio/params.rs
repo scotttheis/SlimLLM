@@ -237,7 +237,7 @@ pub struct AudioRegenParams {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct AudioPlaybackParams {
-    /// Omit to play every completed line from the beginning; otherwise play these completed line IDs in book order.
+    /// Omit to play every completed line from the beginning (during generation: the running job's lines, continuing as they finish); otherwise play these completed line IDs in book order.
     pub line_ids: Option<Vec<String>>,
 }
 

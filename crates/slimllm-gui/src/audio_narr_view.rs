@@ -83,12 +83,8 @@ fn manager_content(
             .show(&mut columns[0], |ui| {
                 let mut rows = Vec::with_capacity(entries.len());
                 for narrator in &entries {
-                    let needs = narrator.needs_engine(state.loaded_engine.as_deref());
-                    let label = needs.as_ref().map_or_else(
-                        || narrator.name.clone(),
-                        |message| format!("{}  {message}", narrator.name),
-                    );
-                    let row = NarratorRow::new(ui, manage_narrator_entry_id(&narrator.name), label);
+                    let id = manage_narrator_entry_id(&narrator.name);
+                    let row = NarratorRow::new(ui, id, narrator.name.clone());
                     if row.response.clicked()
                         && state.selected.as_deref() != Some(narrator.name.as_str())
                     {

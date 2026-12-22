@@ -9,6 +9,9 @@ use slimllm_sound::PlayEvent;
 
 #[path = "audio_gen_actions.rs"]
 mod actions;
+#[path = "audio_gen_next.rs"]
+mod next;
+pub use next::GenerateStep;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProgressColor {

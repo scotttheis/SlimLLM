@@ -51,10 +51,11 @@ impl AudioRuntime {
         let output = self.audio_output().await?;
         let mut state = self.state.lock().await;
         state.refresh_playback();
-        if state.starting
-            || state.worker.as_ref().is_some_and(WorkerHandle::is_busy)
-            || say_is_active(&state)
-        {
+        // While a job runs, omitting line_ids plays its finished lines and then the others
+        // as they finish.
+        let generating = state.worker.as_ref().is_some_and(WorkerHandle::is_busy);
+        let follow = generating && line_ids.is_none() && state.along.is_some();
+        if state.starting || say_is_active(&state) || (generating && state.along.is_none()) {
             return Err(busy_message(&state, "playback"));
         }
         if state.export.is_some() {
@@ -67,12 +68,19 @@ impl AudioRuntime {
         }
         let session = state
             .session
-            .as_ref()
+            .clone()
             .ok_or_else(|| "Open or create an Audio book first.".to_owned())?;
         let session = session
             .lock()
             .map_err(|_| "The Audio book is locked.".to_owned())?;
         let book = session.book();
+        let ready = follow
+            .then_some(state.along.as_mut())
+            .flatten()
+            .map(|along| {
+                along.restart();
+                along.ready(book)
+            });
         if let Some(ids) = line_ids.as_ref() {
             if ids.is_empty() {
                 return Err("line_ids cannot be empty; omit them to play from the start.".into());
@@ -96,6 +104,7 @@ impl AudioRuntime {
                     && line.audio.is_some()
                     && line_ids
                         .as_ref()
+                        .or(ready.as_ref())
                         .is_none_or(|ids| ids.iter().any(|id| id == &line.id))
             })
             .map(|line| {
@@ -107,7 +116,7 @@ impl AudioRuntime {
                 })
             })
             .collect::<Result<_, String>>()?;
-        if items.is_empty() {
+        if items.is_empty() && !follow {
             return Err("No generated Audio is available to play.".into());
         }
         let total = items.len();
@@ -116,12 +125,18 @@ impl AudioRuntime {
         if state.player.is_none() {
             state.player = Some(Player::new(output).map_err(|error| error.to_string())?);
         }
-        state
+        let (more, later) = std::sync::mpsc::channel();
+        state.more = follow.then_some(more);
+        let player = state
             .player
             .as_ref()
-            .ok_or_else(|| "The Audio player is unavailable.".to_owned())?
-            .play(items, gap_ms)
-            .map_err(|error| error.to_string())?;
+            .ok_or_else(|| "The Audio player is unavailable.".to_owned())?;
+        if follow {
+            player.play_along(items, later, gap_ms)
+        } else {
+            player.play(items, gap_ms)
+        }
+        .map_err(|error| error.to_string())?;
         state.playback = PlaybackStatus {
             active: true,
             paused: false,
@@ -133,7 +148,7 @@ impl AudioRuntime {
             error: None,
         };
         Ok(
-            json!({"started": true, "mode": "files", "lines": total, "from_start": line_ids.is_none()}),
+            json!({"started": true, "mode": "files", "lines": total, "from_start": line_ids.is_none(), "following_generation": follow}),
         )
     }
 
@@ -204,6 +219,7 @@ impl AudioRuntime {
         }
         match state.playback.mode.as_deref() {
             Some("files") => {
+                state.more = None;
                 if let Some(player) = state.player.as_ref() {
                     player.stop();
                 }

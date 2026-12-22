@@ -39,6 +39,10 @@ pub(crate) fn regen_id(line_id: &str) -> egui::Id {
     egui::Id::unique(("audio-book-regen", line_id))
 }
 
+pub(crate) fn select_all_id() -> egui::Id {
+    egui::Id::unique("audio-book-select-all")
+}
+
 pub(crate) fn clear_lines_id() -> egui::Id {
     egui::Id::unique("audio-book-clear-lines")
 }

@@ -65,6 +65,44 @@ fn caller_can_play_one_item_a_selection_or_the_whole_list() {
 }
 
 #[test]
+fn a_run_that_is_still_growing_waits_then_plays_later_items_and_ends_when_closed() {
+    let directory = tempfile::tempdir().expect("temporary directory should be available");
+    let first = write_item(directory.path(), "first", &[0.2; 10], 1_000);
+    let second = write_item(directory.path(), "second", &[-0.4; 10], 1_000);
+    let output = timed_output();
+    let player = new_player(&output);
+    let (more, later) = std::sync::mpsc::channel();
+    player
+        .play_along(vec![first.clone()], later, 7)
+        .expect("play command should be accepted");
+    let mut events = Vec::new();
+    while !events.contains(&PlayEvent::LineFinished("first".into())) {
+        let event = player.events().recv_timeout(Duration::from_secs(2));
+        events.push(event.expect("the first item should play"));
+    }
+    std::thread::sleep(Duration::from_millis(40));
+    assert!(player.events().try_recv().is_err(), "it waits for more");
+
+    // Pause and resume work while it waits.
+    player.pause();
+    let event = player.events().recv_timeout(Duration::from_secs(2));
+    assert_eq!(event, Ok(PlayEvent::Paused));
+    more.send(second.clone()).expect("the run is open");
+    std::thread::sleep(Duration::from_millis(40));
+    assert!(player.events().try_recv().is_err(), "paused");
+    player.resume();
+    drop(more);
+    let events = wait_for_end(player.events());
+    assert_eq!(started_ids(&events), ["second"]);
+    assert_eq!(events.last(), Some(&PlayEvent::Finished));
+    let mut expected = read_item(&first);
+    expected.extend([0.0; 7]);
+    expected.extend(read_item(&second));
+    assert_eq!(flatten(&output), expected);
+    player.shutdown();
+}
+
+#[test]
 fn pause_stops_feeding_and_resume_continues_without_repeating_samples() {
     let directory = tempfile::tempdir().expect("temporary directory should be available");
     let samples: Vec<f32> = (0..2_000)

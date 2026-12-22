@@ -6,6 +6,7 @@ use eframe::egui::{self, Align2, Sense, Stroke, vec2};
 
 use crate::audio_book::BookAction;
 use crate::audio_book_view::{open_id, paste_text_id};
+use crate::audio_gen::GenerateStep;
 use crate::audio_gen_view::{
     generate_button_id, progress_color, progress_id, transport_button_id, transport_status_id,
 };
@@ -129,11 +130,13 @@ fn generate_section(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<A
         ready,
         state.audio.generation.exporting(),
     );
+    let next = state.audio.next_generate();
     let all = metal_button(
         ui,
         Metal::new("Generate All", Tone::Blue, Icon::GenerateAll)
             .size(vec2(0.0, 42.0))
-            .mode(run_mode(ui, state, "all")),
+            .mode(run_mode(ui, state, "all"))
+            .next(next == Some(GenerateStep::All)),
         flags.generate_all,
     )
     .on_disabled_hover_text("Load an Audio model and open a book first");
@@ -148,7 +151,8 @@ fn generate_section(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<A
         ui,
         Metal::new("Generate Selected Line", Tone::Blue, Icon::GenerateLine)
             .size(vec2(0.0, 42.0))
-            .mode(run_mode(ui, state, "line")),
+            .mode(run_mode(ui, state, "line"))
+            .next(next == Some(GenerateStep::Selected)),
         flags.generate_selected,
     )
     .on_disabled_hover_text("Select one or more lines first");

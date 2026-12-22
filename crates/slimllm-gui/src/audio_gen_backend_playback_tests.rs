@@ -14,6 +14,8 @@ use super::super::AudioGenBackend;
 use crate::audio_gen::AudioGenAction;
 use crate::state::{Action, GuiState, Tool};
 
+#[path = "audio_gen_backend_playback_along_tests.rs"]
+mod along_tests;
 #[path = "audio_gen_backend_playback_resume_tests.rs"]
 mod resume_tests;
 

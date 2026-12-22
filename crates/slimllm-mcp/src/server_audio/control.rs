@@ -85,6 +85,7 @@ impl AudioRuntime {
                     .worker
                     .as_ref()
                     .is_some_and(|worker| !worker.is_busy());
+            state.play_finished_lines(terminal);
             if terminal {
                 state.generation.active = false;
                 state.starting = true;

@@ -153,6 +153,10 @@ impl AudioRuntime {
                 return Err(error);
             }
         };
+        let along = session
+            .lock()
+            .ok()
+            .and_then(|session| PlayAlong::new(session.book(), &job));
         let mut worker = spawn_worker(engine, session, narrators);
         let live_receiver = if live {
             Some(worker.take_live_audio())
@@ -179,6 +183,8 @@ impl AudioRuntime {
             let mut state = self.state.lock().await;
             state.starting = false;
             state.worker = Some(worker);
+            state.along = along;
+            state.more = None;
             if live {
                 state.playback = PlaybackStatus {
                     active: true,

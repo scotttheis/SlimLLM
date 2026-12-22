@@ -93,9 +93,9 @@ CPU runs never take the GPU lease, so Chat and API clients can keep using the GP
 1. Open a book, paste text, or import a `.txt` or `.epub` file.
 2. Choose or add narrators. The Narrators card lists every narrator whose model is installed (loaded or not) and is hidden when there are none; each installed model's own voices are saved as narrators the first time Audio starts (a deleted one stays deleted). The 21 ready-made clips in the download (`narrators/`, inside the app on a Mac) are copied to `<data dir>/audio/packaged-narrators` and added once too, for Qwen3-TTS Base. Search, sort and accent/gender choices appear only when they change the list; **Rename** on a row (and under the model picker for models) changes the label only. For a model, type the new label and click the small save icon below the field, aligned to its right edge; Enter also saves and Esc cancels; Tools > Manage Narrators… opens the manager. A narrator can use an engine preset, a WAV clip of at least three
    seconds, or a converted voice prompt.
-3. Select one or more lines, then click a narrator in the right-hand list to assign it to them; the line menu is also available.
+3. Click a narrator in the right-hand list: the selected lines get it, or every line when none is selected. Picked before you open text, it goes on every imported or pasted line. The line menu is also available. **Select All** and Ctrl+A (Cmd+A on a Mac) select every line.
 4. Use **Generate** to make speech for all lines or the selection.
-5. Play a completed line, the selection, or the book.
+5. Play a completed line, the selection, or the book. While lines are being generated, Play starts with the finished ones and goes on in book order as the others finish.
 6. Use **Word Replacer** to apply ordered find-and-replace rules to the working book.
 7. **Save** the book. Changes to an opened saved book are kept only on Save.
 8. **Export** completed lines as an MP3 or M4B audiobook. Export uses `ffmpeg`.

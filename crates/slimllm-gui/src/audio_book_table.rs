@@ -8,8 +8,8 @@ use slimllm_audio::narrators::Narrator;
 use crate::audio_book::{AudioBookState, BookClick};
 pub(crate) use crate::audio_book_table_ids::{
     clear_generated_id, clear_lines_id, clear_narrator_id, generating_spinner_id, line_number_id,
-    narrator_dropdown_id, narrator_option_id, regen_id, row_surface_id, scroll_area_id, status_id,
-    text_edit_id,
+    narrator_dropdown_id, narrator_option_id, regen_id, row_surface_id, scroll_area_id,
+    select_all_id, status_id, text_edit_id,
 };
 use crate::audio_book_table_paint::{paint_row, status_badge, status_display};
 use crate::audio_guard::{GuardedOperation, blocked_reason};
@@ -18,16 +18,18 @@ use crate::theme;
 
 pub const ROW_HEIGHT: f32 = 64.0;
 const LINE_WIDTH: f32 = 60.0;
+/// The words "Select All" and "Clear Lines" in the interface font.
+const HEADER_LABELS: f32 = 136.0;
 const NARRATOR_WIDTH: f32 = 164.0;
 const STATUS_WIDTH: f32 = 120.0;
 const REGEN_WIDTH: f32 = 88.0;
 const CELL_GAP: f32 = 4.0;
+const SPINNER_ROOM: f32 = 24.0;
 
 struct RowActionContext<'a> {
     regen_enabled: bool,
     regen_blocked: &'static str,
     narrator_blocked: Option<&'static str>,
-    loaded_engine: Option<&'a str>,
     default_voice_available: bool,
     changed_line_ids: &'a HashSet<String>,
     /// The line being generated now: its row shows a spinner.
@@ -37,13 +39,13 @@ struct RowActionContext<'a> {
 
 /// Draws column controls and the virtualized list.
 pub fn show(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
+    select_all_shortcut(ui, &mut state.audio.book);
     draw_header(ui, state);
     let mut hovered = None;
     let mut regenerate_line = None;
     let regen_blocked = regen_blocked_reason(state);
     let regen_enabled = regen_blocked.is_none();
     let narrator_blocked = blocked_reason(&state.audio, GuardedOperation::ChangeLineNarrator);
-    let loaded_engine = state.audio.narrators.loaded_engine.as_deref();
     let choices = state
         .audio
         .narrators
@@ -90,7 +92,6 @@ pub fn show(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
                         regen_enabled,
                         regen_blocked: regen_blocked.map_or("", |reason| reason),
                         narrator_blocked,
-                        loaded_engine,
                         default_voice_available: !state.audio.narrators.presets.is_empty(),
                         changed_line_ids: &changed_line_ids,
                         generating_line,
@@ -109,6 +110,26 @@ pub fn show(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
         && let Some(action) = state.audio.request_regenerate_line(&line_id)
     {
         actions.push(action);
+    }
+}
+
+/// Ctrl+A (Cmd+A on a Mac) selects every line, also while the cursor is in a line's text.
+/// Other text boxes keep it for their own text.
+fn select_all_shortcut(ui: &egui::Ui, book: &mut AudioBookState) {
+    let focused = ui.memory(|memory| memory.focused());
+    let line = focused.filter(|id| {
+        book.rows
+            .iter()
+            .any(|row| text_edit_id(&row.line_id) == *id)
+    });
+    if focused.is_some() && line.is_none() {
+        return;
+    }
+    if ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
+        if let Some(id) = line {
+            ui.memory_mut(|memory| memory.surrender_focus(id));
+        }
+        book.select_all();
     }
 }
 
@@ -131,16 +152,38 @@ fn regen_blocked_reason(state: &GuiState) -> Option<&'static str> {
 fn draw_header(ui: &mut egui::Ui, state: &mut GuiState) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = CELL_GAP;
-        let clear_lines = ui.add_sized([LINE_WIDTH, 30.0], Button::new("Clear Lines"));
+        // Two buttons over the line and text columns; the word "Text" gets what is left.
+        let text_width = (ui.available_width()
+            - LINE_WIDTH
+            - NARRATOR_WIDTH
+            - STATUS_WIDTH
+            - REGEN_WIDTH
+            - CELL_GAP * 4.0)
+            .max(80.0);
+        let room = LINE_WIDTH + CELL_GAP + text_width;
+        // A button never gets narrower than its label, and one wider than its columns would
+        // stretch the whole table past the pane, so a narrow window gets tighter buttons.
+        let padding = ((room - CELL_GAP - HEADER_LABELS) / 4.0).clamp(1.0, 12.0);
+        let start = ui.cursor().left();
+        ui.spacing_mut().button_padding.x = padding;
+        let select_all = ui.add(Button::new("Select All").min_size(egui::vec2(0.0, 30.0)));
+        ui.interact(select_all.rect, select_all_id(), Sense::hover());
+        if select_all.clicked() {
+            state.audio.book.select_all();
+        }
+        let clear_lines = ui.add(Button::new("Clear Lines").min_size(egui::vec2(0.0, 30.0)));
         ui.interact(clear_lines.rect, clear_lines_id(), Sense::hover());
         if clear_lines.clicked() {
             state.audio.request_clear_lines();
         }
 
-        let text_width =
-            (ui.available_width() - NARRATOR_WIDTH - STATUS_WIDTH - REGEN_WIDTH - CELL_GAP * 3.0)
-                .max(80.0);
-        ui.add_sized([text_width, 30.0], egui::Label::new("Text"));
+        ui.spacing_mut().button_padding.x = 4.0;
+        let label = start + room - ui.cursor().left();
+        if label >= 40.0 {
+            ui.add_sized([label, 30.0], egui::Label::new("Text"));
+        } else {
+            ui.add_space(label.max(0.0));
+        }
 
         let clear_narrator = ui.add_sized([NARRATOR_WIDTH, 30.0], Button::new("Clear Narrator"));
         ui.interact(clear_narrator.rect, clear_narrator_id(), Sense::hover());
@@ -238,13 +281,7 @@ fn draw_row(
     let selected_text = match current.as_deref() {
         None if row_actions.default_voice_available => "Default".to_owned(),
         None => "Choose narrator".to_owned(),
-        Some(name) => match choices.iter().find(|item| item.name == name) {
-            Some(narrator) => match narrator.needs_engine(row_actions.loaded_engine) {
-                Some(needs) => format!("{name} · {needs}"),
-                None => narrator.name.clone(),
-            },
-            None => name.to_owned(),
-        },
+        Some(name) => name.to_owned(),
     };
     let mut narrator_ui = row_ui.new_child(
         UiBuilder::new()
@@ -253,6 +290,9 @@ fn draw_row(
     );
     let menu = egui::ComboBox::from_id_salt(("audio-book-narrator-menu", line_id))
         .selected_text(selected_text)
+        // A long name ends in "…" inside the column; the spinner needs the space after it.
+        .width(narrator_rect.width() - SPINNER_ROOM)
+        .truncate()
         .show_ui(&mut narrator_ui, |ui| {
             let default_label = if row_actions.default_voice_available {
                 "Default"
@@ -270,22 +310,17 @@ fn draw_row(
             );
             let mut picked = default.clicked().then_some(None);
             for choice in choices {
-                let label = match choice.needs_engine(row_actions.loaded_engine) {
-                    Some(needs) => format!("{} · {needs}", choice.name),
-                    None => choice.name.clone(),
-                };
-                let enabled = row_actions.narrator_blocked.is_none()
-                    && choice.selectable_for(row_actions.loaded_engine);
+                let chosen = current.as_deref() == Some(choice.name.as_str());
                 let option = ui.add_enabled(
-                    enabled,
-                    Button::selectable(current.as_deref() == Some(choice.name.as_str()), label),
+                    row_actions.narrator_blocked.is_none(),
+                    Button::selectable(chosen, &choice.name),
                 );
                 ui.interact(
                     option.rect,
                     narrator_option_id(line_id, &choice.name),
                     Sense::hover(),
                 );
-                if option.clicked() && enabled {
+                if option.clicked() {
                     picked = Some(Some(choice.name.clone()));
                 }
             }
@@ -374,7 +409,8 @@ fn select_row_on_click(ui: &egui::Ui, book: &mut AudioBookState, line_id: &str) 
     book.click_row(
         line_id,
         BookClick {
-            ctrl: modifiers.ctrl,
+            // Cmd on a Mac, where Ctrl+click is a right click.
+            ctrl: modifiers.command || modifiers.ctrl,
             shift: modifiers.shift,
         },
     );

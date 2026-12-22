@@ -11,13 +11,14 @@ use std::time::Duration;
 
 use slimllm_audio::book::Book;
 use slimllm_audio::narrators::NarratorStore;
+use slimllm_audio::play_along::PlayAlong;
 use slimllm_audio::session::Session;
 use slimllm_audio::traits::SpeechEngine;
 use slimllm_audio::worker::{
     GenState, Job, WorkerCmd, WorkerEvent, WorkerHandle, WorkerOptions, spawn_worker_with_options,
 };
 use slimllm_core::audio_config::ExportFormat;
-use slimllm_sound::{AudioOut, LivePlayer, PlayEvent, Player};
+use slimllm_sound::{AudioOut, LivePlayer, PlayEvent, PlayItem, Player};
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle as TokioJoinHandle;
 
@@ -41,6 +42,10 @@ pub(crate) struct AudioGenBackend {
     /// The book the worker writes into; a new book needs a new worker.
     worker_session: Option<Arc<Mutex<Session>>>,
     player: Option<Player>,
+    /// The running job, so Play can follow it line by line.
+    along: Option<PlayAlong>,
+    /// Hands the lines that finish later to the player; closed when the job ends.
+    more: Option<Sender<PlayItem>>,
     live_player: Option<LivePlayer>,
     output: Option<Arc<dyn AudioOut>>,
     output_factory: OutputFactory,
@@ -95,6 +100,8 @@ impl AudioGenBackend {
             worker: None,
             worker_session: None,
             player: None,
+            along: None,
+            more: None,
             live_player: None,
             output: None,
             output_factory,
@@ -178,6 +185,9 @@ impl AudioGenBackend {
                 match worker.events().try_recv() {
                     Ok(WorkerEvent::State(GenState::Idle)) if worker.is_busy() => {}
                     Ok(event) => {
+                        if let Some(along) = self.along.as_mut() {
+                            along.note(&event);
+                        }
                         if matches!(
                             &event,
                             WorkerEvent::State(GenState::Idle | GenState::Complete { .. })
@@ -191,6 +201,7 @@ impl AudioGenBackend {
                 }
             }
         }
+        self.play_finished_lines(job_ended);
         // The live job is over: close its channel, so the live player plays what it still has
         // and then reports Finished instead of waiting for more lines forever (15.5).
         if job_ended
@@ -262,6 +273,8 @@ impl AudioGenBackend {
         }
         let worker = self.worker.take();
         self.worker_session = None;
+        self.along = None;
+        self.more = None;
         let player = self.player.take();
         let live_player = self.live_player.take();
         let output = self.output.take();

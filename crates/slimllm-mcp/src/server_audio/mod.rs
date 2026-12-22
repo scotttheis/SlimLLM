@@ -18,6 +18,7 @@ use slimllm_audio::book::{
 use slimllm_audio::export::{ExportOutcome, ExportProgress, export_book};
 use slimllm_audio::lease::{self as gpu, Clock, EngineHost, GpuProbe, TakenGpu};
 use slimllm_audio::narrators::{AccentTag, GenderTag, Narrator, NarratorStore};
+use slimllm_audio::play_along::PlayAlong;
 use slimllm_audio::session::Session;
 use slimllm_audio::traits::VoiceRef;
 use slimllm_audio::words::{self, WordRule};
@@ -63,6 +64,10 @@ struct AudioState {
     narrators: Option<Arc<RwLock<NarratorStore>>>,
     output: Option<Arc<dyn AudioOut>>,
     player: Option<Player>,
+    /// The running job, so audio_play can follow it line by line.
+    along: Option<PlayAlong>,
+    /// Hands lines that finish later to the player; closed when the job ends.
+    more: Option<std::sync::mpsc::Sender<PlayItem>>,
     live_player: Option<LivePlayer>,
     playback: PlaybackStatus,
     say_task: Option<SayTask>,

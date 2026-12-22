@@ -41,11 +41,11 @@ pub const AUDIO_STEPS: &[(&str, &str)] = &[
     ),
     (
         "Assign a narrator",
-        "Click any part of a line's row other than a button or narrator dropdown to select it, then click a narrator in the right-hand list or use its narrator menu. Ctrl-click selects lines and Shift-click selects a range.",
+        "Click a narrator in the right-hand list: the selected lines get it, or every line when none is selected. Picked before you open text, it goes on every line that comes in.",
     ),
     (
         "Generate",
-        "Load a model on the right, then press Generate All or Generate Selected Line.",
+        "Load a model on the right, then press the outlined button: Generate All or Generate Selected Line. Play works while it runs.",
     ),
     (
         "Export",
@@ -58,6 +58,7 @@ pub const AUDIO_KEYS: &[(&str, &str)] = &[
     ("Ctrl+S", "Save the current working book."),
     ("Ctrl-click", "Select or deselect one line."),
     ("Shift-click", "Select a range of lines."),
+    ("Ctrl+A", "Select every line (Cmd+A on a Mac)."),
 ];
 
 /// The text Copy info puts on the clipboard. No folder paths: they hold the user's name.

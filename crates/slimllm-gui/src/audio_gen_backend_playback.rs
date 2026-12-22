@@ -53,6 +53,8 @@ impl AudioGenBackend {
         if let Some(old) = self.live_player.take() {
             old.shutdown();
         }
+        self.along = None;
+        self.more = None;
         self.live_draining = false;
         self.live_paused = false;
         self.live_player = Some(LivePlayer::spawn(
@@ -79,13 +81,23 @@ impl AudioGenBackend {
             state.audio.book.message = Some("Open a book first".into());
             return;
         };
+        // While a job runs, Play takes the job's finished lines and keeps going as more finish.
+        let following = self.worker_busy().then_some(self.along.as_mut()).flatten();
+        let waiting = following.is_some();
+        let ready = following.map(|along| {
+            along.restart();
+            along.ready(&book)
+        });
         let selection = state.audio.book.selection.clone();
         let items: Vec<_> = book
             .lines
             .iter()
             .filter(|line| {
                 line.status == LineStatus::Done
-                    && (selection.is_empty() || selection.contains(&line.id))
+                    && match &ready {
+                        Some(ready) => ready.contains(&line.id),
+                        None => selection.is_empty() || selection.contains(&line.id),
+                    }
             })
             .filter_map(|line| {
                 line.audio.as_ref().map(|audio| PlayItem {
@@ -94,7 +106,7 @@ impl AudioGenBackend {
                 })
             })
             .collect();
-        if items.is_empty() {
+        if items.is_empty() && !waiting {
             state.audio.book.message = Some("No generated audio to play".into());
             return;
         }
@@ -118,16 +130,57 @@ impl AudioGenBackend {
             state.audio.book.message = Some("The audio player is unavailable".into());
             return;
         };
-        match player.play(items, book.settings.pause_line_ms) {
+        let nothing_yet = items.is_empty();
+        let gap_ms = book.settings.pause_line_ms;
+        self.more = None;
+        let started = if waiting {
+            let (more, later) = std::sync::mpsc::channel();
+            self.more = Some(more);
+            player.play_along(items, later, gap_ms)
+        } else {
+            player.play(items, gap_ms)
+        };
+        match started {
             Ok(()) => {
                 self.playback_poll = true;
                 self.playback_paused = false;
                 state.audio.generation.playback_active = true;
                 state.audio.generation.playback_paused = false;
-                state.audio.generation.transport_status = "Playing audio".into();
+                state.audio.generation.transport_status = if nothing_yet {
+                    "Waiting for the first line".into()
+                } else {
+                    "Playing audio".into()
+                };
                 state.audio.book.message = None;
             }
             Err(error) => state.audio.book.message = Some(error.to_string()),
+        }
+    }
+
+    /// Hands lines the job has finished since to the player. When the job has ended, the
+    /// player gets the rest and then finishes by itself.
+    pub(super) fn play_finished_lines(&mut self, job_ended: bool) {
+        if let (Some(more), Some(along), Some(session)) = (
+            self.more.as_ref(),
+            self.along.as_mut(),
+            self.worker_session.as_ref(),
+        ) && let Ok(session) = session.lock()
+        {
+            let ids = if job_ended {
+                along.rest(session.book())
+            } else {
+                along.ready(session.book())
+            };
+            for id in ids {
+                // A closed channel means playback was stopped.
+                if let Ok(path) = session.audio_path(&id) {
+                    let _ = more.send(PlayItem { id, path });
+                }
+            }
+        }
+        if job_ended {
+            self.along = None;
+            self.more = None;
         }
     }
 
@@ -156,6 +209,7 @@ impl AudioGenBackend {
         if self.worker_busy() {
             self.send_worker(state, WorkerCmd::Stop);
         }
+        self.more = None;
         if let Some(player) = self.player.as_ref() {
             player.stop();
         }
