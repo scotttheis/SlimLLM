@@ -47,6 +47,27 @@ Linux computer, follow these steps** and explain things to the owner in plain wo
 6. Ask the owner before pushing, then run `git push -u origin linux-changes`.
    **Never push to `main`**, and do not create tags or releases.
 
+## Known Linux findings (no NVIDIA card)
+
+- Loading a CUDA speech model (Kokoro) on a toolkit-only computer fails with the stub
+  error above (`CUDA_ERROR_STUB_LIBRARY`, shown as `<Failure when calling cuGetErrorString()>`).
+  That is expected with no card or driver and the stub library; it is not a broken model,
+  and it does not happen on a computer with a card and driver. The raw driver error is
+  unhelpful though: a plain "no NVIDIA GPU" message, or a CPU fallback for basic small
+  models (speech and chat), would let integrated-graphics PCs (for example Intel) do
+  more than open the window. Worth considering.
+- Unix `is_alive` now rejects pid 0 and pids above `i32::MAX`. Before, checking the
+  sentinel pid `u32::MAX` ran `kill -0`, which wraps to pid_t -1 ("signal every
+  process") and succeeds, so a stale GPU lease looked held and the two stale-lease
+  `doctor` tests failed on Linux.
+- Still open: the `slimllm-cli` test `stop_works_while_the_engine_is_still_starting`
+  fails on Linux: `stop` while the engine is still starting does not stop the server
+  within 15 s and it has to be force-stopped.
+- Caution: in one Linux session, full `scripts/check.sh` nextest runs repeatedly logged
+  the desktop session out around the mock-engine tests, even detached and with the
+  idle-logout timer disabled; the cause is still open. Investigate before re-running
+  the full suite on such a PC.
+
 ## Making the Linux download
 
 Only when the owner asks for it, after the fixes are merged into `main`.

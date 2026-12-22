@@ -169,6 +169,11 @@ mod windows_process {
 /// True if a process with this PID exists.
 #[must_use]
 pub fn is_alive(pid: u32) -> bool {
+    // Not a real PID: on Linux `kill -0 4294967295` wraps to pid_t -1
+    // ("signal every process") and succeeds, and pid 0 means this group.
+    if pid == 0 || pid > i32::MAX as u32 {
+        return false;
+    }
     #[cfg(windows)]
     {
         windows_process::is_alive(pid)
