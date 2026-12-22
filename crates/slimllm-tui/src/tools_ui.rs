@@ -248,7 +248,6 @@ impl App {
     /// the next message does not send the long one again. The old chat stays saved.
     fn continue_compacted(&mut self, conversation: &[WireMessage], stopped: Option<String>) {
         let tokens = self.counted_here();
-        let preset = self.chat.preset.clone();
         let system = self.chat.system_prompt.clone();
         let title = self.chat.title.clone();
         // The full chat, this turn's work included, is saved before it is replaced.
@@ -258,7 +257,6 @@ impl App {
         self.start_new_chat();
         self.tools.approvals = approvals;
         self.tools.disabled = disabled;
-        self.chat.preset = preset;
         self.chat.system_prompt = system;
         self.chat.title = title;
         self.lines = lines_from_messages(conversation);

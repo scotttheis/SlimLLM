@@ -18,6 +18,7 @@ pub enum PaneTab {
     Voice,
     Audio,
     Images,
+    Assistant,
 }
 
 impl PaneTab {
@@ -27,18 +28,25 @@ impl PaneTab {
             Self::Chat | Self::Voice => &["chats", "chat_side"],
             Self::Audio => &["audio_left", "audio_side"],
             Self::Images => &["images_list", "images_side"],
+            Self::Assistant => &["assistant_left", "assistant_side"],
         }
     }
 }
 
 /// The tabs that own panes (Voice is inside Chat).
-const OWNERS: [PaneTab; 3] = [PaneTab::Chat, PaneTab::Audio, PaneTab::Images];
+const OWNERS: [PaneTab; 4] = [
+    PaneTab::Chat,
+    PaneTab::Audio,
+    PaneTab::Images,
+    PaneTab::Assistant,
+];
 
 fn request_file(data_dir: &Path, tab: PaneTab) -> PathBuf {
     let name = match tab {
         PaneTab::Chat | PaneTab::Voice => "chat",
         PaneTab::Audio => "audio",
         PaneTab::Images => "images",
+        PaneTab::Assistant => "assistant",
     };
     data_dir.join(format!("pane_reset_{name}"))
 }
@@ -79,12 +87,14 @@ pub struct ViewChange {
     pub show_chats: Option<bool>,
     /// The panel on the right.
     pub show_side: Option<bool>,
-    /// `chat`, `audio` or `images`.
+    /// `chat`, `audio`, `images` or `assistant`.
     pub tab: Option<String>,
     /// The Internet switch under Chat's box.
     pub internet: Option<bool>,
     /// Audio asks before unloading the chat model.
     pub ask_before_unloading: Option<bool>,
+    /// The Assistant tab's character (`crate::avatars`); empty means none.
+    pub avatar: Option<String>,
     /// Expand (`true`) or collapse every tool call in the open window; not saved.
     pub tool_calls_open: Option<bool>,
     /// Open this saved chat in the open window; not saved.
@@ -101,6 +111,7 @@ impl ViewChange {
             tab: newer.tab.clone().or(self.tab),
             internet: newer.internet.or(self.internet),
             ask_before_unloading: newer.ask_before_unloading.or(self.ask_before_unloading),
+            avatar: newer.avatar.clone().or(self.avatar),
             tool_calls_open: newer.tool_calls_open.or(self.tool_calls_open),
             open_chat: newer.open_chat.clone().or(self.open_chat),
         }
@@ -137,6 +148,10 @@ pub fn view(data_dir: &Path) -> std::io::Result<ViewChange> {
         ),
         internet: Some(saved.get("internet").and_then(Value::as_bool) == Some(true)),
         ask_before_unloading: saved.get("audio_confirm_unload").and_then(Value::as_bool),
+        avatar: saved
+            .get("avatar")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         tool_calls_open: None,
         open_chat: None,
     })
@@ -168,6 +183,13 @@ pub fn change_view(data_dir: &Path, change: &ViewChange) -> std::io::Result<View
     }
     if let Some(ask) = change.ask_before_unloading {
         map.insert("audio_confirm_unload".into(), ask.into());
+    }
+    if let Some(avatar) = &change.avatar {
+        if avatar.is_empty() {
+            map.remove("avatar");
+        } else {
+            map.insert("avatar".into(), avatar.clone().into());
+        }
     }
     std::fs::write(
         data_dir.join(SETTINGS),
@@ -239,6 +261,18 @@ mod tests {
         let asked = take_view_request(dir.path()).unwrap();
         assert_eq!(asked, hide.then(&light));
         assert!(take_view_request(dir.path()).is_none());
+    }
+
+    #[test]
+    fn an_avatar_is_saved_and_an_empty_name_clears_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let choose = |name: &str| ViewChange {
+            avatar: Some(name.into()),
+            ..Default::default()
+        };
+        let now = change_view(dir.path(), &choose("Kyle")).unwrap();
+        assert_eq!(now.avatar.as_deref(), Some("Kyle"));
+        assert_eq!(change_view(dir.path(), &choose("")).unwrap().avatar, None);
     }
 
     #[test]

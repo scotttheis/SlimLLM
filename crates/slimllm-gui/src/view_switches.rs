@@ -1,4 +1,4 @@
-//! The `.MD` button, the Assistant button with its Rename link, and the title of a tool call
+//! The `.MD` button ("Background" in the Assistant tab), the Assistant button with its Rename link, and the title of a tool call
 //! that touches the computer or an app.
 
 use eframe::egui::{self, Button, RichText, Sense};
@@ -10,8 +10,8 @@ use crate::theme;
 
 /// Longest command or path in a tool call's title.
 const TITLE_CHARS: usize = 60;
-/// Width kept for the Assistant button beside the Voice switch.
-const COLUMN: f32 = 110.0;
+/// Width of the field while the Assistant is being renamed.
+const RENAME_WIDTH: f32 = 160.0;
 
 pub(crate) fn md_button_id() -> egui::Id {
     egui::Id::unique("slimllm-md-button")
@@ -46,36 +46,11 @@ pub fn md_button(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Acti
             path.display()
         ),
     };
-    let button = lit_button(ui, ".MD", state.switches.md).on_hover_text(hover);
+    let button = lit_button(ui, state.md_label(), state.switches.md).on_hover_text(hover);
     ui.interact(button.rect, md_button_id(), Sense::hover());
     if button.clicked() {
         actions.extend(state.md_clicked());
     }
-}
-
-/// The Assistant button sits beside the Voice switch when there is one.
-pub(crate) fn shares_voice_row(state: &GuiState) -> bool {
-    #[cfg(feature = "voice")]
-    {
-        state.voice.available
-    }
-    #[cfg(not(feature = "voice"))]
-    {
-        let _ = state;
-        false
-    }
-}
-
-/// The button's place at the right of the Voice row.
-#[cfg(feature = "voice")]
-pub(crate) fn assistant_in_row(ui: &mut egui::Ui, state: &mut GuiState) {
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-        ui.allocate_ui_with_layout(
-            egui::vec2(COLUMN.min(ui.available_width()), 0.0),
-            egui::Layout::top_down(egui::Align::Center),
-            |ui| assistant_button(ui, state),
-        );
-    });
 }
 
 /// The full-access button, renamable with the link under it.
@@ -84,42 +59,41 @@ pub fn assistant_button(ui: &mut egui::Ui, state: &mut GuiState) {
     let lit = state.switches.assistant;
     let hover = if lit {
         format!(
-            "{name} is ON: the AI reads, changes and deletes files, runs any command and uses \
-             your apps without asking. Click to turn off."
+            "{name} is ON for messages sent from this tab: the AI reads, changes and \
+             deletes files, runs any command and uses your apps without asking. Click to turn off."
         )
     } else {
         format!(
             "Give the AI FULL ACCESS to this computer: files, commands and apps, without asking. \
+             Only messages sent from this tab have it. \
              It works in {}.",
             state.switches.work_dir.display()
         )
     };
-    ui.vertical(|ui| {
-        let button = lit_button(ui, &name, lit).on_hover_text(hover);
-        ui.interact(button.rect, assistant_button_id(), Sense::hover());
-        if button.clicked() {
-            state.switches.assistant = !lit;
-        }
-        if let Some(text) = state.switches.renaming.as_mut() {
-            let field = ui.add(
-                egui::TextEdit::singleline(text)
-                    .char_limit(MAX_NAME_CHARS)
-                    .desired_width(COLUMN),
-            );
-            if field.lost_focus() {
-                let keep = !ui.input(|i| i.key_pressed(egui::Key::Escape));
-                state.finish_rename_assistant(keep);
-            } else {
-                field.request_focus();
-            }
+    let button = lit_button(ui, &name, lit).on_hover_text(hover);
+    ui.interact(button.rect, assistant_button_id(), Sense::hover());
+    if button.clicked() {
+        state.switches.assistant = !lit;
+    }
+    if let Some(text) = state.switches.renaming.as_mut() {
+        let field = ui.add(
+            egui::TextEdit::singleline(text)
+                .char_limit(MAX_NAME_CHARS)
+                .desired_width(RENAME_WIDTH),
+        );
+        if field.lost_focus() {
+            let keep = !ui.input(|i| i.key_pressed(egui::Key::Escape));
+            state.finish_rename_assistant(keep);
         } else {
-            let link = ui.link(RichText::new("Rename").size(theme::TEXT_SMALL));
-            ui.interact(link.rect, rename_id(), Sense::hover());
-            if link.clicked() {
-                state.switches.renaming = Some(name.clone());
-            }
+            field.request_focus();
         }
-    });
+    } else {
+        let link = ui.link(RichText::new("Rename").size(theme::TEXT_SMALL));
+        ui.interact(link.rect, rename_id(), Sense::hover());
+        if link.clicked() {
+            state.switches.renaming = Some(name.clone());
+        }
+    }
 }
 
 /// What a tool call did, in a few words: the command, the file, or the app and tool.

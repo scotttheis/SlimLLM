@@ -50,7 +50,7 @@ impl GuiState {
         }
         self.settings.model.hash(&mut hasher);
         self.chat.system_prompt.hash(&mut hasher);
-        (self.switches.md, self.switches.assistant).hash(&mut hasher);
+        (self.switches.md, self.full_access()).hash(&mut hasher);
         (self.model_status.as_deref() == Some("loaded")).hash(&mut hasher);
         hasher.finish()
     }
@@ -100,9 +100,8 @@ impl GuiState {
         self.context.compacting = None;
         match result {
             Ok(summary) if !summary.trim().is_empty() => {
-                let (preset, system) = (self.chat.preset.clone(), self.chat.system_prompt.clone());
+                let system = self.chat.system_prompt.clone();
                 self.start_new_chat();
-                self.chat.preset = preset;
                 self.chat.system_prompt = system;
                 self.lines.clear();
                 self.push(

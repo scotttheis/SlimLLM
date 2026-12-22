@@ -14,6 +14,118 @@ use crate::image_backend::ImageBackend;
 use crate::image_state::ImageAction;
 use crate::state::{Action, Role};
 
+#[cfg(feature = "audio")]
+#[test]
+fn images_shows_a_release_button_for_audio_and_preserves_active_generation() {
+    let ctx = egui::Context::default();
+    let mut state = crate::view::tests::state();
+    state.image.enabled = true;
+    state.tool = Tool::Images;
+    state.audio.lease = Some(lease::Lease::for_this_process("qwen"));
+    draw(&ctx, &mut state, vec![]);
+    state.audio.generating = true;
+    draw(&ctx, &mut state, vec![]);
+    draw(&ctx, &mut state, vec![]);
+    let at = ctx
+        .read_response(release_id())
+        .expect("visible release during generation")
+        .rect
+        .center();
+    assert!(!click(&ctx, &mut state, at).iter().any(|action| matches!(
+        action,
+        Action::Audio(crate::audio_state::AudioAction::Release)
+    )));
+    state.audio.generating = false;
+    draw(&ctx, &mut state, vec![]);
+    draw(&ctx, &mut state, vec![]);
+    let at = ctx.read_response(release_id()).unwrap().rect.center();
+    assert!(click(&ctx, &mut state, at).iter().any(|action| matches!(
+        action,
+        Action::Audio(crate::audio_state::AudioAction::Release)
+    )));
+    assert!(state.audio.busy);
+}
+
+#[cfg(feature = "audio")]
+#[test]
+fn audio_offers_to_release_images_only_when_audio_needs_the_gpu() {
+    let ctx = egui::Context::default();
+    let mut state = crate::view::tests::state();
+    state.audio.enabled = true;
+    state.tool = Tool::Audio;
+    state.image.status.holds_gpu = true;
+    state.audio.lease = Some(lease::Lease::new(Owner::Images, "picture-model"));
+    state.audio.device = slimllm_audio::traits::Device::Cpu;
+    draw(&ctx, &mut state, vec![]);
+    assert!(ctx.read_response(release_id()).is_none());
+    state.audio.device = slimllm_audio::traits::Device::Gpu;
+    draw(&ctx, &mut state, vec![]);
+    let at = ctx
+        .read_response(release_id())
+        .expect("release Images")
+        .rect
+        .center();
+    assert!(
+        click(&ctx, &mut state, at)
+            .iter()
+            .any(|action| matches!(action, Action::Image(ImageAction::Unload)))
+    );
+}
+
+#[test]
+fn loading_images_prompts_before_replacing_a_loaded_chat_model() {
+    let ctx = egui::Context::default();
+    let mut state = crate::view::tests::state();
+    state.tool = Tool::Images;
+    state
+        .model_list
+        .models
+        .push(slimllm_core::engine::models::ModelEntry {
+            id: "chat-model".into(),
+            status: Some("loaded".into()),
+            size_bytes: None,
+        });
+    let mut actions = vec![Action::Image(ImageAction::Load)];
+    ctx.run_ui(crate::view::tests::sized(1200.0, 800.0), |ui| {
+        confirm_images_handoff(ui.ctx(), &mut state, &mut actions);
+    })
+    .drop_without_applying_deltas();
+    assert!(actions.is_empty());
+    assert_eq!(state.image.confirm_gpu_action, Some(ImageAction::Load));
+
+    draw(&ctx, &mut state, vec![]);
+    draw(&ctx, &mut state, vec![]);
+    let at = ctx
+        .read_response(confirm_images_release_id())
+        .unwrap()
+        .rect
+        .center();
+    assert!(
+        click(&ctx, &mut state, at)
+            .iter()
+            .any(|action| matches!(action, Action::Image(ImageAction::Load)))
+    );
+    assert!(state.image.confirm_gpu_action.is_none());
+}
+
+fn draw(ctx: &egui::Context, state: &mut GuiState, events: Vec<egui::Event>) -> Vec<Action> {
+    let mut input = crate::view::tests::sized(1200.0, 800.0);
+    input.events = events;
+    crate::view::tests::frame(ctx, state, input)
+}
+
+fn click(ctx: &egui::Context, state: &mut GuiState, pos: egui::Pos2) -> Vec<Action> {
+    let button = |pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    draw(ctx, state, vec![egui::Event::PointerMoved(pos)]);
+    draw(ctx, state, vec![button(true)]);
+    draw(ctx, state, vec![button(false)])
+}
+
 struct Rig {
     _dir: tempfile::TempDir,
     paths: AppPaths,

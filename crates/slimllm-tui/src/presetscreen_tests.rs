@@ -2,7 +2,6 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::json;
 use slimllm_core::client::ClientSettings;
 
-use super::Tab;
 use crate::app::{Action, App};
 
 fn app() -> App {
@@ -38,28 +37,19 @@ fn request_body(app: &mut App) -> serde_json::Value {
 }
 
 #[test]
-fn chosen_preset_and_system_prompt_shape_the_request() {
+fn a_chosen_system_prompt_shapes_the_request() {
     let mut app = app();
     let body = request_body(&mut app);
     assert!(body.get("temperature").is_none());
     assert_eq!(body["messages"].as_array().unwrap().len(), 1);
     app.streaming = None;
 
-    // Presets tab: row 2 = "precise" (defaults: balanced, precise, creative).
+    // Row 1 = "assistant".
     ctrl_p(&mut app);
-    key(&mut app, KeyCode::Down);
     key(&mut app, KeyCode::Down);
     key(&mut app, KeyCode::Enter);
     assert!(app.preset_screen.is_none());
-    assert_eq!(app.chat.preset.as_deref(), Some("precise"));
     assert!(app.dirty);
-
-    // Prompts tab: row 1 = "assistant".
-    ctrl_p(&mut app);
-    key(&mut app, KeyCode::Tab);
-    assert_eq!(app.preset_screen.as_ref().unwrap().tab, Tab::Prompts);
-    key(&mut app, KeyCode::Down);
-    key(&mut app, KeyCode::Enter);
     let prompt = app
         .presets
         .system_prompt("assistant")
@@ -70,8 +60,6 @@ fn chosen_preset_and_system_prompt_shape_the_request() {
 
     app.lines.truncate(1);
     let body = request_body(&mut app);
-    assert_eq!(body["temperature"], json!(0.2));
-    assert_eq!(body["top_p"], json!(0.9));
     assert_eq!(
         body["messages"][0],
         json!({"role": "system", "content": prompt})
@@ -79,87 +67,16 @@ fn chosen_preset_and_system_prompt_shape_the_request() {
     assert_eq!(body["messages"][1]["role"], "user");
     app.streaming = None;
 
-    // "(none)" clears the preset.
+    // "(none)" clears it.
     ctrl_p(&mut app);
     key(&mut app, KeyCode::Enter);
-    assert_eq!(app.chat.preset, None);
+    assert_eq!(app.chat.system_prompt, None);
 }
 
 #[test]
 fn new_edit_and_delete_entries() {
     let mut app = app();
     ctrl_p(&mut app);
-    // New preset with a bad number first: the error is shown and nothing is saved.
-    key(&mut app, KeyCode::Char('n'));
-    type_text(&mut app, "mine");
-    key(&mut app, KeyCode::Down);
-    type_text(&mut app, "hot");
-    assert!(matches!(key(&mut app, KeyCode::Enter), Action::None));
-    let screen = app.preset_screen.as_ref().unwrap();
-    assert!(
-        screen.error.as_deref().unwrap().contains("temperature"),
-        "{screen:?}"
-    );
-    for _ in 0..3 {
-        key(&mut app, KeyCode::Backspace);
-    }
-    type_text(&mut app, "0.5");
-    // Down to "stop" (8 fields below name): Up from name wraps to the last field.
-    key(&mut app, KeyCode::Up);
-    key(&mut app, KeyCode::Up);
-    type_text(&mut app, "END, ###");
-    assert!(matches!(key(&mut app, KeyCode::Enter), Action::SavePresets));
-    let mine = app.presets.preset("mine").unwrap();
-    assert_eq!(mine.temperature, Some(0.5));
-    assert_eq!(mine.stop, ["END", "###"]);
-    assert_eq!(mine.top_p, None);
-
-    // A duplicate name is refused.
-    key(&mut app, KeyCode::Char('n'));
-    type_text(&mut app, "mine");
-    assert!(matches!(key(&mut app, KeyCode::Enter), Action::None));
-    assert!(
-        app.preset_screen
-            .as_ref()
-            .unwrap()
-            .error
-            .as_deref()
-            .unwrap()
-            .contains("already used")
-    );
-    key(&mut app, KeyCode::Esc);
-
-    // Use "mine" (row 4), then rename it: the chat follows the new name.
-    for _ in 0..4 {
-        key(&mut app, KeyCode::Down);
-    }
-    key(&mut app, KeyCode::Enter);
-    assert_eq!(app.chat.preset.as_deref(), Some("mine"));
-    ctrl_p(&mut app);
-    for _ in 0..4 {
-        key(&mut app, KeyCode::Down);
-    }
-    key(&mut app, KeyCode::Char('e'));
-    type_text(&mut app, "2");
-    assert!(matches!(key(&mut app, KeyCode::Enter), Action::SavePresets));
-    assert_eq!(app.chat.preset.as_deref(), Some("mine2"));
-    assert_eq!(app.presets.presets.len(), 4);
-
-    // Delete needs `y`.
-    key(&mut app, KeyCode::Char('d'));
-    assert!(matches!(key(&mut app, KeyCode::Char('n')), Action::None));
-    assert_eq!(app.presets.presets.len(), 4);
-    key(&mut app, KeyCode::Char('d'));
-    assert!(matches!(
-        key(&mut app, KeyCode::Char('y')),
-        Action::SavePresets
-    ));
-    assert_eq!(app.presets.presets.len(), 3);
-    // The chat keeps the name, but a missing preset sends no settings.
-    assert!(app.preset_params().is_empty());
-
-    // New system prompt.
-    key(&mut app, KeyCode::Tab);
     key(&mut app, KeyCode::Char('n'));
     type_text(&mut app, "pirate");
     key(&mut app, KeyCode::Tab);
@@ -171,4 +88,32 @@ fn new_edit_and_delete_entries() {
         app.presets.system_prompt("pirate").unwrap().prompt,
         "You are a pirate."
     );
+
+    // A duplicate name is refused.
+    key(&mut app, KeyCode::Char('n'));
+    type_text(&mut app, "pirate");
+    assert!(matches!(key(&mut app, KeyCode::Enter), Action::None));
+    let error = app.preset_screen.as_ref().unwrap().error.clone();
+    assert!(error.unwrap().contains("already used"));
+    key(&mut app, KeyCode::Esc);
+
+    // Row 2 = "pirate": rename it.
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Char('e'));
+    type_text(&mut app, "2");
+    assert!(matches!(key(&mut app, KeyCode::Enter), Action::SavePresets));
+    assert!(app.presets.system_prompt("pirate2").is_some());
+    assert_eq!(app.presets.system_prompts.len(), 2);
+
+    // Delete needs `y`.
+    key(&mut app, KeyCode::Char('d'));
+    assert!(matches!(key(&mut app, KeyCode::Char('n')), Action::None));
+    assert_eq!(app.presets.system_prompts.len(), 2);
+    key(&mut app, KeyCode::Char('d'));
+    assert!(matches!(
+        key(&mut app, KeyCode::Char('y')),
+        Action::SavePresets
+    ));
+    assert_eq!(app.presets.system_prompts.len(), 1);
 }

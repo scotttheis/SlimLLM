@@ -217,7 +217,6 @@ pub fn status_line(app: &App) -> Line<'static> {
     } else {
         ""
     };
-    let preset = app.chat.preset.as_deref().unwrap_or("-");
     let system = if app.chat.system_prompt.is_some() {
         " +system"
     } else {
@@ -227,7 +226,7 @@ pub fn status_line(app: &App) -> Line<'static> {
         .context
         .map_or_else(String::new, |c| format!(" | {}", c.short()));
     Line::from(format!(
-        " {state}{context} | tok/s {speed} | model {model} | preset {preset}{system}{} | server {}{key}",
+        " {state}{context} | tok/s {speed} | model {model}{system}{} | server {}{key}",
         mcp_status(app),
         app.settings.base_url
     ))

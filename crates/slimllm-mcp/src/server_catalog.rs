@@ -1,4 +1,4 @@
-//! MCP tools for saved chats, chat presets, prompts, models and load profiles.
+//! MCP tools for saved chats, system prompts, models and load profiles.
 
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
@@ -7,7 +7,7 @@ use rmcp::{tool, tool_router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use slimllm_core::chats::{Chat, ChatStore, JsonChatStore};
-use slimllm_core::presets::{Preset, PresetFile, SystemPrompt};
+use slimllm_core::presets::{PresetFile, SystemPrompt};
 
 use crate::server::SlimServer;
 
@@ -87,14 +87,8 @@ pub struct RenameChatParams {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
-pub struct PresetParams {
-    /// Complete sampler preset object, for example {"name":"precise","temperature":0.2}.
-    pub preset: Value,
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
 pub struct NameParams {
-    /// Name of the saved sampler preset or system prompt.
+    /// Name of the saved system prompt.
     pub name: String,
 }
 
@@ -269,83 +263,16 @@ impl SlimServer {
     }
 
     #[tool(
-        description = "List sampler presets and system prompts, including the built-in defaults when no file has been saved.",
+        description = "List the saved system prompts (called personalities in the desktop app), or the built-in one when no file has been saved.",
         annotations(
-            title = "List chat presets",
+            title = "List system prompts",
             read_only_hint = true,
             open_world_hint = false
         )
     )]
-    async fn list_chat_presets(&self) -> CallToolResult {
+    async fn list_system_prompts(&self) -> CallToolResult {
         match PresetFile::load(&self.ctx.paths.chat_presets_file()) {
             Ok(file) => data(file),
-            Err(error) => failure(error),
-        }
-    }
-
-    #[tool(
-        description = "Create or replace one sampler preset in chat_presets.json. The caller must get user approval before writing.",
-        annotations(
-            title = "Save sampler preset",
-            read_only_hint = false,
-            destructive_hint = true,
-            open_world_hint = false
-        )
-    )]
-    async fn save_sampler_preset(
-        &self,
-        Parameters(params): Parameters<PresetParams>,
-    ) -> CallToolResult {
-        let preset = match serde_json::from_value::<Preset>(params.preset) {
-            Ok(preset) if !preset.name.trim().is_empty() => preset,
-            Ok(_) => return failure("preset name must not be blank"),
-            Err(error) => return failure(format!("invalid sampler preset: {error}")),
-        };
-        let path = self.ctx.paths.chat_presets_file();
-        let mut file = match PresetFile::load(&path) {
-            Ok(file) => file,
-            Err(error) => return failure(error),
-        };
-        if let Some(existing) = file
-            .presets
-            .iter_mut()
-            .find(|item| item.name == preset.name)
-        {
-            *existing = preset.clone();
-        } else {
-            file.presets.push(preset.clone());
-        }
-        match file.save(&path) {
-            Ok(()) => success(format!("Saved sampler preset '{}'.", preset.name)),
-            Err(error) => failure(error),
-        }
-    }
-
-    #[tool(
-        description = "Delete a sampler preset by name. Ask the user to approve changing chat_presets.json first.",
-        annotations(
-            title = "Delete sampler preset",
-            read_only_hint = false,
-            destructive_hint = true,
-            open_world_hint = false
-        )
-    )]
-    async fn delete_sampler_preset(
-        &self,
-        Parameters(params): Parameters<NameParams>,
-    ) -> CallToolResult {
-        let path = self.ctx.paths.chat_presets_file();
-        let mut file = match PresetFile::load(&path) {
-            Ok(file) => file,
-            Err(error) => return failure(error),
-        };
-        let old = file.presets.len();
-        file.presets.retain(|item| item.name != params.name);
-        if file.presets.len() == old {
-            return failure(format!("no sampler preset named '{}'", params.name));
-        }
-        match file.save(&path) {
-            Ok(()) => success(format!("Deleted sampler preset '{}'.", params.name)),
             Err(error) => failure(error),
         }
     }

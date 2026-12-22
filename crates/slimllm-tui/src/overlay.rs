@@ -8,7 +8,6 @@ use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragra
 
 use crate::app::{App, ChatListScreen, Picker, PresetScreen};
 use crate::chatlist::ListMode;
-use crate::presetscreen::Tab;
 
 /// Model list over the chat area: id, router status, and a mark on the chosen model.
 pub fn draw_picker(frame: &mut Frame, app: &App, picker: &Picker, area: Rect) {
@@ -106,18 +105,14 @@ pub fn draw_chat_list(frame: &mut Frame, app: &App, screen: &ChatListScreen, are
     frame.render_widget(notes, notes_area);
 }
 
-/// Presets and system prompts (Ctrl-P): a list per tab, or the edit form.
+/// System prompts (Ctrl-P): a list, or the edit form.
 pub fn draw_presets(frame: &mut Frame, app: &App, screen: &PresetScreen, area: Rect) {
     let area = area.inner(Margin::new(2, 1));
     frame.render_widget(Clear, area);
-    let tab_name = match screen.tab {
-        Tab::Presets => "Sampler presets",
-        Tab::Prompts => "System prompts",
-    };
     if let Some(form) = &screen.form {
-        let block = Block::new().borders(Borders::ALL).title(format!(
-            " {tab_name}: edit (Up/Down field, Enter save, Esc cancel) "
-        ));
+        let block = Block::new()
+            .borders(Borders::ALL)
+            .title(" System prompts: edit (Up/Down field, Enter save, Esc cancel) ");
         let mut lines: Vec<Line> = form
             .fields
             .iter()
@@ -143,23 +138,16 @@ pub fn draw_presets(frame: &mut Frame, app: &App, screen: &PresetScreen, area: R
         return;
     }
     let help = if screen.confirm_delete {
-        " Delete this entry? y = yes, any other key = no ".to_owned()
+        " Delete this entry? y = yes, any other key = no "
     } else {
-        format!(" {tab_name} (Tab switch, Enter use, e edit, n new, d delete, Esc close) ")
+        " System prompts (Enter use, e edit, n new, d delete, Esc close) "
     };
     let block = Block::new().borders(Borders::ALL).title(help);
     let mut items = vec![ListItem::new("  (none)")];
-    match screen.tab {
-        Tab::Presets => items.extend(app.presets.presets.iter().map(|p| {
-            let mark = mark(app.chat.preset.as_deref() == Some(p.name.as_str()));
-            let params = serde_json::Value::Object(p.params()).to_string();
-            ListItem::new(format!("{mark} {}  {params}", p.name))
-        })),
-        Tab::Prompts => items.extend(app.presets.system_prompts.iter().map(|p| {
-            let mark = mark(app.chat.system_prompt.as_deref() == Some(p.prompt.as_str()));
-            ListItem::new(format!("{mark} {}  {}", p.name, p.description))
-        })),
-    }
+    items.extend(app.presets.system_prompts.iter().map(|p| {
+        let mark = mark(app.chat.system_prompt.as_deref() == Some(p.prompt.as_str()));
+        ListItem::new(format!("{mark} {}  {}", p.name, p.description))
+    }));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let [rows, note] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(inner);

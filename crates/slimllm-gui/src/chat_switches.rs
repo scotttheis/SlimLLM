@@ -9,13 +9,14 @@ use slimllm_core::chat::WireMessage;
 use slimllm_core::chat_tools::{self, ChatTools, Switch};
 use slimllm_mcp::computer::assistant_instructions;
 
-use crate::state::{Action, GuiState, Role};
+use crate::state::{Action, GuiState, Role, Tool};
 
 #[derive(Debug, Default)]
 pub struct ChatSwitches {
     /// `.MD` is lit.
     pub md: bool,
-    /// The Assistant button is lit: full access to this computer.
+    /// The Assistant button is lit. On its own this gives nothing: ask
+    /// [`GuiState::full_access`], which also needs the Assistant tab.
     pub assistant: bool,
     /// The chosen file and the Assistant's name (`chat_tools.json`).
     pub tools: ChatTools,
@@ -52,12 +53,27 @@ impl ChatSwitches {
 }
 
 impl GuiState {
+    /// Whether a message sent now may use this computer: the button is lit and the message
+    /// comes from the Assistant tab. An answer already running keeps what it was sent with.
+    pub fn full_access(&self) -> bool {
+        self.switches.assistant && self.tool == Tool::Assistant
+    }
+
     pub fn load_chat_tools(&mut self, data_dir: PathBuf, work_dir: PathBuf) {
         // A request left from before this window opened must not light a button.
         chat_tools::take_switch_request(&data_dir);
         self.switches.data_dir = Some(data_dir);
         self.switches.work_dir = work_dir;
         self.switches.reload();
+    }
+
+    /// What the agents-file button is called in the tab that is showing.
+    pub(crate) fn md_label(&self) -> &'static str {
+        if self.tool == Tool::Assistant {
+            "Background"
+        } else {
+            ".MD"
+        }
     }
 
     /// A click on `.MD`: the first one asks for the file, later ones switch it on or off.
@@ -95,9 +111,10 @@ impl GuiState {
 
     fn md_failed(&mut self, error: &str) {
         self.switches.md = false;
+        let button = self.md_label();
         self.push(
             Role::Info,
-            format!("{error}. .MD is now off; pick the file again under Tools > Change file."),
+            format!("{error}. {button} is now off; pick the file again under Tools > Change file."),
         );
     }
 
@@ -142,6 +159,9 @@ impl GuiState {
         self.switches.reload();
         if let Some(on) = switch.assistant {
             self.switches.assistant = on;
+            if on {
+                self.select_tool(Tool::Assistant);
+            }
         }
         match switch.md {
             Some(on) => self.switch_md(on),
@@ -175,9 +195,10 @@ impl GuiState {
             && let Some(warning) = chat_tools::too_big(&text, size)
         {
             self.switches.md = false;
+            let button = self.md_label();
             self.push(
                 Role::Info,
-                format!("{warning} Nothing was sent, and .MD is now off."),
+                format!("{warning} Nothing was sent, and {button} is now off."),
             );
             return false;
         }
@@ -189,8 +210,7 @@ impl GuiState {
     pub(crate) fn switch_instructions(&mut self) -> Option<String> {
         let agents = self.switches.text.take();
         let assistant = self
-            .switches
-            .assistant
+            .full_access()
             .then(|| assistant_instructions(&self.switches.work_dir));
         let parts: Vec<String> = assistant.into_iter().chain(agents).collect();
         (!parts.is_empty()).then(|| parts.join("\n\n"))

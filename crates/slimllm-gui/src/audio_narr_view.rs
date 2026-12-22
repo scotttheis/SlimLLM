@@ -2,7 +2,7 @@
 
 use crate::audio_guard::{GuardedOperation, blocked_reason};
 use crate::audio_narr::{AudioNarratorState, NarratorAction};
-use crate::audio_narr_list::{accent_name, gender_name};
+use crate::audio_narr_list::{NarratorRow, accent_name, gender_name};
 pub(crate) use crate::audio_narr_list::{has_narrator_options, narrators_section};
 use crate::audio_narr_view_ids::{
     add_clip_id, add_preset_id, add_prompt_id, apply_id, delete_id, likeness_id,
@@ -81,30 +81,24 @@ fn manager_content(
         egui::ScrollArea::vertical()
             .max_height(230.0)
             .show(&mut columns[0], |ui| {
+                let mut rows = Vec::with_capacity(entries.len());
                 for narrator in &entries {
-                    let selected = state.selected.as_deref() == Some(narrator.name.as_str());
                     let needs = narrator.needs_engine(state.loaded_engine.as_deref());
                     let label = needs.as_ref().map_or_else(
                         || narrator.name.clone(),
                         |message| format!("{}  {message}", narrator.name),
                     );
-                    let color = if needs.is_some() {
-                        theme::colors(ui).muted
-                    } else {
-                        Color32::from_rgb(narrator.color[0], narrator.color[1], narrator.color[2])
-                    };
-                    let response = ui.add(
-                        Button::selectable(selected, RichText::new(label).color(color))
-                            .min_size(egui::vec2(ui.available_width(), 26.0)),
-                    );
-                    ui.interact(
-                        response.rect,
-                        manage_narrator_entry_id(&narrator.name),
-                        Sense::hover(),
-                    );
-                    if response.clicked() {
+                    let row = NarratorRow::new(ui, manage_narrator_entry_id(&narrator.name), label);
+                    if row.response.clicked()
+                        && state.selected.as_deref() != Some(narrator.name.as_str())
+                    {
                         state.select(Some(&narrator.name));
                     }
+                    rows.push(row);
+                }
+                for (narrator, row) in entries.iter().zip(rows) {
+                    let selected = state.selected.as_deref() == Some(narrator.name.as_str());
+                    row.paint(ui, narrator, selected);
                 }
             });
         columns[1].heading("Settings");

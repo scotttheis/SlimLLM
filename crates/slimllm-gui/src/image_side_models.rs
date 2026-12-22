@@ -6,10 +6,10 @@ use slimllm_core::models::{Availability, Kind};
 use slimllm_image::ops_types::State as ImageStatusState;
 
 use super::{installing, model_id, picker_id};
-use crate::audio_side::{
+use crate::image_state::{ImageAction, ImageModel};
+use crate::model_list_rows::{
     download_sign, graphics_memory_badge, graphics_memory_line, row_text, section_label, size_text,
 };
-use crate::image_state::{ImageAction, ImageModel};
 use crate::model_rows::{heart_id, model_row};
 use crate::state::{Action, GuiState};
 use crate::theme;

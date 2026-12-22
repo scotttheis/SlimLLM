@@ -17,6 +17,13 @@ trap 'rm -rf "$STAGE"' EXIT
 APP="$STAGE/SlimLLM.app"
 mkdir -p "$APP/Contents/MacOS" "$STAGE/Guides and licences"
 cp "$SRC/slimllm" "${TARGET_DIR%/}/release/slimllm-app" "$APP/Contents/MacOS/"
+ICONSET="$STAGE/SlimLLM.iconset"
+cargo run --release -p slimllm-gui --example export_macos_icon -- "$ICONSET"
+mkdir -p "$APP/Contents/Resources"
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+if [ -d "$SRC/narrators" ]; then
+  cp -R "$SRC/narrators" "$APP/Contents/Resources/narrators"
+fi
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -25,6 +32,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>SlimLLM</string>
   <key>CFBundleIdentifier</key><string>app.slimllm.desktop</string>
   <key>CFBundleExecutable</key><string>slimllm-app</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
@@ -38,12 +46,16 @@ codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 
 for item in "$SRC"/*; do
-  case "$(basename "$item")" in slimllm|INSTALL.txt) ;; *) cp -R "$item" "$STAGE/Guides and licences/" ;; esac
+  case "$(basename "$item")" in slimllm|INSTALL.txt|narrators) ;; *) cp -R "$item" "$STAGE/Guides and licences/" ;; esac
 done
 cat > "$STAGE/READ ME FIRST.txt" <<NOTE
 SlimLLM ${VERSION} for Mac (Apple Silicon) - beta
 
 1. Drag SlimLLM onto Applications.
+   If you are updating an existing copy, choose Replace. SlimLLM keeps downloaded models,
+   engines and your chats, pictures and settings outside the app bundle, in
+   ~/Library/Application Support/slimllm or the folders you chose. Replacing the app leaves
+   those data folders in place.
 2. Open it from Applications. macOS will say it cannot check it for malware. Press Done.
 3. Open System Settings > Privacy & Security, scroll down, and press "Open Anyway".
 

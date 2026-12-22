@@ -14,7 +14,7 @@ Any program that serves the OpenAI-compatible API can replace llama-server for t
 
 ## Add a command or an API client
 
-- CLI commands are in `crates/slimllm-cli/src/` (one file each; `lib.rs` lists them in the `Command` enum). Shared logic belongs in `slimllm-core` (engine control: `engine::control`; chat: `chat::ChatClient`; saved chats: the `ChatStore` trait in `chats`; presets: `presets`).
+- CLI commands are in `crates/slimllm-cli/src/` (one file each; `lib.rs` lists them in the `Command` enum). Shared logic belongs in `slimllm-core` (engine control: `engine::control`; chat: `chat::ChatClient`; saved chats: the `ChatStore` trait in `chats`; system prompts: `presets`).
 - A new front end reuses `slimllm-core` for chat and storage and `slimllm-mcp` for tools: `client::McpManager` (MCP servers), `toolloop::ToolLoop` with an `Approver` implementation (asks the user), and `client::ClientHooks` (answers sampling and elicitation requests). The TUI (`crates/slimllm-tui`, `mcp_tasks.rs`) and the desktop app (`crates/slimllm-gui`, `backend_mcp.rs`) show the wiring.
 - TUI keys live in one table, `crates/slimllm-tui/src/keys.rs`; the help screen is generated from it.
 
@@ -22,6 +22,6 @@ Any program that serves the OpenAI-compatible API can replace llama-server for t
 
 Tools are methods with `#[tool(...)]` in `crates/slimllm-mcp/src/server.rs` (inputs in `server_params.rs`; the JSON schema is generated from the input type). Add the name to `ALL_TOOLS` (and to `ENGINE_CONTROL_TOOLS` if it changes the engine), give it MCP annotations, return engine problems as `tool_error(...)`, and add a test in `crates/slimllm-mcp/tests/server.rs`. Document it in `docs/MCP.md`.
 
-## Change chat or preset files
+## Change chat or system prompt files
 
-Chats (`chats.rs`) and presets (`presets.rs`) carry a `format_version`. A change that older SlimLLM versions cannot read raises the version; readers refuse newer versions with a clear message.
+Chats (`chats.rs`) and system prompts (`presets.rs`) carry a `format_version`. A change that older SlimLLM versions cannot read raises the version; readers refuse newer versions with a clear message.

@@ -7,3 +7,8 @@
 /config/slimllm.toml
 /.worktrees/
 /dist/
+# large avatar working files (kept on disk and in backups, not in git)
+/assets/avatar/*/source/
+/assets/avatar/*/pieces/
+/assets/avatar/*/*.blend
+/assets/avatar/*/*.blend1

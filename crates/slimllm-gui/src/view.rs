@@ -38,6 +38,7 @@ pub fn draw(ui: &mut egui::Ui, state: &mut GuiState) -> Vec<Action> {
     let approving = state.tools.approval.is_some()
         || state.server_requests.active.is_some()
         || confirming_audio
+        || state.image.confirm_gpu_action.is_some()
         || state.update.shown();
     // Esc that closes a Help window must not also close the ribbon.
     let help_open = state.ribbon.help.is_some();
@@ -66,6 +67,7 @@ pub fn draw(ui: &mut egui::Ui, state: &mut GuiState) -> Vec<Action> {
         crate::view_engine::failure_panel(ui, state, &mut actions);
     }
     side_panels(ui, state, &mut actions);
+    crate::gpu_handback::release_banner(ui, state, &mut actions);
     egui::CentralPanel::default()
         .frame(theme::canvas_frame(ui))
         .show(ui, |ui| {
@@ -73,17 +75,22 @@ pub fn draw(ui: &mut egui::Ui, state: &mut GuiState) -> Vec<Action> {
                 crate::image_view::central(ui, state, &mut actions);
                 return;
             }
+            if state.tool == crate::state::Tool::Assistant {
+                crate::assistant_view::central(ui, state);
+                return;
+            }
             #[cfg(feature = "audio")]
             if state.tool == crate::state::Tool::Audio {
                 crate::audio_view::central(ui, state, &mut actions);
             } else {
-                crate::audio_view::chat_lease_banner(ui, state, &mut actions);
+                crate::audio_view::chat_reload_buttons(ui, state, &mut actions);
                 column(ui, state, &mut actions);
             }
             #[cfg(not(feature = "audio"))]
             column(ui, state, &mut actions);
         });
     let ctx = ui.ctx().clone();
+    crate::gpu_handback::confirm_images_handoff(&ctx, state, &mut actions);
     crate::view_tools::approval_modal(&ctx, state);
     crate::view_requests::request_modal(&ctx, state);
     crate::view_ribbon::help_window(&ctx, state, &mut actions);
@@ -116,9 +123,16 @@ fn side_panels(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
         crate::image_view::left_panel(ui, state, actions);
         let mut side = state.show_side;
         let mut width = state.pane_widths.images_side;
-        right_pane(ui, "images-side", &mut width, &mut side, |ui| {
-            crate::image_side::side_panel(ui, state, actions);
-        });
+        right_pane(
+            ui,
+            "images-side",
+            theme::CENTER_MIN,
+            &mut width,
+            &mut side,
+            |ui| {
+                crate::image_side::side_panel(ui, state, actions);
+            },
+        );
         state.pane_widths.images_side = width;
         state.show_side = side;
         return;
@@ -141,10 +155,39 @@ fn side_panels(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
         remember_width(ui, slot, theme::LEFT_WIDTH, width);
         let mut side = state.show_side;
         let mut width = state.pane_widths.audio_side;
-        right_pane(ui, "audio-side", &mut width, &mut side, |ui| {
-            crate::audio_side::side_panel(ui, state, actions);
-        });
+        right_pane(
+            ui,
+            "audio-side",
+            theme::CENTER_MIN,
+            &mut width,
+            &mut side,
+            |ui| {
+                crate::audio_side::side_panel(ui, state, actions);
+            },
+        );
         state.pane_widths.audio_side = width;
+        state.show_side = side;
+        return;
+    }
+    if state.tool == crate::state::Tool::Assistant {
+        crate::assistant_view::chat_panel(ui, state, |ui, state| {
+            #[cfg(feature = "audio")]
+            crate::audio_view::chat_reload_buttons(ui, state, actions);
+            column(ui, state, actions);
+        });
+        let mut side = state.show_side;
+        let mut width = state.pane_widths.assistant_side;
+        right_pane(
+            ui,
+            "assistant-side",
+            theme::CHARACTER_MIN,
+            &mut width,
+            &mut side,
+            |ui| {
+                crate::view_side::side_panel(ui, state, actions);
+            },
+        );
+        state.pane_widths.assistant_side = width;
         state.show_side = side;
         return;
     }
@@ -171,7 +214,7 @@ fn side_panels(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
     state.show_chats = chats;
     let mut side = state.show_side;
     let mut width = state.pane_widths.chat_side;
-    right_pane(ui, "side", &mut width, &mut side, |ui| {
+    right_pane(ui, "side", theme::CENTER_MIN, &mut width, &mut side, |ui| {
         crate::view_side::side_panel(ui, state, actions);
     });
     state.pane_widths.chat_side = width;

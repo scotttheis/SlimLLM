@@ -98,10 +98,13 @@ if [ "$OS" = windows ]; then
   cp "$crt" "$OUT/"
   echo "vcruntime140.dll is Microsoft's Visual C++ runtime, redistributed under the Visual Studio redistributable terms." \
     > "$OUT/THIRD_PARTY/vcruntime-NOTICE.txt"
-  # Ready-made narrator clips the user picked (the open-questions list Q1), each a .wav plus the
-  # .reference.txt that add_from_clip reads beside it. A clip narrator keeps the clip's path,
-  # so they stay in narrators/ beside the program. Voices/ is private and never committed:
-  # SLIMLLM_VOICES points at it when it is not ./Voices (e.g. from a worktree).
+fi
+
+# Ready-made narrator clips the user picked (the open-questions list Q1), each a .wav plus the
+# .reference.txt read beside it. The Audio tab copies them into the user's data and lists them
+# as narrators (slimllm_audio::builtin::seed_packaged_narrators). Voices/ is private and never
+# committed: SLIMLLM_VOICES points at it when it is not ./Voices. Only Windows insists on it.
+if [ "$OS" = windows ] || [ -n "${SLIMLLM_VOICES:-}" ]; then
   voices=${SLIMLLM_VOICES:-Voices}
   [ -d "$voices" ] || { echo "voice clips folder not found: $voices (set SLIMLLM_VOICES)" >&2; exit 1; }
   mkdir -p "$OUT/narrators"
@@ -141,8 +144,8 @@ SlimLLM ${VERSION} (${OS})
 Windows: unzip ${NAME}.zip anywhere you like (for example your Documents folder); it makes a
 folder named ${NAME} holding the program. Nothing else is installed with it: the chat engine
 and models download on first run, and the picture engine and picture model from the Images tab.
-The narrators folder holds ready-made voice clips: in the Audio tab add a clip narrator and
-pick one of them (keep the folder where it is; the narrator uses the clip from there).
+The narrators folder holds ready-made voice clips. The Audio tab adds them to its narrators by
+itself the first time it runs (they are for Qwen3-TTS Base).
 
 1. Windows: double-click slimllm-app.exe (or run "${EXE} gui" or "${EXE} setup"). On first run it downloads the chat engine
    (llama.cpp b12069 for NVIDIA cards, about 0.7 GB) and a starter chat model you pick.

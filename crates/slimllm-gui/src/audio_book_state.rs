@@ -1,5 +1,6 @@
 //! Book state changes; the session handle is shared with the generation worker.
 
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use slimllm_audio::book::valid_book_name;
@@ -126,35 +127,29 @@ impl AudioBookState {
         if !self.rows.iter().any(|row| row.line_id == picking_row) {
             return Err("The line is no longer in this book.".into());
         }
-        let line_ids: Vec<String> = if self.selection.contains(picking_row) {
-            self.rows
-                .iter()
-                .filter(|row| self.selection.contains(&row.line_id))
-                .map(|row| row.line_id.clone())
-                .collect()
-        } else {
-            vec![picking_row.to_owned()]
-        };
-        let changed: Vec<String> = line_ids
-            .into_iter()
-            .filter(|line_id| {
-                self.rows
-                    .iter()
-                    .find(|row| row.line_id == *line_id)
-                    .is_some_and(|row| row.narrator != narrator)
+        let apply_to_selection = self.selection.contains(picking_row);
+        let changed: HashSet<&str> = self
+            .rows
+            .iter()
+            .filter(|row| {
+                row.narrator != narrator
+                    && if apply_to_selection {
+                        self.selection.contains(&row.line_id)
+                    } else {
+                        row.line_id == picking_row
+                    }
             })
+            .map(|row| row.line_id.as_str())
             .collect();
         if changed.is_empty() {
+            self.message = None;
             return Ok(());
         }
         let result = match self.session.as_ref() {
             Some(handle) => lock_session(handle).and_then(|mut session| {
-                for line_id in &changed {
-                    session
-                        .set_line_narrator(line_id, narrator.clone())
-                        .map_err(|error| error.to_string())?;
-                }
-                Ok(())
+                session
+                    .set_line_narrators(changed, narrator)
+                    .map_err(|error| error.to_string())
             }),
             None => Err("Open a book first.".into()),
         };
@@ -162,9 +157,7 @@ impl AudioBookState {
             self.message = Some(error.clone());
             return Err(error);
         }
-        for line_id in &changed {
-            self.refresh_row(line_id);
-        }
+        self.refresh_all_rows();
         self.message = None;
         self.bump_row_version();
         Ok(())

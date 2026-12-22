@@ -58,6 +58,47 @@ fn built_in_voices_are_saved_once_and_a_deleted_one_stays_deleted() {
 }
 
 #[test]
+fn packaged_narrators_keep_user_copies_and_respect_deletion() {
+    let bundle = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let wav = bundle.path().join("Man01.wav");
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 8000,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut writer = hound::WavWriter::create(wav, spec).unwrap();
+    for _ in 0..24_000 {
+        writer.write_sample(0_i16).unwrap();
+    }
+    writer.finalize().unwrap();
+    std::fs::write(bundle.path().join("Man01.reference.txt"), "Reference.").unwrap();
+
+    let mut store = NarratorStore::load(data.path()).unwrap();
+    store
+        .add_from_preset("Man01", "kokoro", "af_heart")
+        .unwrap();
+    seed_packaged_narrators(data.path(), bundle.path(), &mut store).unwrap();
+    assert_eq!(store.narrators().len(), 2);
+    let stock = store
+        .narrators()
+        .iter()
+        .find(|n| n.name == "Man01 2")
+        .unwrap();
+    assert_eq!(stock.engine, "qwen3-tts-clone");
+    let VoiceRef::Clip { wav, transcript } = &stock.voice else {
+        panic!("expected a reference clip");
+    };
+    assert_eq!(wav, &data.path().join("audio/packaged-narrators/Man01.wav"));
+    assert_eq!(transcript.as_deref(), Some("Reference."));
+    assert!(wav.is_file());
+    store.delete("Man01 2").unwrap();
+    seed_packaged_narrators(data.path(), bundle.path(), &mut store).unwrap();
+    assert_eq!(store.narrators().len(), 1);
+}
+
+#[test]
 fn kokoro_names_give_accent_and_gender() {
     let voice = kokoro_voice("bm_george".into());
     assert_eq!(

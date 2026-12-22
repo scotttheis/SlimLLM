@@ -1,6 +1,6 @@
 use slimllm_audio::book::BookSettings;
 use slimllm_audio::session::Session;
-use slimllm_audio::worker::Job;
+use slimllm_audio::worker::{GenState, Job, WorkerEvent};
 
 use super::super::{AudioGenAction, ExportState};
 use crate::audio_state::AudioState;
@@ -16,10 +16,13 @@ fn audio() -> AudioState {
             "Actions",
             "First line. Second line.",
             BookSettings::default(),
-            Some("alice".into()),
+            None,
         )
         .expect("sample session"),
     );
+    audio
+        .narrators
+        .set_engine(Some("fake".into()), vec!["voice".into()]);
     audio
 }
 
@@ -146,6 +149,50 @@ fn selected_generate_and_row_regen_use_worker_jobs() {
             AudioGenAction::Start(Job::Regen(id))
         ))) if id == "1"
     ));
+}
+
+#[test]
+fn generation_without_a_voice_explains_how_to_add_a_qwen_base_narrator() {
+    let mut audio = audio();
+    audio
+        .narrators
+        .set_engine(Some("qwen3-tts-clone".into()), Vec::new());
+
+    assert!(audio.request_generate_all().is_none());
+    assert_eq!(
+        audio.book.message.as_deref(),
+        Some(
+            "Qwen3-TTS Base has no built-in voice. Add a narrator from a reference WAV clip in Tools > Manage Narrators before generating."
+        )
+    );
+    assert!(!audio.generating);
+}
+
+#[test]
+fn completed_generation_keeps_the_first_line_failure_detail() {
+    let mut state = GuiState::new(slimllm_core::client::ClientSettings {
+        base_url: "http://127.0.0.1:8080".into(),
+        api_key: None,
+        model: None,
+    });
+    state.audio = audio();
+
+    state.on_audio_gen_reply(super::super::AudioGenReply::Worker(
+        WorkerEvent::LineFailed {
+            id: "1".into(),
+            error: "No narrator is set for this line.".into(),
+        },
+    ));
+    state.on_audio_gen_reply(super::super::AudioGenReply::Worker(WorkerEvent::State(
+        GenState::Complete {
+            failed: vec!["1".into()],
+        },
+    )));
+
+    assert_eq!(
+        state.audio.book.message.as_deref(),
+        Some("All complete, 1 line failed: 1. Line 1: No narrator is set for this line.")
+    );
 }
 
 #[test]

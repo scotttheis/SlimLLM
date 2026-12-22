@@ -175,7 +175,7 @@ impl AppPaths {
         self.data_dir.join("presets.ini")
     }
 
-    /// Sampler presets and system prompts for the chat clients (task 5.6).
+    /// System prompts (personalities) for the chat clients (task 5.6).
     #[must_use]
     pub fn chat_presets_file(&self) -> PathBuf {
         self.data_dir.join("chat_presets.json")

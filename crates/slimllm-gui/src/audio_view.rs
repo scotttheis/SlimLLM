@@ -1,15 +1,11 @@
 //! Audio's top-bar menus, book view, lease banner and GPU confirmation modal.
 
-use eframe::egui::{self, Button, Key, RichText, Sense};
+use eframe::egui::{self, Key, Sense};
 
 use crate::audio_guard::{GuardedOperation, blocked_reason};
 use crate::audio_state::{AudioRibbonTab, AudioState};
-use crate::state::{Action, GuiState, Tool};
+use crate::state::{Action, GuiState};
 use crate::theme;
-
-pub(crate) fn tool_id(tool: Tool) -> egui::Id {
-    egui::Id::unique(("tool-switch", tool.preference_name()))
-}
 
 pub(crate) fn tab_id(tab: AudioRibbonTab) -> egui::Id {
     egui::Id::unique(("audio-ribbon-tab", tab))
@@ -19,43 +15,8 @@ pub(crate) fn modal_heading_id() -> egui::Id {
     egui::Id::unique("audio-confirm-heading")
 }
 
-pub(crate) fn release_id() -> egui::Id {
-    egui::Id::unique("audio-chat-release")
-}
-
-pub(crate) fn release_error_id() -> egui::Id {
-    egui::Id::unique("audio-chat-release-error")
-}
-
 pub(crate) fn reload_id(model: &str) -> egui::Id {
     egui::Id::unique(("audio-chat-reload", model))
-}
-
-/// The Chat / Audio / Images switch, listing only the tools this window has; hidden when Chat
-/// is the only one.
-pub(crate) fn tool_selector(ui: &mut egui::Ui, state: &mut GuiState) {
-    let mut tools = vec![(Tool::Chat, "Chat")];
-    if state.audio.enabled {
-        tools.push((Tool::Audio, "Audio"));
-    }
-    if state.image.enabled {
-        tools.push((Tool::Images, "Images"));
-    }
-    if tools.len() < 2 {
-        return;
-    }
-    let items: Vec<(&str, bool)> = tools
-        .iter()
-        .map(|&(tool, label)| (label, state.tool == tool))
-        .collect();
-    let clicked = crate::view_widgets::segmented(ui, &items);
-    for (&(tool, _), response) in tools.iter().zip(&clicked) {
-        ui.interact(response.rect, tool_id(tool), Sense::hover());
-        if response.clicked() {
-            state.select_tool(tool);
-        }
-    }
-    crate::view_widgets::bar_divider(ui);
 }
 
 pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
@@ -63,7 +24,7 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = theme::SP1;
         let start = ui.cursor().left();
-        tool_selector(ui, state);
+        crate::tool_switch::tool_selector(ui, state);
         // The tabs start above the book; Chat / Audio stay over the left pane.
         ui.add_space((indent - (ui.cursor().left() - start)).max(theme::SP4));
         // Dropdown menus, as in Chat.
@@ -208,60 +169,14 @@ fn tools_menu(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>
     }
 }
 
-pub fn chat_lease_banner(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
-    let pictures = state.own_images_lease();
-    let held = match state.pictures_hold_card() {
-        Some(reason) if pictures => Some(reason.to_owned()),
-        _ => state.chat_lease_reason(),
-    };
-    let Some(message) = held else {
-        if state.audio.lease.is_none() {
-            reload_buttons(ui, state, actions);
-        }
+pub fn chat_reload_buttons(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
+    if state.audio.lease.is_some()
+        || state.audio.busy
+        || state.audio.generating
+        || state.pictures_hold_card().is_some()
+    {
         return;
-    };
-    egui::Frame::new()
-        .inner_margin(egui::Margin::symmetric(theme::SP4 as i8, theme::SP3 as i8))
-        .show(ui, |ui| {
-            crate::view_widgets::notice(ui, crate::view_widgets::Tone::Warn, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(message);
-                    let painting = pictures && state.image.unload_blocked().is_some();
-                    let blocked = state.audio.busy || state.audio.generating || painting;
-                    let reason = if painting {
-                        state.image.unload_blocked().unwrap_or_default()
-                    } else if state.audio.generating {
-                        "Pause generation first"
-                    } else if state.audio.busy {
-                        "Please wait for the current Audio operation."
-                    } else {
-                        "Give the GPU back to Chat and API clients."
-                    };
-                    let release = ui
-                        .add_enabled(!blocked, Button::new("Release"))
-                        .on_hover_text(reason);
-                    ui.interact(release.rect, release_id(), Sense::hover());
-                    if release.clicked() {
-                        if pictures {
-                            let unload = crate::image_state::ImageAction::Unload;
-                            actions.push(Action::Image(unload));
-                        } else if let Some(action) = state.audio.request_release() {
-                            actions.push(action);
-                        }
-                    }
-                });
-                if let Some(error) = state.audio.error.as_deref() {
-                    let response = ui.label(RichText::new(error).color(theme::colors(ui).danger));
-                    ui.interact(response.rect, release_error_id(), Sense::hover());
-                }
-            });
-        });
-    if state.audio.lease.is_none() && !state.audio.busy && !state.audio.generating {
-        reload_buttons(ui, state, actions);
     }
-}
-
-fn reload_buttons(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
     for model in state.audio.previous_models.clone() {
         let label = format!("Reload {model}");
         let response = ui.button(&label);

@@ -85,7 +85,6 @@ impl SlimServer {
             messages: None,
             model: params.model,
             system: None,
-            preset: None,
             max_tokens: None,
             temperature: None,
         };

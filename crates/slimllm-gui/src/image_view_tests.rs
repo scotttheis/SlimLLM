@@ -118,9 +118,9 @@ fn image_view_tool_switch_lists_images_when_enabled() {
     let ctx = egui::Context::default();
     let mut state = state();
     state.image.enabled = true;
-    click(&ctx, &mut state, crate::audio_view::tool_id(Tool::Images));
+    click(&ctx, &mut state, crate::tool_switch::tool_id(Tool::Images));
     assert_eq!(state.tool, Tool::Images);
-    click(&ctx, &mut state, crate::audio_view::tool_id(Tool::Chat));
+    click(&ctx, &mut state, crate::tool_switch::tool_id(Tool::Chat));
     assert_eq!(state.tool, Tool::Chat);
 }
 

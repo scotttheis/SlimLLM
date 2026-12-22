@@ -16,6 +16,8 @@ pub(super) struct GuiApp {
     pub(super) shot: Option<shot::Shot>,
     /// The theme last given to the native title bar.
     pub(super) window_dark: Option<bool>,
+    /// Middle-click scrolling.
+    pub(super) autoscroll: wheel_scroll::AutoScroll,
     /// Set when an update was put in place: `run` starts the new version after closing.
     pub(super) restart: Arc<AtomicBool>,
     #[cfg(feature = "voice")]
@@ -141,13 +143,19 @@ impl eframe::App for GuiApp {
         }
     }
 
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let allowed = !image_preview::is_open(ctx);
+        self.autoscroll.input(ctx, raw, allowed);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         theme::sync_window_theme(ui.ctx(), &mut self.window_dark);
         self.backend.poll(&mut self.state);
         #[cfg(feature = "voice")]
         let voice_actions = self.voice_frame();
         let track_idle_models = self.shot.is_none()
-            && (self.state.tool == state::Tool::Chat || self.state.idle_watched_model().is_some());
+            && (matches!(self.state.tool, state::Tool::Chat | state::Tool::Assistant)
+                || self.state.idle_watched_model().is_some());
         if let Some(after) = self.backend.tick(&mut self.state, track_idle_models) {
             ui.ctx().request_repaint_after(after);
         }
@@ -158,6 +166,7 @@ impl eframe::App for GuiApp {
         }
         // Resets asked for over MCP (`reset_pane_widths`); a screenshot run leaves them.
         let actions = view::draw(ui, &mut self.state);
+        self.autoscroll.draw(ui.ctx());
         #[cfg(feature = "voice")]
         self.voice_flush();
         if let Some(shot) = self.shot.as_ref() {
@@ -293,6 +302,7 @@ pub fn run(
             state.load_chat_tools(data_dir.clone(), options.work_dir.clone());
             state.can_change_models_folder = options.change_models_folder.is_some();
             state.load_presets(&presets_path);
+            state.avatar.open(&data_dir);
             state.load_export_prefs(&data_dir);
             state.load_favorites(&data_dir);
             state.spelling = spell_ui::Spelling::load_in_background(
@@ -321,6 +331,7 @@ pub fn run(
             saved.apply(&mut state, &cc.egui_ctx);
             backend.refresh_image_ready(&mut state);
             theme::apply_preference(&cc.egui_ctx);
+            wheel_scroll::follow_system_speed(&cc.egui_ctx);
             #[cfg(feature = "voice")]
             let voice = options.voice.map(|voice_options| {
                 let backend = voice_backend::VoiceBackend::new(voice_options, wake.clone());
@@ -357,6 +368,7 @@ pub fn run(
                 link: Default::default(),
                 shot,
                 window_dark: None,
+                autoscroll: Default::default(),
                 restart,
                 #[cfg(feature = "voice")]
                 voice,

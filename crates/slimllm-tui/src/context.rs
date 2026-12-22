@@ -153,10 +153,8 @@ impl App {
         self.streaming = None;
         match result {
             Ok(summary) if !summary.trim().is_empty() => {
-                let preset = self.chat.preset.clone();
                 let system = self.chat.system_prompt.clone();
                 self.start_new_chat();
-                self.chat.preset = preset;
                 self.chat.system_prompt = system;
                 self.lines.clear();
                 self.push(

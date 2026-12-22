@@ -71,36 +71,20 @@ async fn saved_chat_tools_create_read_save_rename_and_delete() {
 }
 
 #[tokio::test]
-async fn preset_prompt_profile_and_model_folder_tools_are_called() {
+async fn prompt_profile_and_model_folder_tools_are_called() {
     let mut config = Config::default();
     config.mcp_server.allow_engine_control = true;
     let setup = setup(config).await;
-    let initial = call(&setup, "list_chat_presets", json!({}))
+    let initial = call(&setup, "list_system_prompts", json!({}))
         .await
         .structured_content
         .unwrap();
     assert!(
-        initial["presets"]
+        initial["system_prompts"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|p| p["name"] == "precise")
-    );
-    assert_eq!(
-        call(
-            &setup,
-            "save_sampler_preset",
-            json!({"preset":{"name":"test","temperature":0.4}})
-        )
-        .await
-        .is_error,
-        Some(false)
-    );
-    assert_eq!(
-        call(&setup, "delete_sampler_preset", json!({"name":"test"}))
-            .await
-            .is_error,
-        Some(false)
+            .any(|p| p["name"] == "assistant")
     );
     assert_eq!(
         call(

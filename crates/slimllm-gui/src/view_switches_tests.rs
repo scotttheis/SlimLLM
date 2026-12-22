@@ -1,6 +1,6 @@
 use eframe::egui;
 
-use super::{assistant_button_id, call_title, md_button_id, rename_id};
+use super::{call_title, md_button_id};
 use crate::ribbon::RibbonTab;
 use crate::state::{Action, GuiState};
 use crate::view::tests::{frame, pointer, sized, state};
@@ -32,18 +32,6 @@ fn the_md_button_asks_for_a_file_the_first_time() {
         actions.iter().any(|a| matches!(a, Action::PickAgentsFile)),
         "{actions:?}"
     );
-}
-
-#[test]
-fn the_assistant_button_switches_and_has_a_rename_link() {
-    let ctx = egui::Context::default();
-    let mut state = state();
-    click(&ctx, &mut state, assistant_button_id());
-    assert!(state.switches.assistant);
-    click(&ctx, &mut state, assistant_button_id());
-    assert!(!state.switches.assistant);
-    click(&ctx, &mut state, rename_id());
-    assert_eq!(state.switches.renaming.as_deref(), Some("Assistant"));
 }
 
 #[test]

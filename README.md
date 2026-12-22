@@ -1,6 +1,6 @@
 # SlimLLM
 
-**SlimLLM replaces Ollama and text-generation-webui.** One app to get models, chat with them and serve them to your other programs (OpenAI-compatible), on your own Windows PC with an NVIDIA graphics card.
+**SlimLLM replaces Ollama, LM Studio and text-generation-webui.** One app to get models, chat with them and serve them to your other programs (OpenAI-compatible), on your own Windows PC with an NVIDIA graphics card. Mac and Linux versions are in beta.
 
 https://github.com/user-attachments/assets/57ca7f7c-3f02-4b28-b613-875c4ebfe393
 
@@ -12,12 +12,17 @@ https://github.com/user-attachments/assets/57ca7f7c-3f02-4b28-b613-875c4ebfe393
 </tr>
 </table>
 
-**[Download the Windows version 1.0.6](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.6)** (`slimllm-1.0.6-windows.zip`): one zip, no installer. Unpack it and double-click `slimllm-app.exe`.
+**[Download SlimLLM 1.0.7](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.7)**
+
+- **Windows:** `slimllm-1.0.7-windows.zip`. One zip, no installer. Unpack it and double-click `slimllm-app.exe`.
+- **Mac (beta, Apple Silicon):** `slimllm-1.0.7-macos.dmg`. Open it and read `READ ME FIRST.txt`.
+- **Linux (beta, NVIDIA card and driver needed):** `slimllm-1.0.7-linux.tar.gz`. Unpack it and run `./slimllm gui`.
 
 **Will it run on my PC?**
-- You need Windows and an NVIDIA graphics card. AMD and Intel cards are not supported yet, and a Mac version comes later.
-- Version 1.0.6 was built on Windows 10 (22H2) with an RTX 3090; other setups are untested, so tell us how it goes.
-- SlimLLM 1.0.6 is not code-signed, so Windows may show a "protected your PC" warning the first time.
+- On Windows and Linux you need an NVIDIA graphics card. AMD and Intel cards are not supported yet. On a Mac you need Apple Silicon.
+- Chat, pictures and audio on Linux have not been tried with a real graphics card yet, so expect rough edges.
+- Version 1.0.7 was built on Windows 10 (22H2) with an RTX 3090; other setups are untested, so tell us how it goes.
+- SlimLLM 1.0.7 is not code-signed, so Windows may show a "protected your PC" warning the first time.
 
 ## Quickstart
 
@@ -135,13 +140,13 @@ Not yet. SlimLLM needs an NVIDIA graphics card.
 Chat, pictures, Voice and Audio run on your computer once their files are downloaded. The downloads, and the optional Internet search and remote access features, use the network; see [Privacy and network](#privacy-and-network).
 
 **Windows says "unknown publisher" or SmartScreen blocks the file.**
-SlimLLM 1.0.6 is not code-signed, so Windows may warn. To check you have the right file, compare its SHA-256 with the one in the [1.0.6 release notes](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.6): run `Get-FileHash .\slimllm-1.0.6-windows.zip` in PowerShell.
+SlimLLM 1.0.7 is not code-signed, so Windows may warn. To check you have the right file, compare its SHA-256 with the one in the [1.0.7 release notes](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.7): run `Get-FileHash .\slimllm-1.0.7-windows.zip` in PowerShell.
 
 **Where are my chats and models? How do I uninstall?**
 Chats, pictures, logs and other user data stay in `C:\Users\<you>\AppData\Local\slimllm\`. Since version 1.0.1, a fresh Windows app start asks where to keep downloaded engines and models; the program folder is suggested, and you can browse or type another folder. Set `[paths] install_dir` in `slimllm.toml` to change it later. To uninstall, close SlimLLM and delete the program folder; also delete the AppData folder and chosen install folder if you want all downloaded files gone.
 
 **Does it run on Mac or Linux?**
-The download is Windows only. Mac is in beta, from source: see [MAC_BETA.md](MAC_BETA.md).
+Both are in beta, on the [1.0.7 release page](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.7): a `.dmg` for Apple Silicon Macs and a `.tar.gz` for Linux with an NVIDIA card. To build from source or send changes back, see [MAC_BETA.md](MAC_BETA.md) and [LINUX_BETA.md](LINUX_BETA.md).
 
 **How do I report a problem or my hardware?**
 Open an issue on the GitHub Issues page and pick a form: one for problems, one for hardware reports.

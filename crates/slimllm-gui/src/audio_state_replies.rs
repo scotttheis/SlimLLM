@@ -3,14 +3,6 @@
 use super::*;
 
 impl GuiState {
-    pub fn select_tool(&mut self, tool: Tool) {
-        #[cfg(feature = "audio")]
-        if tool == Tool::Audio && !self.audio.enabled {
-            return;
-        }
-        self.tool = tool;
-    }
-
     pub fn chat_lease_reason(&self) -> Option<String> {
         self.audio.chat_lease_reason()
     }

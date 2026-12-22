@@ -121,7 +121,7 @@ env = { A = \"literal-secret\", B = \"${FROM_ENV}\" }
     assert!(read("slimllm://chats/nope").await.is_err());
     assert!(read("slimllm://other").await.is_err());
 
-    // No presets file yet: no prompts.
+    // No system prompts file yet: no prompts.
     assert!(client.list_all_prompts().await.unwrap().is_empty());
     std::fs::write(
         paths.chat_presets_file(),
@@ -131,24 +131,13 @@ env = { A = \"literal-secret\", B = \"${FROM_ENV}\" }
     .unwrap();
     let prompts = client.list_all_prompts().await.unwrap();
     let names: Vec<&str> = prompts.iter().map(|p| p.name.as_str()).collect();
-    assert_eq!(names, ["system_pirate", "preset_cool"]);
+    assert_eq!(names, ["system_pirate"]);
     let prompt = client
         .get_prompt(GetPromptRequestParams::new("system_pirate"))
         .await
         .unwrap();
     let message = serde_json::to_value(&prompt.messages[0]).unwrap();
     assert_eq!(message["content"]["text"], "Talk like a pirate.");
-    let prompt = client
-        .get_prompt(GetPromptRequestParams::new("preset_cool"))
-        .await
-        .unwrap();
-    let message = serde_json::to_value(&prompt.messages[0]).unwrap();
-    assert!(
-        message["content"]["text"]
-            .as_str()
-            .unwrap()
-            .contains("\"temperature\":0.1")
-    );
     assert!(
         client
             .get_prompt(GetPromptRequestParams::new("nope"))

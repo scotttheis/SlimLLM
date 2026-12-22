@@ -196,9 +196,9 @@ pub struct App {
     pub chat: Chat,
     /// The chat changed and should be saved.
     pub dirty: bool,
-    /// Sampler presets and system prompts (`chat_presets.json`).
+    /// System prompts (`chat_presets.json`).
     pub presets: PresetFile,
-    /// Open presets screen (Ctrl-P), drawn over the chat.
+    /// Open system prompts screen (Ctrl-P), drawn over the chat.
     pub preset_screen: Option<PresetScreen>,
     /// Open key help (`?` or F1) and its scroll position.
     pub help: Option<usize>,
@@ -333,16 +333,6 @@ impl App {
             _ => None,
         });
         system.into_iter().chain(turns).collect()
-    }
-
-    /// Sampler settings of the chat's preset; none (server defaults) if it was deleted.
-    pub fn preset_params(&self) -> serde_json::Map<String, serde_json::Value> {
-        self.chat
-            .preset
-            .as_deref()
-            .and_then(|name| self.presets.preset(name))
-            .map(slimllm_core::presets::Preset::params)
-            .unwrap_or_default()
     }
 
     pub(crate) fn input_len(&self) -> usize {

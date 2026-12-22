@@ -88,7 +88,7 @@ fn main_page(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>)
     ui.add_space(theme::SP3);
     ui.label(
         "Local AI on your own PC: chat, voice, audiobooks and pictures in one app. It \
-         replaces Ollama and text-generation-webui, and your other programs can use its models.",
+         replaces Ollama, LM Studio and text-generation-webui, and your other programs can use its models.",
     );
     ui.add_space(theme::SP3);
     ui.label(RichText::new("Designed by Scott Theis").strong());

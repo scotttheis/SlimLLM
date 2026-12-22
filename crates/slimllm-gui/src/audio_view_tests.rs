@@ -1,12 +1,12 @@
+use crate::gpu_handback::{release_error_id, release_id};
 use eframe::egui;
 use slimllm_core::engine::lease::Lease;
 
-use super::{
-    menu_item_id, modal_heading_id, release_error_id, release_id, reload_id, tab_id, tool_id,
-};
+use super::{menu_item_id, modal_heading_id, reload_id, tab_id};
 use crate::audio_state::{AudioRibbonTab, ConfirmUnload};
 use crate::ribbon::RibbonTab;
 use crate::state::{Role, Tool};
+use crate::tool_switch::tool_id;
 use crate::view::tests::{frame, pointer, sized, state};
 use crate::view_ribbon::tab_id as chat_tab_id;
 
@@ -107,11 +107,11 @@ fn audio_menus_are_dropdowns_and_narrators_sit_in_the_right_bar() {
 }
 
 #[test]
-fn a_disabled_audio_config_hides_the_tool_switch() {
+fn a_disabled_audio_config_hides_the_audio_tab() {
     let ctx = egui::Context::default();
     let mut state = state();
     frame(&ctx, &mut state, sized(1200.0, 800.0));
-    assert!(ctx.read_response(tool_id(Tool::Chat)).is_none());
+    assert!(ctx.read_response(tool_id(Tool::Chat)).is_some());
     assert!(ctx.read_response(tool_id(Tool::Audio)).is_none());
 }
 

@@ -8,7 +8,7 @@ Images makes pictures on this computer. You describe what you want in ordinary w
 makes a picture, and you ask for changes the same way ("make it nighttime and keep her face and
 clothing"). Everything runs locally on your NVIDIA graphics card; nothing is sent to a website.
 
-In the desktop app, the switch **Chat | Audio | Images** appears at the top when Images is on.
+In the desktop app, the switch at the top (**Chat | Audio | Images | Assistant**) shows **Images** when Images is on.
 Open Images, type a description and press Send. The picture appears in the conversation while it
 is made, with progress and a **Stop** button. Each finished picture is kept as its own result.
 
@@ -120,7 +120,7 @@ the original picture.
 The right bar of the Images tab shows whether the picture model is **Not loaded**, **Loading...**
 or **Loaded**. **Load** takes the graphics card from Chat and reads the model in (up to about a
 minute; it draws one tiny throwaway picture to do it, which is not saved), so your first picture
-starts sooner. It stays there until you press **Unload**, which gives the card back.
+starts sooner. If a Chat model is loaded, the window asks before unloading it. It stays there until you press **Unload**, which gives the card back.
 In the window nothing unloads by itself. After a picture the model stays loaded until you press
 **Unload** (or **Release** on the bar in Chat), or close the window; Chat waits until then.
 Without **Load**, the command line gives the card back when it finishes, and AI tools a minute

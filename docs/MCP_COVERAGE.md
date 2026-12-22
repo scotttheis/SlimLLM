@@ -10,20 +10,20 @@ Audit for Phase 10.1; updated for Phase 10.6 Audio coverage progress on 2026-11-
 - **Planned -> task**: the feature is planned but not built; its MCP work is assigned to the named Phase 10 task.
 - **UI-only**: presentation/navigation affordance with no product operation to expose.
 
-The MCP server offers 140 tools over stdio (138 over HTTP) with Audio, Voice and Images enabled and engine control on; 130 with engine control off (SlimLLM 1.0.0 release build, counted 2026-12-15; the table is in [MCP.md](MCP.md); seven window tools were added on 2026-12-20). The ten tools `load_model`, `unload_model`, `start_engine`, `stop_engine`, `set_load_mode`, `set_models_folder`, `refresh_models`, `update_install`, `open_cli` and `set_chat_tools` require `[mcp_server].allow_engine_control = true`. Audio tools are omitted when `[audio].enabled = false` and Voice tools when `[voice].enabled = false`. State-changing tools are marked destructive and tell the MCP caller to obtain user approval. Configured outbound MCP calls remain refused unless the selected tool is in that server's `auto_approve` list.
+The MCP server offers 138 tools over stdio (136 over HTTP) with Audio, Voice and Images enabled and engine control on; 128 with engine control off (SlimLLM 1.0.0 release build, counted 2026-12-15; the table is in [MCP.md](MCP.md); seven window tools were added on 2026-12-20 and the two sampler preset tools removed on 2026-12-21). The ten tools `load_model`, `unload_model`, `start_engine`, `stop_engine`, `set_load_mode`, `set_models_folder`, `refresh_models`, `update_install`, `open_cli` and `set_chat_tools` require `[mcp_server].allow_engine_control = true`. Audio tools are omitted when `[audio].enabled = false` and Voice tools when `[voice].enabled = false`. State-changing tools are marked destructive and tell the MCP caller to obtain user approval. Configured outbound MCP calls remain refused unless the selected tool is in that server's `auto_approve` list.
 
 ## CLI command coverage
 
 | CLI command or operation | MCP equivalent | Status / owner |
 |---|---|---|
 | `serve` (foreground engine lifecycle) | `start_engine`, `stop_engine`, `engine_status` | Covered: engine lifecycle is exposed; a terminal foreground session is presentation and process ownership |
-| `.MD` button, Tools menu, Assistant button and its Rename | `chat_tools`, `set_chat_tools` | Covered; setting needs the engine-control opt-in, never over HTTP |
+| `.MD` button (`Background` in the Assistant tab), Tools menu, Assistant button (in the Assistant tab) and its Rename | `chat_tools`, `set_chat_tools` | Covered; setting needs the engine-control opt-in, never over HTTP |
 | `tui --full-access` (the CLI button) | `open_cli` | Covered; engine-control opt-in. Opens the window; the person types in it |
 | `start`, `stop`, `status` | `start_engine`, `stop_engine`, `engine_status` | Covered; engine controls are opt-in |
 | `models` | `list_models` | Covered for GGUF models |
 | `token create`, `token list`, `token revoke` | `create_api_key`, `list_api_keys`, `revoke_api_key` | Covered; existing key values and key-file contents are never returned; a newly created key is returned once |
 | `tui`, `gui` | Chat and engine actions below | UI-only launchers; their product operations are exposed individually |
-| `chat [PROMPT]`, including `--model`, `--preset`, `--system` | `chat`, `send_saved_chat`, `save_saved_chat`, `list_chat_presets`, `list_models` | Covered for one-shot and persistent conversations |
+| `chat [PROMPT]`, including `--model`, `--system` | `chat`, `send_saved_chat`, `save_saved_chat`, `list_system_prompts`, `list_models` | Covered for one-shot and persistent conversations |
 | `chat --tools` / `--yes` | `list_configured_mcp`, `call_configured_mcp_tool`, `read_configured_resource`, `get_configured_prompt` | Covered: callers can inspect and use configured tools/content; outbound calls still require `auto_approve` or interactive TUI/GUI approval |
 | `doctor`, `doctor --quick` | `doctor` (`full`) | Covered; quick by default (Audio model files checked by size, seconds), `full=true` also checks SHA-256 (minutes); diagnostic output does not include API key values |
 | `bench` | `benchmark` | Covered |
@@ -54,14 +54,15 @@ The MCP server offers 140 tools over stdio (138 over HTTP) with Audio, Voice and
 
 | GUI area / visible action | MCP equivalent | Status / owner |
 |---|---|---|
-| Tool switch: Chat / Audio / Images | `view_settings` (`tab`) | Covered (2026-12-20) |
+| Assistant tab: choosing the avatar, its **Folder** button | `view_settings` (`avatar`; returns `avatars` and `avatars_folder`) | Covered (2026-12-21) |
+| Tool switch: Assistant / Chat / Audio / Images | `view_settings` (`tab`) | Covered (2026-12-20; Assistant 2026-12-21) |
 | Chat ribbon: **New** | `create_saved_chat` | Covered |
 | Chat ribbon: **Rename**, **Delete** | `rename_saved_chat`, `delete_saved_chat` | Covered; ask user approval before changing saved data |
 | Chat ribbon: read-only **Details** | `get_saved_chat`, `list_saved_chats`, `slimllm://config` | Covered |
 | Apps through the **Assistant** button (the MCP ribbon was removed 2026-12-19) | `set_chat_tools`, `list_configured_mcp`, `call_configured_mcp_tool` | Covered |
 | **View**: **Expand all**, **Collapse all** tool calls | `view_settings` (`tool_calls`) | Covered (2026-12-20); needs an open window |
 | Favorite (heart) in the Chat and Audio model pickers: favorites listed first | `favorite_model`, `list_models`, `audio_list_models` | Covered (2026-12-07): same `favorite_models.json` as the window |
-| **Default** button at the bottom of each right pane (Chat incl. Voice, Audio, Images) | `reset_pane_widths` | Covered (2026-12-11): the same `gui_settings.json` widths; an open window applies it the next time it redraws |
+| **Default** button at the bottom of each right pane (Chat incl. Voice, Audio, Images, Assistant) | `reset_pane_widths` | Covered (2026-12-11): the same `gui_settings.json` widths; an open window applies it the next time it redraws |
 | "A newer SlimLLM is available": the check on opening, **Update and restart** | `update_status`, `update_install` | Covered (2026-12-13): the same `updates.rs` as the window; MCP installs but does not restart programs |
 | **Compact** (the context gauge button) | `compact_saved_chat` | Covered (2026-12-13): the same wording as the window (`compact.rs`) |
 | View tab: light/dark, show or hide the side panels | `view_settings` | Covered (2026-12-13): the same `gui_settings.json`; an open window applies it when it next redraws |
@@ -70,7 +71,7 @@ The MCP server offers 140 tools over stdio (138 over HTTP) with Audio, Voice and
 | Model lists (Chat, Audio, Voice): Ready / Suggested / More, found models, "Look in another folder", Load downloads first with progress and Stop, Hugging Face chip and connect dialog, Disconnect | `models_list`, `models_scan`, `models_get`, `models_get_status`, `models_cancel`, `hf_status`, `hf_connect`, `hf_disconnect` | Covered (task 18.10): the same `models_hub::Hub` and `slimllm_core::hf` code as the app; `audio_forget_token` runs the same code as `hf_disconnect`; a Chat download ends with "call refresh_models, then load_model" because only the app restarts the engine itself |
 | Spelling in the message and edit boxes: red underline, right-click suggestions, Add to dictionary | `spell_check`, `add_spelling_word` | Covered (2026-12-01): same checker and `spelling_words.txt` as the window |
 | Chat answer and model selection | `chat`, `send_saved_chat`, `list_models`, `load_model`, `unload_model` | Covered; engine controls are opt-in |
-| Saved sampler preset/system prompt selection and editing | `list_chat_presets`, `save_sampler_preset`, `delete_sampler_preset`, `save_system_prompt`, `delete_system_prompt` | Covered |
+| Personality (system prompt) selection and editing | `list_system_prompts`, `save_system_prompt`, `delete_system_prompt` | Covered |
 | Profile and model folder/load-mode settings | `list_profiles`, `set_load_mode`, `set_models_folder`, `refresh_models` | Covered; changes require approval and engine controls enabled |
 | Chat **Stop**, **Redo**, **Continue**, remove a turn, edit a user/assistant message | MCP request cancellation, `redo_saved_chat`, `continue_saved_chat`, `remove_saved_chat_turn`, `edit_saved_chat_message` | Continue appends to the final assistant answer. |
 | Saved-chat panel: **New chat**, open, save, **Rename**, **Delete** | `create_saved_chat`, `get_saved_chat`, `list_saved_chats`, `save_saved_chat`, `rename_saved_chat`, `delete_saved_chat` | Covered |
@@ -83,7 +84,7 @@ The MCP server offers 140 tools over stdio (138 over HTTP) with Audio, Voice and
 | **Internet** switch, **Don't ask again**, opening a saved chat | `view_settings` (`internet`, `ask_before_unloading`, `open_chat`) | Covered (2026-12-20) |
 | Pop-ups from outside apps: **Answer**/**Refuse**, **Send**/**Decline**/**Cancel** | `window_popups`, `answer_popup` | Covered (2026-12-20); an AI using them can approve requests itself (user decision) |
 | Right bar: model and engine status/load/unload | `list_models`, `engine_status`, `load_model`, `unload_model`, `start_engine`, `stop_engine` | Covered; controls require engine-control opt-in |
-| Right bar: profiles, presets, system prompts, MCP settings, API-key display/settings | Profile/preset/prompt tools; configured-MCP tools; `list_api_keys`, `create_api_key`, `revoke_api_key` | Covered; existing API key values are never returned |
+| Right bar: profiles, system prompts, MCP settings, API-key display/settings | Profile and prompt tools; configured-MCP tools; `list_api_keys`, `create_api_key`, `revoke_api_key` | Covered; existing API key values are never returned |
 | Chat actions: approve once, always this chat, deny | `call_configured_mcp_tool` is gated by `auto_approve` | Covered: direct MCP callers retain their approval policy; SlimLLM refuses outbound calls outside `auto_approve` |
 
 ## Audio actions
@@ -131,7 +132,7 @@ label is missing here, so a new one cannot arrive without its MCP route (Rule 17
 | `About`, `Quick start`, `Keyboard shortcuts`, `Check for updates`, `Copy the version and computer details, for a bug report.`, `Free and open source · MIT License`, `Third-party notices` | `app_info`, `update_status` |
 | `Report a problem`, `Support Me`, `github.com/scotttheis/SlimLLM`, `Open the token page` | `open_link` |
 | `Don't ask again` | `view_settings` (`ask_before_unloading`) |
-| `Release` | `audio_release_lease`, `audio_stop` |
+| `Release`, `Release Audio model`, `Release Images model`, `Release and continue` | `audio_release_lease`, `audio_stop`, `image_release`; `image_load` and `image_create` do not ask |
 | `Add to dictionary` | `add_spelling_word` |
 | `Copy`, `Copy code`, `Paste` | The caller already has the text (`get_saved_chat`) or passes its own file (`image_edit`) |
 | `Fork`, `Attach`, `Start from scratch`, `Retry`, `Undo`, `Save`, `Improve`, `Upscale…`, `New`, `Open`, `Clear history`, `Clear` | `image_edit`, `image_create`, `image_retry`, `image_manage`, `image_export`, `image_improve`, `image_upscale`, `image_list`, `image_get`; for chats `create_saved_chat`, `delete_saved_chat` |
@@ -146,7 +147,7 @@ label is missing here, so a new one cannot arrive without its MCP route (Rule 17
 | `Always this chat`, `Approve once`, `Deny` | Not reachable since Assistant acts without asking; no pop-up appears |
 | `Answer`, `Refuse`, `Send`, `Decline` | `answer_popup` |
 | `Internet` | `view_settings` (`internet`) |
-| `Add` | `save_sampler_preset`, `save_system_prompt` |
+| `Add` | `save_system_prompt` |
 | `Expand all tool calls`, `Collapse all tool calls` | `view_settings` (`tool_calls`) |
 | `From NVIDIA's own download site, checked, and kept for offline use` | `setup_install` (`engine`) fetches the same files |
 | `Voice`, `Listen`, `Speak`, `Preview`, `Send what I say automatically` | `window_voice` |

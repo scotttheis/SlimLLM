@@ -12,7 +12,6 @@ use slimllm_core::chats::{Chat, ChatMessage, ChatStore, JsonChatStore};
 use slimllm_core::compact::{
     ASSUMED_CONTEXT, SUMMARY_TOKENS, UNDERSTOOD, request_messages, summary_message,
 };
-use slimllm_core::presets::PresetFile;
 
 use crate::server::SlimServer;
 
@@ -116,7 +115,6 @@ impl SlimServer {
         chat.title = format!("{} (compacted)", old.title);
         chat.model = Some(model);
         chat.system_prompt = old.system_prompt;
-        chat.preset = old.preset;
         chat.messages = vec![
             ChatMessage::new("user", summary_message(&summary)),
             ChatMessage::new("assistant", UNDERSTOOD),
@@ -309,15 +307,6 @@ impl SlimServer {
         if let Err(error) = self.free_gpu_for_chat().await {
             return failure(error);
         }
-        let presets = match PresetFile::load(&self.ctx.paths.chat_presets_file()) {
-            Ok(presets) => presets,
-            Err(error) => return failure(error),
-        };
-        let params = chat
-            .preset
-            .as_deref()
-            .and_then(|name| presets.preset(name))
-            .map_or_else(Default::default, slimllm_core::presets::Preset::params);
         let model = match chat.model.clone().or_else(|| self.ctx.client.model.clone()) {
             Some(model) => model,
             None => match auto_model(&self.ctx.client).await {
@@ -345,7 +334,7 @@ impl SlimServer {
         let mut request = ChatRequest {
             model: Some(model.clone()),
             messages,
-            params,
+            params: serde_json::Map::new(),
         };
         if continue_last {
             request.prefill_answer();

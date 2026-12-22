@@ -4,6 +4,7 @@
 //! on the app's tokio runtime.
 
 mod app_icon;
+mod assistant_view;
 #[cfg(feature = "audio")]
 pub mod audio_backend;
 #[cfg(feature = "audio")]
@@ -67,6 +68,7 @@ mod audio_view;
 mod audio_words;
 #[cfg(feature = "audio")]
 mod audio_words_view;
+mod avatar_pick;
 mod backend;
 mod backend_mcp;
 mod backend_setup;
@@ -97,6 +99,7 @@ mod image_upscale;
 mod image_view;
 mod install_location;
 mod markdown;
+mod model_list_rows;
 mod model_rows;
 mod models;
 #[cfg(all(windows, feature = "audio"))]
@@ -121,12 +124,14 @@ mod view_about;
 mod theme;
 mod theme_fonts;
 mod tool;
+mod tool_switch;
 mod tools;
 mod update_ui;
 mod view;
 mod view_answer_actions;
 mod view_chats;
 mod vram_watch;
+mod wheel_scroll;
 // Shared by Audio, Voice and Chat: a build without one of them leaves some items unused.
 #[cfg_attr(not(all(feature = "audio", feature = "voice")), allow(dead_code))]
 mod view_dialog;

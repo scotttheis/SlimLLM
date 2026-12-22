@@ -57,6 +57,10 @@ pub const RIGHT_MAX: f32 = 520.0;
 /// Audio's left control bar (the Audiobook Maker column) limits.
 pub const AUDIO_LEFT_MIN: f32 = 260.0;
 pub const AUDIO_LEFT_MAX: f32 = 420.0;
+/// The Assistant tab's character panel.
+pub const ASSISTANT_CHAT_WIDTH: f32 = 420.0;
+pub const CHARACTER_MIN: f32 = 240.0;
+pub const ASSISTANT_CHAT_MAX: f32 = 1200.0;
 /// A bubble takes at most this share of the feed width.
 pub const BUBBLE_SHARE: f32 = 0.75;
 /// Animation length for panels and menus (seconds).

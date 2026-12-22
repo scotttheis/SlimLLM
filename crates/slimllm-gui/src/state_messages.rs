@@ -16,7 +16,7 @@ pub struct Outgoing {
     pub continue_last: bool,
     /// The internet tools are offered and run without asking.
     pub internet: bool,
-    /// Assistant is lit: files and commands without asking, starting in this folder.
+    /// Sent from the Assistant tab with its button lit: files and commands without asking, starting in this folder.
     pub assistant: Option<std::path::PathBuf>,
     /// Images is set up, so the picture tool is offered.
     pub picture: bool,
@@ -70,7 +70,9 @@ pub enum Action {
     Chats(ChatsAction),
     /// Choose chat files (native dialog) and import them (`Reply::ImportPicked`).
     ImportChats,
-    /// Write `presets` to `chat_presets.json`.
+    /// Show the folder of the Assistant tab's characters in the file manager.
+    ShowAvatarsFolder,
+    /// Write `presets` (the personalities) to `chat_presets.json`.
     SavePresets,
     /// Have the model summarize the chat (`Reply::Compacted`).
     Compact {

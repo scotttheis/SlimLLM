@@ -109,7 +109,7 @@ pub const BINDINGS: &[Binding] = &[
         Ctrl('p'),
         C::OpenPresets,
         "Ctrl-P",
-        "Sampler presets and system prompts",
+        "System prompts",
     ),
     bind(
         X::Chat,
@@ -154,15 +154,6 @@ pub const BINDINGS: &[Binding] = &[
         "Delete (asks first)",
     ),
     bind(X::Chats, Plain(K::Esc), C::Close, "Esc", "Close"),
-    bind(
-        X::Presets,
-        Plain(K::Tab),
-        C::SwitchTab,
-        "Tab/Left/Right",
-        "Presets or system prompts",
-    ),
-    bind(X::Presets, Plain(K::Left), C::SwitchTab, "", ""),
-    bind(X::Presets, Plain(K::Right), C::SwitchTab, "", ""),
     bind(X::Presets, Plain(K::Up), C::Up, "Up/Down", "Select"),
     bind(X::Presets, Plain(K::Down), C::Down, "", ""),
     bind(

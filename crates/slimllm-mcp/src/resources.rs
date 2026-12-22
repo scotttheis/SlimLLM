@@ -2,8 +2,8 @@
 //!
 //! Resources: `slimllm://config` (effective config; key values never shown),
 //! `slimllm://logs/engine` (last 200 lines), `slimllm://models`, and saved chats
-//! `slimllm://chats/{id}`. Prompts: each system prompt (`system_<name>`) and sampler preset
-//! (`preset_<name>`) from `chat_presets.json`; none while that file does not exist.
+//! `slimllm://chats/{id}`. Prompts: each system prompt (`system_<name>`) from
+//! `chat_presets.json`; none while that file does not exist.
 
 use rmcp::ErrorData;
 use rmcp::model::{
@@ -128,7 +128,7 @@ fn config_json(ctx: &ServerContext) -> Value {
     config
 }
 
-/// Prompts exist only when the user saved a presets file.
+/// Prompts exist only when the user saved a system prompts file.
 fn presets(ctx: &ServerContext) -> Option<PresetFile> {
     let path = ctx.paths.chat_presets_file();
     path.exists()
@@ -148,11 +148,7 @@ pub fn prompts(ctx: &ServerContext) -> Vec<Prompt> {
         };
         Prompt::new(format!("system_{}", p.name), Some(about), None)
     });
-    let presets = file.presets.iter().map(|p| {
-        let about = format!("SlimLLM sampler preset '{}'", p.name);
-        Prompt::new(format!("preset_{}", p.name), Some(about), None)
-    });
-    system.chain(presets).collect()
+    system.collect()
 }
 
 pub fn get_prompt(ctx: &ServerContext, name: &str) -> Result<GetPromptResult, ErrorData> {
@@ -165,14 +161,6 @@ pub fn get_prompt(ctx: &ServerContext, name: &str) -> Result<GetPromptResult, Er
         return Ok(
             GetPromptResult::new(vec![PromptMessage::new_text(Role::User, &prompt.prompt)])
                 .with_description(prompt.description.clone()),
-        );
-    }
-    if let Some(preset) = name.strip_prefix("preset_").and_then(|n| file.preset(n)) {
-        let settings = Value::Object(preset.params()).to_string();
-        let text = format!("Use these sampler settings for the answer: {settings}");
-        return Ok(
-            GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)])
-                .with_description(format!("Sampler preset '{}'", preset.name)),
         );
     }
     Err(unknown())

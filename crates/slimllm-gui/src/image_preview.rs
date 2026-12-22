@@ -1,10 +1,11 @@
 //! A generated picture at full size in the middle of the window, over a dimmed backdrop.
-//! Clicking away from it (or pressing Esc) puts it away. Right-clicking it, or any small
+//! The wheel zooms at the pointer, dragging moves a zoomed picture and a click puts it back
+//! to fitted, a double-click zooms in. Clicking away from it (or pressing Esc) puts it away. Right-clicking it, or any small
 //! picture that opens it, offers to copy the full-size picture.
 
 use std::path::{Path, PathBuf};
 
-use eframe::egui::{self, Button, Response, Sense, TextureHandle, vec2};
+use eframe::egui::{self, Button, Response, Sense, TextureHandle, Vec2, vec2};
 
 use crate::image_cards::{button, card_button_id};
 
@@ -12,6 +13,79 @@ use crate::image_cards::{button, card_button_id};
 const EDGE: f32 = 32.0;
 /// Longest side of the preview's texture; no window shows more.
 const LARGEST: usize = 4096;
+/// Closest zoom: this many screen points to one picture pixel.
+const CLOSEST: f32 = 8.0;
+
+/// How the big picture is looked at.
+#[derive(Clone, Copy)]
+struct View {
+    /// Times the fitted size.
+    zoom: f32,
+    /// The part of the picture in the middle, each way from 0 to 1.
+    centre: Vec2,
+    /// When a click last put the picture back to fitted, so the second click of a quick pair
+    /// does not zoom straight in again.
+    unzoomed_at: f64,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        Self {
+            zoom: 1.0,
+            centre: vec2(0.5, 0.5),
+            unzoomed_at: f64::NEG_INFINITY,
+        }
+    }
+}
+
+fn view_key() -> egui::Id {
+    egui::Id::unique("image-preview-view")
+}
+
+/// True while the big picture is up; the wheel then zooms it.
+pub(crate) fn is_open(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<(TextureHandle, PathBuf)>(key()).is_some())
+}
+
+/// Zooms and moves `view` by what the mouse did to the picture. `full` is its size in points
+/// when fitted, `most` the closest zoom.
+fn steer(ui: &egui::Ui, shown: &Response, view: &mut View, full: Vec2, most: f32) {
+    let zoom_to = |view: &mut View, zoom: f32| {
+        let zoom = zoom.clamp(1.0, most);
+        if let Some(pointer) = shown.hover_pos() {
+            // What is under the pointer stays under it.
+            let away = pointer - shown.rect.center();
+            view.centre += away / (full * view.zoom) - away / (full * zoom);
+        }
+        view.zoom = zoom;
+    };
+    if shown.hovered() {
+        let factor = ui.input(|i| (i.smooth_scroll_delta().y * 0.0025).exp() * i.zoom_delta());
+        if factor != 1.0 {
+            zoom_to(view, view.zoom * factor);
+        }
+        ui.input_mut(|i| i.smooth_scroll_delta = Vec2::ZERO);
+    }
+    let now = ui.input(|i| i.time);
+    if shown.clicked() && view.zoom > 1.0 {
+        zoom_to(view, 1.0);
+        view.unzoomed_at = now;
+    } else if shown.double_clicked() && view.zoom == 1.0 && now - view.unzoomed_at > 0.6 {
+        zoom_to(view, 3.0);
+    }
+    if shown.dragged_by(egui::PointerButton::Primary) {
+        view.centre -= shown.drag_delta() / (full * view.zoom);
+    }
+}
+
+/// Keeps the middle where no empty space would show; `seen` is the share of the picture shown.
+fn keep_inside(centre: Vec2, seen: Vec2) -> Vec2 {
+    let half = seen / 2.0;
+    vec2(
+        centre.x.clamp(half.x, (1.0 - half.x).max(half.x)),
+        centre.y.clamp(half.y, (1.0 - half.y).max(half.y)),
+    )
+}
 
 /// Id of the big picture, so tests can find it.
 pub(crate) fn preview_id() -> egui::Id {
@@ -74,7 +148,10 @@ pub(crate) fn open(ctx: &egui::Context, path: &Path) -> bool {
     let size = [picture.width() as usize, picture.height() as usize];
     let color = egui::ColorImage::from_rgba_unmultiplied(size, picture.as_raw());
     let texture = ctx.load_texture("image-preview", color, egui::TextureOptions::LINEAR);
-    ctx.data_mut(|d| d.insert_temp(key(), (texture, path.to_path_buf())));
+    ctx.data_mut(|d| {
+        d.insert_temp(key(), (texture, path.to_path_buf()));
+        d.insert_temp(view_key(), View::default());
+    });
     ctx.request_repaint();
     true
 }
@@ -88,9 +165,35 @@ pub(crate) fn show(ctx: &egui::Context) -> Option<&'static str> {
         .frame(egui::Frame::NONE)
         .show(ctx, |ui| {
             let size = texture.size_vec2();
-            let scale = (room.x / size.x).min(room.y / size.y).min(1.0);
-            let picture = egui::Image::new((texture.id(), size * scale));
-            let shown = ui.add(picture.sense(Sense::click()));
+            let full = size * (room.x / size.x).min(room.y / size.y).min(1.0);
+            let most = (CLOSEST * size.x / full.x).max(1.0);
+            let mut view = ui
+                .data(|d| d.get_temp::<View>(view_key()))
+                .unwrap_or_default();
+            // The frame grows with the zoom until it fills the window.
+            let canvas = (full * view.zoom).min(room);
+            let (rect, shown) = ui.allocate_exact_size(canvas, Sense::click_and_drag());
+            let seen = canvas / (full * view.zoom);
+            view.centre = keep_inside(view.centre, seen);
+            let uv = egui::Rect::from_center_size(view.centre.to_pos2(), seen);
+            egui::Image::new((texture.id(), canvas))
+                .uv(uv)
+                .paint_at(ui, rect);
+            let before = view.zoom;
+            steer(ui, &shown, &mut view, full, most);
+            view.centre = keep_inside(
+                view.centre,
+                (full * view.zoom).min(room) / (full * view.zoom),
+            );
+            if view.zoom != before || shown.dragged() {
+                ui.ctx().request_repaint();
+            }
+            ui.data_mut(|d| d.insert_temp(view_key(), view));
+            let shown = if view.zoom > 1.0 {
+                shown.on_hover_and_drag_cursor(egui::CursorIcon::Grab)
+            } else {
+                shown
+            };
             ui.interact(shown.rect, preview_id(), Sense::hover());
             failed = copy_menu(&shown, &path, "preview").err();
         });

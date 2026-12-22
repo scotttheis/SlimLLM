@@ -76,7 +76,7 @@ fn segmented_padded(ui: &mut egui::Ui, options: &[(&str, bool)], side: f32) -> V
     ui.painter().rect_filled(track, radius, colors.pressed);
     let mut x = track.left() + pad;
     let mut responses = Vec::with_capacity(options.len());
-    for ((label, chosen), width) in options.iter().zip(widths) {
+    for (at, ((label, chosen), width)) in options.iter().zip(widths).enumerate() {
         let rect = Rect::from_min_size(
             egui::pos2(x, track.top() + pad),
             vec2(width, SEGMENT_HEIGHT - 2.0 * pad),
@@ -84,7 +84,7 @@ fn segmented_padded(ui: &mut egui::Ui, options: &[(&str, bool)], side: f32) -> V
         x += width;
         let response = ui.interact(
             rect,
-            ui.scope_id().with(("segment", *label)),
+            ui.scope_id().with(("segment", at, *label)),
             Sense::click(),
         );
         let painter = ui.painter();

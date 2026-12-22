@@ -1,4 +1,4 @@
-//! Presets and system prompts: what reaches the server, editing, saving, bad files.
+//! Personalities: what reaches the server, editing, saving, bad files.
 
 use slimllm_core::presets::PresetFile;
 
@@ -7,11 +7,8 @@ use crate::backend::tests::{ask, setup, until};
 use crate::state::Role;
 use crate::view::tests::state;
 
-fn open_window(state: &mut GuiState, tab: Tab) {
-    state.preset_window = Some(PresetWindow {
-        tab,
-        ..Default::default()
-    });
+fn open_window(state: &mut GuiState) {
+    state.preset_window = Some(PresetWindow::default());
 }
 
 fn fill(state: &mut GuiState, values: &[&str]) {
@@ -22,14 +19,8 @@ fn fill(state: &mut GuiState, values: &[&str]) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_chosen_preset_and_prompt_reach_the_server() {
+async fn the_chosen_personality_reaches_the_server() {
     let (mut state, mut backend, _) = setup(Some("mock-model")).await;
-    let precise = state
-        .presets
-        .presets
-        .iter()
-        .position(|p| p.name == "precise");
-    state.use_preset(precise);
     state.use_prompt(Some(0));
     assert_eq!(state.prompt_label(), "assistant");
     let history = {
@@ -48,14 +39,11 @@ async fn the_chosen_preset_and_prompt_reach_the_server() {
     ask(&mut state, &mut backend, "PARAMS");
     until(&mut state, &mut backend, |s| s.streaming.is_none()).await;
     let answer = &state.lines.last().unwrap().text;
-    assert!(answer.contains("\"temperature\":0.2"), "{answer}");
-    assert!(answer.contains("\"top_p\":0.9"), "{answer}");
+    assert!(!answer.contains("temperature"), "{answer}");
 
-    // "(none)" for both: no sampler fields, no system message.
-    state.use_preset(None);
+    // "(none)": no system message.
     state.use_prompt(None);
     assert_eq!(state.prompt_label(), "(none)");
-    assert!(state.preset_params().is_empty());
     assert!(state.history().iter().all(|m| m.role != "system"));
 }
 
@@ -71,49 +59,16 @@ fn edits_are_checked_saved_and_reloaded() {
         "missing file = built-ins"
     );
 
-    open_window(&mut state, Tab::Presets);
+    open_window(&mut state);
     state.edit_item(None);
-    fill(&mut state, &["", "0.5"]);
-    assert!(state.save_form().is_none());
-    assert!(
-        state
-            .preset_window
-            .as_ref()
-            .unwrap()
-            .error
-            .as_deref()
-            .unwrap()
-            .contains("empty")
-    );
-    fill(&mut state, &["precise"]);
-    assert!(state.save_form().is_none(), "name already used");
-    fill(&mut state, &["mine", "warm"]);
+    fill(&mut state, &["", "", "Arr."]);
     assert!(state.save_form().is_none());
     let error = state.preset_window.as_ref().unwrap().error.clone().unwrap();
-    assert!(error.contains("temperature"), "{error}");
-    fill(
-        &mut state,
-        &["mine", "0.5", "", "40", "", "", "64", "", "END, STOP"],
-    );
-    assert!(matches!(state.save_form(), Some(Action::SavePresets)));
-    let mine = state.presets.preset("mine").unwrap();
-    assert_eq!(
-        (mine.temperature, mine.top_k, mine.max_tokens),
-        (Some(0.5), Some(40), Some(64))
-    );
-    assert_eq!(mine.stop, ["END", "STOP"]);
+    assert!(error.contains("empty"), "{error}");
+    fill(&mut state, &["assistant"]);
+    assert!(state.save_form().is_none(), "name already used");
 
-    // Renaming the chat's preset keeps the chat on it.
-    let index = state.presets.presets.iter().position(|p| p.name == "mine");
-    state.use_preset(index);
-    state.edit_item(index);
-    fill(&mut state, &["ours"]);
-    assert!(state.save_form().is_some());
-    assert_eq!(state.chat.preset.as_deref(), Some("ours"));
-
-    // A new system prompt; the chat stores its text.
-    open_window(&mut state, Tab::Prompts);
-    state.edit_item(None);
+    // A new personality; the chat stores its text.
     fill(
         &mut state,
         &["pirate", "Talks like a pirate", "Arr. Answer as a pirate."],
@@ -145,7 +100,7 @@ fn a_bad_file_shows_an_error_and_uses_the_built_ins() {
     let path = tmp.path().join("chat_presets.json");
     std::fs::write(
         &path,
-        r#"{"format_version":1,"presets":[{"name":"x","temp":1}]}"#,
+        r#"{"format_version":1,"system_prompts":[{"name":"x","prompt":"y","temp":1}]}"#,
     )
     .unwrap();
     let mut state = state();
@@ -159,13 +114,13 @@ fn a_bad_file_shows_an_error_and_uses_the_built_ins() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_failed_presets_write_is_shown_in_the_window() {
+async fn a_failed_write_is_shown_in_the_window() {
     let (mut state, mut backend, _) = setup(None).await;
     let tmp = tempfile::tempdir().unwrap();
     // A folder where the file should be: the write fails.
     backend.presets_path = Some(tmp.path().to_path_buf());
-    open_window(&mut state, Tab::Presets);
+    open_window(&mut state);
     backend.perform(&mut state, Action::SavePresets);
     let error = state.preset_window.as_ref().unwrap().error.clone().unwrap();
-    assert!(error.starts_with("Could not save presets"), "{error}");
+    assert!(error.starts_with("Could not save personalities"), "{error}");
 }

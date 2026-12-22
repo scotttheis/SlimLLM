@@ -23,7 +23,7 @@ const SETTINGS: &str = "gui_settings.json";
 pub struct WindowState {
     /// The window's process.
     pub pid: u32,
-    /// `chat`, `audio` or `images`.
+    /// `chat`, `audio`, `images` or `assistant`.
     pub tab: String,
     /// An answer is being written in Chat.
     pub answering: bool,

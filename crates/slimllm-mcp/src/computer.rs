@@ -63,6 +63,13 @@ impl ComputerTools {
     #[must_use]
     pub fn tools() -> Vec<(String, Tool)> {
         let shell = if cfg!(windows) { "PowerShell" } else { "sh" };
+        let platform_hint = if cfg!(target_os = "macos") {
+            " For current RAM usage, run `/usr/bin/top -l 1 -n 0` and read the PhysMem line. \
+             For total installed RAM, run `/usr/sbin/sysctl -n hw.memsize` (bytes). \
+             For memory pressure, run `/usr/bin/memory_pressure` without arguments."
+        } else {
+            ""
+        };
         let path = json!({"type": "string", "description": "Absolute, or relative to the starting folder"});
         let text = json!({"type": "string"});
         let number = json!({"type": "integer", "minimum": 1});
@@ -71,7 +78,10 @@ impl ComputerTools {
                 RUN,
                 format!(
                     "Run a {shell} command in the starting folder and return its output. This \
-                     also opens programs on the user's screen."
+                     also opens programs on the user's screen. For a natural language request, \
+                     choose and run the appropriate command yourself and answer from its output. \
+                     For a system query, use a read-only command that directly reports the \
+                     requested value.{platform_hint}"
                 ),
                 json!({"command": text, "timeout_secs": number}),
                 &["command"],

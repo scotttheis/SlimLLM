@@ -90,6 +90,9 @@ impl AudioPickerState {
 impl GuiState {
     /// Load the selected Audio model, getting it from the hub first when needed.
     pub fn request_audio_load(&mut self) -> Option<Action> {
+        if self.audio_gpu_blocked().is_some() {
+            return None;
+        }
         let id = self.audio.selected_model.clone()?;
         if self.audio.models.iter().any(|model| model.id == id) {
             return self.audio.request_load(&self.model_list);
@@ -164,6 +167,7 @@ impl GuiState {
             return Some(Action::Audio(AudioAction::Picker(PickerAction::Refresh)));
         }
         if self.audio.models.iter().any(|model| model.id == id)
+            && self.audio_gpu_blocked().is_none()
             && self.audio.load_blocked().is_none()
         {
             let action = self.audio.request_load(&self.model_list);

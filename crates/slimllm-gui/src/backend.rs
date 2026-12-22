@@ -72,7 +72,7 @@ pub struct Backend {
     activity_at: Option<Instant>,
     /// Saved chats; small local files, so store work runs on the window's thread.
     store: Box<dyn ChatStore>,
-    /// `chat_presets.json`; written only when the user edits presets.
+    /// `chat_presets.json`; written only when the user edits personalities.
     pub presets_path: Option<PathBuf>,
     /// Saves a new models folder and restarts the engine (see `GuiOptions`).
     pub models_folder_hook: Option<crate::ModelsFolderHook>,
@@ -189,13 +189,14 @@ impl Backend {
             Action::LoadModel(model) => self.load_model(state, model),
             Action::UnloadModel(model) => self.model_op(false, model),
             Action::Chats(action) => self.chats_action(state, action),
+            Action::ShowAvatarsFolder => state.avatar.show_folder(),
             Action::SavePresets => {
                 let result = match &self.presets_path {
                     Some(path) => state.presets.save(path).map_err(|e| e.to_string()),
-                    None => Err("no presets file is set".to_owned()),
+                    None => Err("no personalities file is set".to_owned()),
                 };
                 if let Err(error) = result {
-                    state.presets_error(format!("Could not save presets: {error}"));
+                    state.presets_error(format!("Could not save personalities: {error}"));
                 }
             }
             Action::Compact { id, request } => self.compact(state, id, request),

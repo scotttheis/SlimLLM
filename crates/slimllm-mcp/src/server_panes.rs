@@ -19,11 +19,12 @@ pub enum PaneTabName {
     Voice,
     Audio,
     Images,
+    Assistant,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct ResetPaneWidthsParams {
-    /// Which tab: "chat", "voice", "audio" or "images".
+    /// Which tab: "chat", "voice", "audio", "images" or "assistant".
     pub tab: PaneTabName,
 }
 
@@ -49,6 +50,9 @@ pub struct ViewSettingsParams {
     pub internet: Option<bool>,
     /// Whether Audio asks before unloading the chat model ("Don't ask again" sets false).
     pub ask_before_unloading: Option<bool>,
+    /// The Assistant tab's character: a name from `avatars` in the result (the .vrm files in
+    /// `avatars_folder`). Empty text means none. Leave out to keep it.
+    pub avatar: Option<String>,
     /// "Expand all" or "Collapse all" tool calls; needs an open window.
     pub tool_calls: Option<ToolCalls>,
     /// Id of a saved chat to show in the open window.
@@ -61,6 +65,7 @@ pub enum TabName {
     Chat,
     Audio,
     Images,
+    Assistant,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema)]
@@ -73,7 +78,7 @@ pub enum ToolCalls {
 #[tool_router(router = panes_router, vis = "pub(crate)")]
 impl SlimServer {
     #[tool(
-        description = "Read or change what the desktop app shows: the tab (Chat, Audio, Images), light or dark, the side panels, the Internet switch, asking before the chat model is unloaded, tool calls expanded or collapsed, and which saved chat is open. Call with no arguments to read, including whether a window is open. An open window applies a change at once.",
+        description = "Read or change what the desktop app shows: the tab (Chat, Audio, Images, or Assistant: the same conversation as Chat beside the character), light or dark, the side panels, the Internet switch, asking before the chat model is unloaded, the Assistant tab's character (the result lists the available ones), tool calls expanded or collapsed, and which saved chat is open. Call with no arguments to read, including whether a window is open. An open window applies a change at once.",
         annotations(
             title = "View settings",
             read_only_hint = false,
@@ -102,11 +107,13 @@ impl SlimServer {
                     TabName::Chat => "chat",
                     TabName::Audio => "audio",
                     TabName::Images => "images",
+                    TabName::Assistant => "assistant",
                 }
                 .to_owned()
             }),
             internet: params.internet,
             ask_before_unloading: params.ask_before_unloading,
+            avatar: params.avatar.map(|name| name.trim().to_owned()),
             tool_calls_open: params.tool_calls.map(|c| matches!(c, ToolCalls::Expand)),
             open_chat: params.open_chat,
         };
@@ -116,6 +123,19 @@ impl SlimServer {
             return CallToolResult::error(vec![ContentBlock::text(
                 "Nothing was changed: tool_calls and open_chat need an open SlimLLM window.",
             )]);
+        }
+        let avatars = slimllm_core::avatars::list(dir);
+        if let Some(name) = change.avatar.as_ref().filter(|name| !name.is_empty())
+            && !avatars.contains(name)
+        {
+            return CallToolResult::error(vec![ContentBlock::text(format!(
+                "Nothing was changed: no avatar named '{name}'; known: {}",
+                if avatars.is_empty() {
+                    "none".to_owned()
+                } else {
+                    avatars.join(", ")
+                }
+            ))]);
         }
         let now = if change == ViewChange::default() {
             panes::view(dir)
@@ -141,6 +161,8 @@ impl SlimServer {
                 ))]);
                 let mut data = json!(now);
                 data["window_open"] = json!(open.is_some());
+                data["avatars"] = json!(avatars);
+                data["avatars_folder"] = json!(slimllm_core::avatars::folder(dir));
                 data["answering"] = json!(open.is_some_and(|w| w.answering));
                 result.structured_content = Some(data);
                 result
@@ -152,7 +174,7 @@ impl SlimServer {
     }
 
     #[tool(
-        description = "Put the side panes of one desktop app tab back to their default widths, like the \"Default\" button at the bottom of its right pane. Give `tab`: \"chat\", \"voice\" (part of Chat's right pane, so the same as chat), \"audio\" or \"images\". Other tabs keep their widths. An open window applies it the next time it redraws.",
+        description = "Put the side panes of one desktop app tab back to their default widths, like the \"Default\" button at the bottom of its right pane. Give `tab`: \"chat\", \"voice\" (part of Chat's right pane, so the same as chat), \"audio\", \"images\" or \"assistant\". Other tabs keep their widths. An open window applies it the next time it redraws.",
         annotations(
             title = "Default pane widths",
             read_only_hint = false,
@@ -170,6 +192,7 @@ impl SlimServer {
             PaneTabName::Voice => (PaneTab::Voice, "voice"),
             PaneTabName::Audio => (PaneTab::Audio, "audio"),
             PaneTabName::Images => (PaneTab::Images, "images"),
+            PaneTabName::Assistant => (PaneTab::Assistant, "assistant"),
         };
         if let Err(error) = panes::reset_saved(self.ctx.paths.data_dir(), tab) {
             return CallToolResult::error(vec![ContentBlock::text(format!(

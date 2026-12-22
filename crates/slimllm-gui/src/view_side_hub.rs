@@ -9,8 +9,8 @@ use slimllm_core::engine::ModelEntry;
 use slimllm_core::models::{Availability, Entry, Kind};
 
 #[cfg(test)]
-pub(super) use crate::audio_side::FOLDER_ROW;
-pub(super) use crate::audio_side::{
+pub(super) use crate::model_list_rows::FOLDER_ROW;
+pub(super) use crate::model_list_rows::{
     SUGGESTED_LABEL, folder_row, graphics_memory_badge, graphics_memory_line, more_id,
     more_is_open, more_section, row_text, section_label, size_text,
 };
@@ -175,7 +175,7 @@ pub(super) fn pick_rows(
             }
             click.chosen
         } else {
-            let sign = crate::audio_side::download_sign(ui);
+            let sign = crate::model_list_rows::download_sign(ui);
             let row = Button::selectable(
                 selected,
                 (
@@ -262,7 +262,7 @@ fn download_row(
     notes.push("not on this PC yet".into());
     let note = notes.join(" · ");
     let text = row_text(ui, RichText::new(&entry.name), Some(note));
-    let sign = crate::audio_side::download_sign(ui);
+    let sign = crate::model_list_rows::download_sign(ui);
     let selected = state.settings.model.as_deref() == Some(engine_id);
     let row = Button::selectable(
         selected,
