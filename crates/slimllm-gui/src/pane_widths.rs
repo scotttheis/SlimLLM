@@ -120,6 +120,10 @@ pub fn edge_drag_ended(ui: &egui::Ui, name: &'static str) -> bool {
         .is_some_and(|r| r.drag_stopped())
 }
 
+/// What the pane needs beside its contents: margins and the scroll bar. Opened with less, it
+/// was cut off on the left.
+const RIGHT_EDGES: f32 = 48.0;
+
 /// A right pane: opens at its saved width, can be hidden, and remembers a dragged width.
 /// Only a drag of its edge counts: these panes also widen by themselves to fit their contents,
 /// and that must not become the saved width. `center` is the room that stays beside it.
@@ -132,7 +136,7 @@ pub fn right_pane(
     contents: impl FnOnce(&mut egui::Ui),
 ) {
     let available = ui.available_width();
-    let show = *open && available >= theme::RIGHT_MIN + center;
+    let show = *open && available >= theme::RIGHT_MIN + RIGHT_EDGES + center;
     let (lo, hi) = (
         theme::RIGHT_MIN,
         (available - center).clamp(theme::RIGHT_MIN, RIGHT_MAX),
