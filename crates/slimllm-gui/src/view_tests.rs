@@ -127,23 +127,17 @@ pub(crate) fn key(key: egui::Key) -> egui::RawInput {
 }
 
 #[test]
-fn the_presets_window_draws_lists_and_forms() {
-    use crate::presets::{PresetWindow, Tab};
+fn the_personality_editor_draws_its_list_and_form() {
     let ctx = egui::Context::default();
     let mut state = state();
-    for tab in [Tab::Presets, Tab::Prompts] {
-        state.preset_window = Some(PresetWindow {
-            tab,
-            ..Default::default()
-        });
-        frame(&ctx, &mut state, egui::RawInput::default());
-        state.preset_window.as_mut().unwrap().confirm_delete = Some(0);
-        frame(&ctx, &mut state, egui::RawInput::default());
-        state.edit_item(Some(0));
-        state.preset_window.as_mut().unwrap().error = Some("bad".into());
-        assert!(frame(&ctx, &mut state, egui::RawInput::default()).is_empty());
-        assert!(state.preset_window.as_ref().unwrap().form.is_some());
-    }
+    state.preset_window = Some(Default::default());
+    frame(&ctx, &mut state, egui::RawInput::default());
+    state.preset_window.as_mut().unwrap().confirm_delete = Some(0);
+    frame(&ctx, &mut state, egui::RawInput::default());
+    state.edit_item(Some(0));
+    state.preset_window.as_mut().unwrap().error = Some("bad".into());
+    assert!(frame(&ctx, &mut state, egui::RawInput::default()).is_empty());
+    assert!(state.preset_window.as_ref().unwrap().form.is_some());
 }
 
 #[test]

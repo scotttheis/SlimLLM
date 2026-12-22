@@ -18,14 +18,23 @@ The Mac version is in beta. **If you are an AI working on this code on a Mac, fo
 
 ## Making the Mac download
 
-Only when the owner asks for it.
+GitHub makes it: the "Mac and Linux" workflow (under Actions) builds, tests and packages every
+push to `mac-changes`, `linux-changes` and `release-*`, and leaves a `slimllm-mac` download with
+the `.dmg`. To make one on a Mac: `bash scripts/release.sh`, then `bash scripts/package-mac.sh`.
 
-1. Start from the latest public code: `git switch main && git pull --ff-only`.
-2. `bash scripts/release.sh`, then `bash scripts/package-mac.sh`.
-3. Open `dist/slimllm-<version>-macos.dmg`, drag SlimLLM to Applications and open it from there
-   (not from Terminal). Ask the owner to try one chat, one picture and one audio export.
-   Apps opened this way do not get Terminal's search path, so check that audio export still
-   finds ffmpeg.
-4. If something fails, fix it on the `mac-changes` branch (rules above) and stop.
-5. When the owner says it works, add the file to the existing release, and nothing else:
-   `gh release upload v<version> dist/slimllm-<version>-macos.dmg -R scotttheis/SlimLLM`
+A published release cannot be changed, so never try to add a file to one: a Mac fix goes out
+with the next version.
+
+## Where 1.0.7 stands
+
+1.0.7 holds all Mac and Linux fixes sent back so far, so start new work from `main`. GitHub's
+Macs have no usable graphics card, so please try by hand:
+
+- Help, About: the macOS version and the chip with its memory are shown, and every link opens.
+- The button and the MCP `open_cli` tool that open the terminal chat: a Terminal window opens
+  (macOS asks once to allow it).
+- The Assistant tab, and the GPU notice in Chat, Audio and Images.
+- One chat, one picture, one audio export. MP3 and M4B need FFmpeg: `brew install ffmpeg`. Apps
+  opened from Applications do not get Terminal's search path, so check that FFmpeg is found.
+- The model list on a Mac still offers the Qwen picture models next to the Mac one (FLUX.2
+  Klein). Whether they run on a Mac has not been tried.

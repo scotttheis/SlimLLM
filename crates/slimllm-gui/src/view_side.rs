@@ -1,5 +1,5 @@
 //! The right panel "Model and settings": model picker with its state and Load / Unload,
-//! then the chat's sampler preset and system prompt.
+//! then Tools and the chat's personality (in the Assistant tab: its character).
 
 use eframe::egui::{self, Button, ComboBox, RichText};
 
@@ -8,7 +8,7 @@ use slimllm_core::favorites::FavoriteKind;
 use crate::hub_state::HubAction;
 use crate::model_rows::{heart_id, model_row, remeasure_list_when_it_changes};
 use crate::models::{NextStep, is_loaded, label};
-use crate::state::{Action, GuiState};
+use crate::state::{Action, GuiState, Tool};
 use crate::theme;
 use crate::view_widgets::next_step_button;
 
@@ -18,7 +18,7 @@ mod get;
 mod hub;
 #[path = "view_side_pickers.rs"]
 mod pickers;
-use pickers::{mode_buttons, preset_picker, prompt_picker};
+use pickers::{mode_buttons, prompt_picker};
 
 pub fn side_panel(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
     actions.extend(state.load_after_get());
@@ -61,6 +61,7 @@ fn settings(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
         models_folder_note(ui, state);
         get::notes(ui, state, actions);
         load_buttons(ui, state, actions);
+        mode_buttons(ui, state, actions);
         crate::idle_unload::keep_loaded_row(ui, state, crate::idle_unload::Tab::Chat);
         if let Some(loaded) = state.unload_target()
             && state.settings.model.as_ref() != Some(&loaded)
@@ -75,19 +76,18 @@ fn settings(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
     });
     get::progress_bar(ui, state);
     ui.add_space(theme::SP3);
+    let assistant = state.tool == Tool::Assistant;
     // Tools sit high so Internet and CLI stay visible without scrolling in a short window.
     ui.label(theme::section(ui, "TOOLS"));
     card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
             crate::view_tools::internet_button(ui, state);
-            cli_button(ui, state, actions);
+            if !assistant {
+                cli_button(ui, state, actions);
+            }
             crate::view_switches::md_button(ui, state, actions);
         });
-        if !crate::view_switches::shares_voice_row(state) {
-            ui.add_space(theme::SP2);
-            crate::view_switches::assistant_button(ui, state);
-        }
-        match &state.cli_note {
+        match state.cli_note.as_ref().filter(|_| !assistant) {
             Some(Ok(note)) => {
                 ui.label(theme::muted(ui, note.clone()));
             }
@@ -101,14 +101,12 @@ fn settings(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
         crate::view_voice::voice_section(ui, state, actions);
     });
     ui.add_space(theme::SP3);
-    ui.label(theme::section(ui, "SAMPLER PRESET"));
-    card(ui, |ui| {
-        preset_picker(ui, state);
-        mode_buttons(ui, state, actions);
-    });
-    ui.add_space(theme::SP3);
     ui.label(theme::section(ui, "PERSONALITY"));
     card(ui, |ui| {
+        if assistant {
+            crate::avatar_pick::picker(ui, state, actions);
+            return;
+        }
         prompt_picker(ui, state);
         ui.add_space(theme::SP1);
         crate::view_presets::presets_dropdown(ui, state, actions);
@@ -153,7 +151,10 @@ fn card(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) {
 fn user_section(ui: &mut egui::Ui, state: &mut GuiState) {
     // Bottom-up layout: the first widget added sits lowest. Settings go here.
     if crate::view_widgets::theme_row(ui) {
-        state.pane_reset.push(slimllm_core::panes::PaneTab::Chat);
+        state.pane_reset.push(match state.tool {
+            Tool::Assistant => slimllm_core::panes::PaneTab::Assistant,
+            _ => slimllm_core::panes::PaneTab::Chat,
+        });
     }
     let before = state.export.user_name.clone();
     ui.add(

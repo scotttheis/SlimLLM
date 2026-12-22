@@ -14,13 +14,7 @@ fn session(count: usize) -> Session {
         .map(|number| format!("Line {number}."))
         .collect::<Vec<_>>()
         .join(" ");
-    Session::from_text(
-        "Five Lines",
-        source,
-        BookSettings::default(),
-        Some("alice".into()),
-    )
-    .expect("sample session")
+    Session::from_text("Five Lines", source, BookSettings::default(), None).expect("sample session")
 }
 
 fn ready_audio(count: usize) -> AudioState {
@@ -29,6 +23,9 @@ fn ready_audio(count: usize) -> AudioState {
         ..AudioState::default()
     };
     audio.book.install_session(session(count));
+    audio
+        .narrators
+        .set_engine(Some("fake".into()), vec!["alice".into()]);
     audio
 }
 

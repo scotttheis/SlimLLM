@@ -52,7 +52,8 @@ pub(crate) async fn setup(
     };
     let mut backend = Backend::new(Handle::current(), &settings, Arc::new(|| {}), store).unwrap();
     let mut state = GuiState::new(settings);
-    // Apps are offered only while the Assistant is lit.
+    // Apps are offered only in the Assistant tab while its button is lit.
+    state.select_tool(crate::state::Tool::Assistant);
     state.switches.assistant = true;
     let tmp = tempfile::tempdir().unwrap();
     let mcp = McpSetup {

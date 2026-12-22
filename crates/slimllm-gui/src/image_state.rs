@@ -43,6 +43,8 @@ pub struct ImageState {
     pub switching_model: bool,
     /// The selected model should load when its missing files and engine setup finish.
     pub(crate) load_after_install: Option<String>,
+    /// The Images action waiting for approval to unload the Chat model.
+    pub(crate) confirm_gpu_action: Option<ImageAction>,
     /// Bytes of the image engine download; 0 when there is none for this computer.
     pub engine_bytes: u64,
     /// The Output folder, as last read from the store.

@@ -17,7 +17,6 @@ fn chat_with_tools() -> Chat {
     chat.title = "Tools".into();
     chat.model = Some("chimera".into());
     chat.system_prompt = Some("Be brief.".into());
-    chat.preset = Some("precise".into());
     chat.messages.push(ChatMessage::new("user", "add 2 and 3"));
     let mut call = ChatMessage::new("assistant", "");
     call.tool_calls.push(ToolCall {

@@ -344,7 +344,7 @@ impl SlimServer {
     }
 
     #[tool(
-        description = "Ask a local model and get its whole answer. Give `prompt` (one question) or `messages` (a conversation). Optional: `model` (id from list_models; default: the configured or loaded model), `system` (a system prompt, or the name of a saved one), `preset` (saved sampler preset name), `max_tokens`, `temperature`. Loading a model can take a minute.",
+        description = "Ask a local model and get its whole answer. Give `prompt` (one question) or `messages` (a conversation). Optional: `model` (id from list_models; default: the configured or loaded model), `system` (a system prompt, or the name of a saved one), `max_tokens`, `temperature`. Loading a model can take a minute.",
         annotations(
             title = "Ask a local model",
             read_only_hint = false,

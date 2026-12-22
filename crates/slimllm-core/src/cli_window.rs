@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+#[cfg(not(target_os = "macos"))]
 use crate::engine::process::hide_std;
 use crate::{Error, Result};
 
@@ -66,10 +67,46 @@ fn terminal(args: &[String]) -> Command {
     command
 }
 
-#[cfg(not(windows))]
+/// Terminal is asked through AppleScript; macOS has no terminal program to start directly.
+#[cfg(target_os = "macos")]
+fn terminal(args: &[String]) -> Command {
+    let mut command = Command::new("osascript");
+    command
+        .args(["-e", &apple_script(args)])
+        .args(["-e", "tell application \"Terminal\" to activate"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null());
+    command
+}
+
+/// One shell command from `args`, inside an AppleScript string. The new window starts in the
+/// home folder; `slimllm tui` gets its starting folder from `--dir`.
+#[cfg(any(target_os = "macos", test))]
+fn apple_script(args: &[String]) -> String {
+    let line: Vec<String> = args
+        .iter()
+        .map(|a| format!("'{}'", a.replace('\'', r"'\''")))
+        .collect();
+    let line = line.join(" ").replace('\\', r"\\").replace('"', "\\\"");
+    format!("tell application \"Terminal\" to do script \"{line}\"")
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn terminal(args: &[String]) -> Command {
     let mut command = Command::new("x-terminal-emulator");
     command.arg("-e").args(args).stdin(Stdio::null());
     hide_std(&mut command);
     command
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn mac_terminal_command_keeps_spaces_and_quotes_together() {
+        let script = super::apple_script(&["/a b/slimllm".into(), "it's".into()]);
+        assert_eq!(
+            script,
+            r#"tell application "Terminal" to do script "'/a b/slimllm' 'it'\\''s'""#
+        );
+    }
 }

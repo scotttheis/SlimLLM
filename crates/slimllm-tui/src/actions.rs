@@ -197,10 +197,10 @@ pub(super) fn save(app: &mut App, store: &dyn ChatStore) {
     }
 }
 
-/// Writes the presets file; an error is shown on the presets screen or in the chat.
+/// Writes the system prompts file; an error is shown on their screen or in the chat.
 pub(super) fn save_presets(app: &mut App, path: &Path) {
     if let Err(error) = app.presets.save(path) {
-        let message = format!("Could not save presets: {error}");
+        let message = format!("Could not save system prompts: {error}");
         match app.preset_screen.as_mut() {
             Some(screen) => screen.error = Some(message),
             None => app.push(Role::Info, message),

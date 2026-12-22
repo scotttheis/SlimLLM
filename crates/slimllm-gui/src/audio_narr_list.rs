@@ -1,7 +1,7 @@
 //! The right bar's narrator list: the chosen model's narrators only, with search and one
 //! Filter button (sort, accent, gender, voice kind). Renaming lives in Manage Narrators.
 
-use eframe::egui::{self, Button, Color32, PopupCloseBehavior, RichText, Sense, TextEdit};
+use eframe::egui::{self, Button, Color32, PopupCloseBehavior, Sense, TextEdit};
 use slimllm_audio::narrators::{AccentTag, GenderTag, Narrator};
 
 use crate::audio_narr::{AudioNarratorState, NarratorSort, VoiceKind};
@@ -83,17 +83,28 @@ pub(crate) fn narrators_section(ui: &mut egui::Ui, state: &mut GuiState) {
             "No narrator matches. Clear the search or filters.",
         ));
     }
-    ui.label(theme::muted(
-        ui,
-        "Select lines, then click a narrator to assign it.",
-    ));
+    let line_count = state.audio.book.selection.len();
+    let hint = match line_count {
+        0 => "Click a line number to select a line.".to_owned(),
+        1 => "1 line selected".to_owned(),
+        count => format!("{count} lines selected"),
+    };
+    ui.label(theme::muted(ui, hint));
+    let mut rows = Vec::with_capacity(entries.len());
     for narrator in &entries {
-        let loaded_engine = state.audio.narrators.loaded_engine.as_deref();
-        let needs = narrator.needs_engine(loaded_engine);
-        let selected = assigned_to_selection(state, &narrator.name);
-        if narrator_row(ui, narrator, show_tags, selected, needs.as_deref()) {
+        let row = NarratorRow::new(
+            ui,
+            narrator_entry_id(&narrator.name),
+            narrator_label(narrator, show_tags),
+        );
+        if row.response.clicked() {
             assign_to_selection(state, &narrator.name);
         }
+        rows.push(row);
+    }
+    let selected = assigned_to_selection(state);
+    for (narrator, row) in entries.iter().zip(rows) {
+        row.paint(ui, narrator, selected == Some(narrator.name.as_str()));
     }
     ui.add_space(theme::SP1);
     let manage =
@@ -214,66 +225,97 @@ fn distinct<T: PartialEq + Copy>(items: impl Iterator<Item = T>) -> Vec<T> {
     out
 }
 
-/// One narrator: click its name to assign the voice to selected book lines.
-fn narrator_row(
-    ui: &mut egui::Ui,
-    narrator: &Narrator,
-    show_tags: bool,
-    selected: bool,
-    needs_engine: Option<&str>,
-) -> bool {
-    let color = Color32::from_rgb(narrator.color[0], narrator.color[1], narrator.color[2]);
-    let mut clicked = false;
-    ui.horizontal_wrapped(|ui| {
-        let button = ui.add_enabled(
-            needs_engine.is_none(),
-            Button::selectable(selected, RichText::new(&narrator.name).color(color)),
-        );
-        let hint = needs_engine
-            .map(str::to_owned)
-            .unwrap_or_else(|| "Assign this voice to the selected lines".to_owned());
-        let button = if needs_engine.is_some() {
-            button.on_disabled_hover_text(hint)
-        } else {
-            button.on_hover_text(hint)
-        };
-        let response = ui.interact(
-            button.rect,
-            narrator_entry_id(&narrator.name),
-            if needs_engine.is_none() {
-                Sense::click()
-            } else {
-                Sense::hover()
-            },
-        );
-        clicked = needs_engine.is_none() && response.clicked();
-        // Unknown ("Other") accent or gender is left out, not shown.
-        let known: Vec<&str> = [
-            (narrator.accent != AccentTag::Other).then(|| accent_name(Some(narrator.accent))),
-            (narrator.gender != GenderTag::Other).then(|| gender_name(Some(narrator.gender))),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        if show_tags && !known.is_empty() {
-            ui.label(theme::muted(ui, known.join(" · ")));
-        }
-    });
-    clicked
+/// One full-width narrator target shared by the sidebar and the manager.
+pub(crate) struct NarratorRow {
+    pub response: egui::Response,
+    text: std::sync::Arc<egui::Galley>,
 }
 
-fn assigned_to_selection(state: &GuiState, name: &str) -> bool {
-    let selected = state
+impl NarratorRow {
+    pub fn new(ui: &mut egui::Ui, id: egui::Id, label: String) -> Self {
+        let width = ui.available_width();
+        let text = ui.painter().layout(
+            label,
+            theme::medium(theme::TEXT_BODY),
+            Color32::PLACEHOLDER,
+            (width - 2.0 * theme::SP2).max(1.0),
+        );
+        let height = (text.size().y + 2.0 * theme::SP1).max(26.0);
+        let (_, rect) = ui.allocate_space(egui::vec2(width, height));
+        let response = ui
+            .interact(rect, id, Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        Self { response, text }
+    }
+
+    /// Paint after processing clicks so both the old and new rows update in the same frame.
+    pub fn paint(self, ui: &egui::Ui, narrator: &Narrator, selected: bool) {
+        self.response.widget_info(|| {
+            egui::WidgetInfo::selected(
+                egui::Role::Button,
+                ui.is_enabled(),
+                selected,
+                self.text.text(),
+            )
+        });
+        let rect = self.response.rect;
+        if !ui.is_rect_visible(rect) {
+            return;
+        }
+        let colors = theme::colors(ui);
+        let painter = ui.painter();
+        let radius = theme::RADIUS_CONTROL;
+        let text_color = if selected {
+            painter.rect_filled(rect, radius, colors.accent);
+            colors.accent_text
+        } else {
+            if self.response.contains_pointer() || self.response.has_focus() {
+                painter.rect_stroke(
+                    rect,
+                    radius,
+                    egui::Stroke::new(1.5, colors.accent),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            Color32::from_rgb(narrator.color[0], narrator.color[1], narrator.color[2])
+        };
+        painter.galley(
+            egui::pos2(
+                rect.left() + theme::SP2,
+                rect.center().y - self.text.size().y / 2.0,
+            ),
+            self.text,
+            text_color,
+        );
+    }
+}
+
+fn narrator_label(narrator: &Narrator, show_tags: bool) -> String {
+    let mut label = narrator.name.clone();
+    if show_tags {
+        if narrator.accent != AccentTag::Other {
+            label.push_str(" · ");
+            label.push_str(accent_name(Some(narrator.accent)));
+        }
+        if narrator.gender != GenderTag::Other {
+            label.push_str(" · ");
+            label.push_str(gender_name(Some(narrator.gender)));
+        }
+    }
+    label
+}
+
+fn assigned_to_selection(state: &GuiState) -> Option<&str> {
+    let mut selected = state
         .audio
         .book
         .rows
         .iter()
-        .filter(|row| state.audio.book.selection.contains(&row.line_id))
-        .collect::<Vec<_>>();
-    !selected.is_empty()
-        && selected
-            .iter()
-            .all(|row| row.narrator.as_deref() == Some(name))
+        .filter(|row| state.audio.book.selection.contains(&row.line_id));
+    let name = selected.next()?.narrator.as_deref()?;
+    selected
+        .all(|row| row.narrator.as_deref() == Some(name))
+        .then_some(name)
 }
 
 fn assign_to_selection(state: &mut GuiState, name: &str) {

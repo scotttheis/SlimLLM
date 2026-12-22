@@ -18,8 +18,6 @@ pub struct ChatParams {
     pub model: Option<String>,
     /// System prompt text, or the name of a system prompt saved in SlimLLM.
     pub system: Option<String>,
-    /// Name of a sampler preset saved in SlimLLM.
-    pub preset: Option<String>,
     /// Longest answer in tokens.
     pub max_tokens: Option<u32>,
     /// Sampling temperature, e.g. 0.2 for focused answers.
@@ -127,20 +125,7 @@ impl SlimServer {
                 "give `prompt` or `messages` with at least one user message".into(),
             ));
         }
-        let mut request_params = match &params.preset {
-            None => serde_json::Map::new(),
-            Some(name) => presets
-                .preset(name)
-                .ok_or_else(|| {
-                    let known: Vec<&str> =
-                        presets.presets.iter().map(|p| p.name.as_str()).collect();
-                    slimllm_core::Error::Message(format!(
-                        "no preset named '{name}'; known: {}",
-                        known.join(", ")
-                    ))
-                })?
-                .params(),
-        };
+        let mut request_params = serde_json::Map::new();
         if let Some(max) = params.max_tokens {
             request_params.insert("max_tokens".into(), max.into());
         }

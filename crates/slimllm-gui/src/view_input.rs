@@ -32,20 +32,25 @@ pub(crate) fn draw_this_id() -> egui::Id {
 pub fn input_area(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
     #[cfg(feature = "voice")]
     crate::view_voice::mic_indicator(ui, state);
+    if side_inset(ui.available_width()) == 0.0 {
+        // No room beside the box: the gauge goes above it, the buttons under the text.
+        context_gauge(ui, state, actions);
+        // The column has no margin of its own on the right.
+        let room = egui::vec2((ui.available_width() - theme::SP4).max(1.0), 0.0);
+        let down = egui::Layout::top_down(egui::Align::Min);
+        ui.allocate_ui_with_layout(room, down, |ui| input_box(ui, state, actions, true));
+        return;
+    }
     ui.horizontal_top(|ui| {
         context_gauge(ui, state, actions);
         // Room of the same size on the right, so the box stays centered.
         let left = ui.available_width();
         let column = left + GAUGE_WIDTH + ui.spacing().item_spacing.x;
-        let room = if side_inset(column) > 0.0 {
-            column - 2.0 * side_inset(column)
-        } else {
-            left
-        };
+        let room = column - 2.0 * side_inset(column);
         ui.allocate_ui_with_layout(
             egui::vec2(room.max(1.0), 0.0),
             egui::Layout::top_down(egui::Align::Min),
-            |ui| input_box(ui, state, actions),
+            |ui| input_box(ui, state, actions, false),
         );
     });
 }
@@ -121,10 +126,13 @@ fn context_gauge(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Acti
     );
 }
 
-fn input_box(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
+fn input_box(
+    ui: &mut egui::Ui,
+    state: &mut GuiState,
+    actions: &mut Vec<Action>,
+    buttons_under: bool,
+) {
     let colors = theme::colors(ui);
-    let dialog = state.tools.approval.is_some() || state.server_requests.active.is_some();
-    let mut enter = false;
     // A floating card: the canvas shows around it, a soft shadow lifts it off the feed, and
     // its outline turns to the accent while you type.
     let focused = ui.memory(|m| m.has_focus(input_id()));
@@ -132,11 +140,6 @@ fn input_box(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>)
         colors.accent.gamma_multiply(0.7)
     } else {
         colors.border
-    };
-    let hint = if state.changing_picture() {
-        "Say what to change"
-    } else {
-        "Message"
     };
     let boxed = Frame::new()
         .fill(colors.surface)
@@ -152,64 +155,28 @@ fn input_box(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>)
             theme::SP2 as i8 + 2,
         ))
         .show(ui, |ui| {
+            let pictures = state.picture_ready();
+            let bar = ui.spacing().scroll.allocated_width();
+            if buttons_under {
+                let width = ui.available_width() - bar;
+                let enter = text_field(ui, state, width);
+                let row = egui::vec2(ui.available_width(), BUTTON_HEIGHT);
+                let from_right = egui::Layout::right_to_left(egui::Align::Center);
+                ui.allocate_ui_with_layout(row, from_right, |ui| {
+                    send_button(ui, state, actions, enter);
+                    if pictures {
+                        draw_button(ui, state, actions);
+                    }
+                });
+                return;
+            }
             ui.horizontal(|ui| {
                 // Leave room for the gaps before the buttons and the box's scroll bar, or
                 // Send is pushed past the column's edge.
-                let pictures = state.picture_ready();
-                let draw_room = if pictures {
-                    DRAW_WIDTH + ui.spacing().item_spacing.x
-                } else {
-                    0.0
-                };
-                let width = ui.available_width()
-                    - BUTTON_WIDTH
-                    - draw_room
-                    - ui.spacing().item_spacing.x
-                    - ui.spacing().scroll.allocated_width();
-                let line_height = ui.text_style_height(&egui::TextStyle::Body);
-                // A scroll area is never taller than the room it is given, and `horizontal`
-                // gives one button's height: the box stayed at MIN_ROWS and cut longer
-                // messages. Give it room for MAX_ROWS; it takes only what its lines need.
-                let room = egui::vec2(
-                    (width + ui.spacing().scroll.allocated_width()).max(0.0),
-                    line_height * MAX_ROWS as f32,
-                );
-                ui.allocate_ui_with_layout(room, egui::Layout::top_down(egui::Align::Min), |ui| {
-                    ScrollArea::vertical()
-                        .max_height(line_height * MAX_ROWS as f32)
-                        .min_scrolled_height(line_height * MIN_ROWS as f32)
-                        .id_salt("input-scroll")
-                        .show(ui, |ui| {
-                            let response = crate::spell_ui::text_edit(
-                                ui,
-                                &mut state.input,
-                                &state.spelling,
-                                |edit| {
-                                    edit.id(input_id())
-                                        .hint_text(hint)
-                                        .frame(Frame::NONE)
-                                        .desired_rows(MIN_ROWS)
-                                        .desired_width(width)
-                                        // Enter sends; Shift+Enter starts a new line.
-                                        .return_key(KeyboardShortcut::new(
-                                            Modifiers::SHIFT,
-                                            Key::Enter,
-                                        ))
-                                },
-                            );
-                            // Typing goes to the input box unless another field has the focus.
-                            // While a dialog waits for an answer, keys belong to the dialog.
-                            if dialog {
-                                if response.has_focus() {
-                                    response.surrender_focus();
-                                }
-                            } else if ui.memory(|m| m.focused().is_none()) {
-                                response.request_focus();
-                            }
-                            enter = response.has_focus()
-                                && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
-                        });
-                });
+                let gap = ui.spacing().item_spacing.x;
+                let draw_room = if pictures { DRAW_WIDTH + gap } else { 0.0 };
+                let width = ui.available_width() - BUTTON_WIDTH - draw_room - gap - bar;
+                let enter = text_field(ui, state, width);
                 if pictures {
                     draw_button(ui, state, actions);
                 }
@@ -218,6 +185,55 @@ fn input_box(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>)
         });
     ui.interact(boxed.response.rect, input_frame_id(), egui::Sense::hover());
     if state.tools.configured {}
+}
+
+/// The text itself, `width` wide; true when Enter was pressed in it.
+fn text_field(ui: &mut egui::Ui, state: &mut GuiState, width: f32) -> bool {
+    let dialog = state.tools.approval.is_some() || state.server_requests.active.is_some();
+    let hint = if state.changing_picture() {
+        "Say what to change"
+    } else {
+        "Message"
+    };
+    let mut enter = false;
+    let line_height = ui.text_style_height(&egui::TextStyle::Body);
+    // A scroll area is never taller than the room it is given, and `horizontal` gives one
+    // button's height: the box stayed at MIN_ROWS and cut longer messages. Give it room for
+    // MAX_ROWS; it takes only what its lines need.
+    let room = egui::vec2(
+        (width + ui.spacing().scroll.allocated_width()).max(0.0),
+        line_height * MAX_ROWS as f32,
+    );
+    ui.allocate_ui_with_layout(room, egui::Layout::top_down(egui::Align::Min), |ui| {
+        ScrollArea::vertical()
+            .max_height(line_height * MAX_ROWS as f32)
+            .min_scrolled_height(line_height * MIN_ROWS as f32)
+            .id_salt("input-scroll")
+            .show(ui, |ui| {
+                let response =
+                    crate::spell_ui::text_edit(ui, &mut state.input, &state.spelling, |edit| {
+                        edit.id(input_id())
+                            .hint_text(hint)
+                            .frame(Frame::NONE)
+                            .desired_rows(MIN_ROWS)
+                            .desired_width(width)
+                            // Enter sends; Shift+Enter starts a new line.
+                            .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter))
+                    });
+                // Typing goes to the input box unless another field has the focus.
+                // While a dialog waits for an answer, keys belong to the dialog.
+                if dialog {
+                    if response.has_focus() {
+                        response.surrender_focus();
+                    }
+                } else if ui.memory(|m| m.focused().is_none()) {
+                    response.request_focus();
+                }
+                enter = response.has_focus()
+                    && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
+            });
+    });
+    enter
 }
 
 /// For chat models that do not use tools: asks for a picture prompt of the typed words.

@@ -28,6 +28,7 @@ struct RowActionContext<'a> {
     regen_blocked: &'static str,
     narrator_blocked: Option<&'static str>,
     loaded_engine: Option<&'a str>,
+    default_voice_available: bool,
     changed_line_ids: &'a HashSet<String>,
     /// The line being generated now: its row shows a spinner.
     generating_line: Option<&'a str>,
@@ -90,6 +91,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
                         regen_blocked: regen_blocked.map_or("", |reason| reason),
                         narrator_blocked,
                         loaded_engine,
+                        default_voice_available: !state.audio.narrators.presets.is_empty(),
                         changed_line_ids: &changed_line_ids,
                         generating_line,
                         regenerate_line: &mut regenerate_line,
@@ -201,7 +203,7 @@ fn draw_row(
     let editor = TextEdit::multiline(&mut text)
         .id(text_edit_id(line_id))
         .desired_rows(2);
-    // Text editing deliberately leaves selection alone; use the line-number cell to select rows.
+    // A text click selects its line unless the user already selected multiple lines.
     // Rows have a fixed height, so a longer line scrolls inside its own cell.
     let mut text_ui = row_ui.new_child(UiBuilder::new().max_rect(text_rect));
     text_ui.shrink_clip_rect(text_rect);
@@ -218,6 +220,9 @@ fn draw_row(
             )
         })
         .inner;
+    if response.clicked() && book.selection.len() <= 1 {
+        select_row_on_click(&row_ui, book, line_id);
+    }
     if response.changed()
         && let Err(error) = book.edit_line_text(line_id, &text)
     {
@@ -231,7 +236,8 @@ fn draw_row(
     ));
     let current = book.rows[row_index].narrator.clone();
     let selected_text = match current.as_deref() {
-        None => "Default".to_owned(),
+        None if row_actions.default_voice_available => "Default".to_owned(),
+        None => "Choose narrator".to_owned(),
         Some(name) => match choices.iter().find(|item| item.name == name) {
             Some(narrator) => match narrator.needs_engine(row_actions.loaded_engine) {
                 Some(needs) => format!("{name} · {needs}"),
@@ -248,13 +254,18 @@ fn draw_row(
     let menu = egui::ComboBox::from_id_salt(("audio-book-narrator-menu", line_id))
         .selected_text(selected_text)
         .show_ui(&mut narrator_ui, |ui| {
+            let default_label = if row_actions.default_voice_available {
+                "Default"
+            } else {
+                "No narrator"
+            };
             let default = ui.add_enabled(
-                row_actions.narrator_blocked.is_none(),
-                Button::selectable(current.is_none(), "Default"),
+                row_actions.narrator_blocked.is_none() && row_actions.default_voice_available,
+                Button::selectable(current.is_none(), default_label),
             );
             ui.interact(
                 default.rect,
-                narrator_option_id(line_id, "Default"),
+                narrator_option_id(line_id, default_label),
                 Sense::hover(),
             );
             let mut picked = default.clicked().then_some(None);
@@ -367,6 +378,7 @@ fn select_row_on_click(ui: &egui::Ui, book: &mut AudioBookState, line_id: &str) 
             shift: modifiers.shift,
         },
     );
+    ui.ctx().request_repaint();
 }
 
 fn cell_rect(row: Rect, offset: f32, width: f32) -> Rect {

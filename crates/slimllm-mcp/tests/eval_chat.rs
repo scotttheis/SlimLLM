@@ -1,4 +1,4 @@
-//! Task 14.2 part (b): chat, saved chats, presets, system prompts, API keys and spelling,
+//! Task 14.2 part (b): chat, saved chats, system prompts, API keys and spelling,
 //! table-driven from `tests/eval/cases.rs` (the sweeps for all tools are in `eval_calls.rs`).
 
 mod eval;
@@ -120,31 +120,18 @@ async fn part_b_saved_chat_tools_change_the_file() {
             .failed()
     );
 
-    // Presets and prompts saved through MCP are listed, then gone after deleting.
+    // Prompts saved through MCP are listed, then gone after deleting.
     call(
         &server,
         "save_system_prompt",
         json!({"name": "terse", "prompt": "Be brief."}),
     )
     .await;
-    call(
-        &server,
-        "save_sampler_preset",
-        json!({"preset": {"name": "cool", "temperature": 0.3}}),
-    )
-    .await;
-    let listed = call(&server, "list_chat_presets", json!({})).await.text();
-    assert!(
-        listed.contains("terse") && listed.contains("cool"),
-        "{listed}"
-    );
+    let listed = call(&server, "list_system_prompts", json!({})).await.text();
+    assert!(listed.contains("terse"), "{listed}");
     call(&server, "delete_system_prompt", json!({"name": "terse"})).await;
-    call(&server, "delete_sampler_preset", json!({"name": "cool"})).await;
-    let listed = call(&server, "list_chat_presets", json!({})).await.text();
-    assert!(
-        !listed.contains("terse") && !listed.contains("cool"),
-        "{listed}"
-    );
+    let listed = call(&server, "list_system_prompts", json!({})).await.text();
+    assert!(!listed.contains("terse"), "{listed}");
 
     // A key is listed by name only; after revoking it is gone and the others stay. (The
     // planted key's comment line, "# planted <date>", makes it a key named "planted".)
@@ -232,7 +219,7 @@ async fn part_b_chat_tools_with_the_engine_down() {
     still_answers(&server).await;
 }
 
-/// Nothing found: unknown chats, message indexes, presets, prompts and keys are readable
+/// Nothing found: unknown chats, message indexes, prompts and keys are readable
 /// errors that name what was missing. Ids that point outside the chats folder find nothing
 /// and leak nothing (the `call` helper fails on any planted secret).
 #[tokio::test]
@@ -284,10 +271,8 @@ async fn part_b_nothing_found_is_reported() {
         assert!(reply.failed(), "{tool} on an empty chat: {}", reply.text());
     }
     for (tool, args) in [
-        ("delete_sampler_preset", json!({"name": "nope"})),
         ("delete_system_prompt", json!({"name": "nope"})),
         ("revoke_api_key", json!({"name": "nope"})),
-        ("chat", json!({"prompt": "hi", "preset": "nope"})),
     ] {
         let reply = call(&server, tool, args).await;
         assert!(

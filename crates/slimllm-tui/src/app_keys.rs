@@ -150,7 +150,7 @@ impl App {
         self.push(Role::Assistant, "");
         self.next_id += 1;
         self.streaming = Some(self.next_id);
-        let mut params = self.preset_params();
+        let mut params = serde_json::Map::new();
         // The engine then reports the context's fill with every piece of the answer.
         params.insert("timings_per_token".into(), true.into());
         Action::Send(Outgoing {

@@ -11,7 +11,7 @@ pub use crate::audio_ribbon::AudioRibbonTab;
 use crate::audio_saved_books::{AudioSavedBooksState, SavedBookAction, SavedBookReply};
 use crate::audio_words::{AudioWordsState, WordAction, WordReply};
 use crate::models::ModelList;
-use crate::state::{Action, GuiState, Tool};
+use crate::state::{Action, GuiState};
 
 #[path = "audio_state_replies.rs"]
 mod replies;
@@ -205,7 +205,7 @@ impl AudioState {
         } else if self.loaded_model.is_some() {
             Some("Unload the current Audio model first.")
         } else if self.device == Device::Gpu && self.lease.is_some() {
-            Some("The GPU is already held by Audio.")
+            Some("Release the model using the GPU first.")
         } else if self.selected_model.is_none() {
             Some("Choose an installed Audio model first.")
         } else {

@@ -13,7 +13,7 @@ const FILE: &str = "gui_settings.json";
 
 #[path = "pane_widths.rs"]
 mod pane_widths;
-pub use pane_widths::{PaneWidths, apply_resets, remember_width, right_pane};
+pub use pane_widths::{PaneWidths, apply_resets, edge_drag_ended, remember_width, right_pane};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -41,6 +41,9 @@ pub struct Prefs {
     /// The picture model chosen in Images' right bar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image_model: Option<String>,
+    /// The Assistant tab's character.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
 }
 
 /// The window's size in points (without the title bar) and whether it was maximized.
@@ -104,6 +107,7 @@ impl Default for Prefs {
             window: None,
             panes: PaneWidths::default(),
             image_model: None,
+            avatar: None,
         }
     }
 }
@@ -125,9 +129,16 @@ pub fn apply_view(
     if let Some(ask) = change.ask_before_unloading {
         state.audio.confirm_unload = ask;
     }
+    if let Some(avatar) = &change.avatar {
+        state.avatar.refresh();
+        state.avatar.choose(Some(avatar.clone()));
+    }
     state.ribbon.tools_open = change.tool_calls_open.or(state.ribbon.tools_open);
     if let Some(id) = &change.open_chat {
-        state.select_tool(Tool::Chat);
+        // The Assistant tab shows the same conversation, so it can stay.
+        if state.tool != Tool::Assistant {
+            state.select_tool(Tool::Chat);
+        }
         actions.push(crate::state::Action::Chats(
             crate::chats::ChatsAction::Open(id.clone()),
         ));
@@ -173,6 +184,7 @@ impl Prefs {
             window: None,
             panes: state.pane_widths,
             image_model: state.image.chosen_model.clone(),
+            avatar: state.avatar.chosen.clone(),
         }
     }
 
@@ -205,6 +217,7 @@ impl Prefs {
         state.show_chats = self.show_chats;
         state.show_side = self.show_side;
         state.pane_widths = self.panes.cleaned();
+        state.avatar.choose(self.avatar.clone());
         state.internet = self.internet;
         if let Some(model) = self.image_model.as_ref().filter(|m| !m.trim().is_empty()) {
             state.image.chosen_model = Some(model.clone());
@@ -309,8 +322,11 @@ mod tests {
                 chat_side: Some(360.0),
                 audio_side: Some(370.0),
                 images_side: Some(380.0),
+                assistant_left: Some(500.0),
+                assistant_side: None,
             },
             image_model: Some("z-image".into()),
+            avatar: Some("Kyle".into()),
         };
         prefs.save(dir.path());
         assert_eq!(Prefs::load(dir.path()), prefs);

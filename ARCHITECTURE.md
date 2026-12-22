@@ -23,7 +23,7 @@ Windows and Linux builds use NVIDIA/CUDA; Apple Silicon macOS builds use Metal, 
 
 ## Clients
 
-The terminal client (`slimllm tui`, `slimllm chat`), local other programs, and the native GUI call llama-server's OpenAI-compatible HTTP API directly. Saved chats and presets are versioned JSON files kept by the client. Remote games can instead use the authenticated MCP HTTP server's OpenAI-compatible chat route, which runs the configured MCP tool loop on the SlimLLM host.
+The terminal client (`slimllm tui`, `slimllm chat`), local other programs, and the native GUI call llama-server's OpenAI-compatible HTTP API directly. Saved chats and system prompts are versioned JSON files kept by the client. Remote games can instead use the authenticated MCP HTTP server's OpenAI-compatible chat route, which runs the configured MCP tool loop on the SlimLLM host.
 
 ## llama-server (router mode)
 
@@ -35,7 +35,7 @@ The Rust command-line program turns the TOML config into llama-server arguments 
 
 ## Chat clients
 
-`slimllm-core::client` resolves which server and key a client uses; `slimllm-core::chat` streams `/v1/chat/completions` (SSE) and is shared by every front end; `slimllm-core::chats` stores one JSON file per chat (`<data dir>/chats/<id>.json`, behind the `ChatStore` trait), and `slimllm-core::presets` keeps sampler presets and system prompts in `<data dir>/chat_presets.json`. `slimllm-tui` is the ratatui client: `app.rs` holds the state, `ui.rs` and `overlay.rs` draw, `picker.rs`, `chatlist.rs` and `presetscreen.rs` are the Ctrl-O/Ctrl-L/Ctrl-P screens, `keys.rs` is the one table of key bindings, and `lib.rs` runs the event loop (each request is its own tokio task; Esc aborts it). `slimllm chat` (`slimllm-cli::chat`) asks one question and prints the streamed answer.
+`slimllm-core::client` resolves which server and key a client uses; `slimllm-core::chat` streams `/v1/chat/completions` (SSE) and is shared by every front end; `slimllm-core::chats` stores one JSON file per chat (`<data dir>/chats/<id>.json`, behind the `ChatStore` trait), and `slimllm-core::presets` keeps system prompts in `<data dir>/chat_presets.json`. `slimllm-tui` is the ratatui client: `app.rs` holds the state, `ui.rs` and `overlay.rs` draw, `picker.rs`, `chatlist.rs` and `presetscreen.rs` are the Ctrl-O/Ctrl-L/Ctrl-P screens, `keys.rs` is the one table of key bindings, and `lib.rs` runs the event loop (each request is its own tokio task; Esc aborts it). `slimllm chat` (`slimllm-cli::chat`) asks one question and prints the streamed answer.
 
 `slimllm-gui` (Phase 8, `slimllm gui`) is the egui/eframe desktop client with the same features and files. Its window has three columns (chat history, the feed with the input box under it, "Model and settings") under a row of ribbon tabs. `state.rs` holds the state with no drawing code (`chats.rs`, `models.rs`, `presets.rs`, `ribbon.rs`, `edits.rs`, `tools.rs`, `attach.rs`, `server_requests.rs` add to it; `replies.rs` applies background replies); `view*.rs` draw it each frame and return actions; `backend.rs` and `backend_mcp.rs` run them on a tokio runtime the CLI owns (each request is a task that sends replies on a channel and wakes the window; Stop aborts it). The window loop runs on the main thread outside `block_on`. Tests drive the state and backend against `mock-engine` and `mock-mcp`, and draw the views headless with egui's test context; `real_tests.rs` (ignored) runs the same against a real engine, and `shot.rs` lets the window save a screenshot of itself (`SLIMLLM_GUI_SHOT`).
 

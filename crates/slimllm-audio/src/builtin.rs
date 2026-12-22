@@ -219,6 +219,54 @@ pub fn seed_builtin_narrators(
     Ok(added)
 }
 
+/// Register the packaged Qwen Base reference clips once. Keep the working copies in user
+/// data so a saved book can still use its narrator after replacing the app. A clip the person
+/// already added from the package by hand is not added again.
+pub fn seed_packaged_narrators(
+    data_dir: &Path,
+    clips: &Path,
+    store: &mut NarratorStore,
+) -> Result<()> {
+    const ENGINE: &str = "qwen3-tts-clone";
+    let audio = data_dir.join("audio");
+    let marker = audio.join("packaged_narrators_v1.json");
+    if marker.is_file() || !clips.is_dir() {
+        return Ok(());
+    }
+
+    let destination = audio.join("packaged-narrators");
+    std::fs::create_dir_all(&destination)?;
+    let mut paths = std::fs::read_dir(clips)?
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    paths.sort();
+    for source in paths {
+        let Some(name) = source.file_stem().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if source.extension().is_none_or(|ext| ext != "wav") {
+            continue;
+        }
+        let wav = destination.join(format!("{name}.wav"));
+        let transcript = destination.join(format!("{name}.reference.txt"));
+        if !wav.is_file() {
+            std::fs::copy(&source, &wav)?;
+        }
+        if !transcript.is_file() {
+            std::fs::copy(source.with_extension("reference.txt"), transcript)?;
+        }
+        if store.narrators().iter().any(|narrator| {
+            narrator.engine == ENGINE
+                && matches!(&narrator.voice, VoiceRef::Clip { wav: path, .. }
+                    if *path == wav || *path == source)
+        }) {
+            continue;
+        }
+        store.add_from_clip(&unique_name(store, name), ENGINE, &wav)?;
+    }
+    write_json(&marker, &1)
+}
+
 fn engine_label(engine: &str) -> &'static str {
     match engine {
         "kokoro" => "Kokoro",

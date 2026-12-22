@@ -64,7 +64,7 @@ impl GuiState {
     pub fn ribbon_escape(&mut self) -> bool {
         #[cfg(feature = "audio")]
         let ribbon_open = match self.tool {
-            Tool::Chat => self.ribbon.open.is_some(),
+            Tool::Chat | Tool::Assistant => self.ribbon.open.is_some(),
             Tool::Images => false,
             // Audio's menus are dropdowns; egui closes them itself.
             Tool::Audio => false,

@@ -8,7 +8,7 @@ pub const SECTIONS: [(Context, &str); 11] = [
     (Context::Any, "Everywhere"),
     (Context::Models, "Model picker (Ctrl-O)"),
     (Context::Chats, "Saved chats (Ctrl-L)"),
-    (Context::Presets, "Presets and system prompts (Ctrl-P)"),
+    (Context::Presets, "System prompts (Ctrl-P)"),
     (Context::Mcp, "MCP servers and tools (Ctrl-T)"),
     (Context::Approval, "Tool call and sampling approval"),
     (

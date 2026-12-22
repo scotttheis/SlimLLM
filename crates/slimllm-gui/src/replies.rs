@@ -149,9 +149,10 @@ impl GuiState {
                 self.push(Role::Info, format!("Error: {error}"));
                 if self.switches.md && error.contains("exceeds the available context size") {
                     self.switches.md = false;
+                    let button = self.md_label();
                     self.push(
                         Role::Info,
-                        "Your agents file is too big for this model's memory. .MD is now off.",
+                        format!("Your agents file is too big for this model's memory. {button} is now off."),
                     );
                 }
             }

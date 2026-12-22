@@ -106,26 +106,15 @@ fn answers_stream_to_stdout() {
     assert!(output.status.success(), "{}", text(&output.stderr));
     assert_eq!(text(&output.stdout), "messages: 2\n");
 
-    // A preset's sampler settings are sent; the named model is used.
+    // The named model is used and no sampler settings are sent.
     let output = chat(
         &config,
-        &[
-            "PARAMS",
-            "--url",
-            &url,
-            "--preset",
-            "precise",
-            "--model",
-            "mock-model-2",
-        ],
+        &["PARAMS", "--url", &url, "--model", "mock-model-2"],
         None,
     );
     assert!(output.status.success(), "{}", text(&output.stderr));
     let params: serde_json::Value = serde_json::from_str(text(&output.stdout).trim()).unwrap();
-    assert_eq!(
-        params,
-        serde_json::json!({"temperature": 0.2, "top_p": 0.9})
-    );
+    assert_eq!(params, serde_json::json!({}));
 }
 
 #[test]
@@ -134,11 +123,11 @@ fn mistakes_are_clear_errors() {
     let config = config(tmp.path());
     let (_mock, url) = start_mock();
 
-    let output = chat(&config, &["hi", "--url", &url, "--preset", "nope"], None);
+    let output = chat(&config, &["hi", "--url", &url, "--system", "nope"], None);
     assert!(!output.status.success());
     let stderr = text(&output.stderr);
     assert!(
-        stderr.contains("no preset named 'nope'") && stderr.contains("precise"),
+        stderr.contains("no system prompt named 'nope'") && stderr.contains("assistant"),
         "{stderr}"
     );
     assert!(output.stdout.is_empty());

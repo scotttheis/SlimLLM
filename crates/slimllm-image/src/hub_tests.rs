@@ -31,27 +31,29 @@ fn a_missing_bundle_is_a_download_of_the_total() {
 #[test]
 fn a_complete_bundle_is_ready_with_its_place() {
     let tmp = tempfile::tempdir().unwrap();
-    let catalog = Catalog::built_in().unwrap();
+    let catalog = Catalog::qwen_image().unwrap();
     let dir = bundle_dir(tmp.path(), &catalog);
     for part in &catalog.parts {
         make(&dir, part, part.bytes);
     }
     let rows = hub_entries(tmp.path(), tmp.path(), &Places::default());
-    assert_eq!(rows[1].availability, Availability::Ready);
-    assert_eq!(rows[1].place.as_ref().unwrap().path, dir);
+    let row = rows.iter().find(|row| row.id == catalog.id).unwrap();
+    assert_eq!(row.availability, Availability::Ready);
+    assert_eq!(row.place.as_ref().unwrap().path, dir);
 }
 
 #[test]
 fn a_partial_bundle_is_a_download_of_the_rest() {
     let tmp = tempfile::tempdir().unwrap();
-    let catalog = Catalog::built_in().unwrap();
+    let catalog = Catalog::qwen_image().unwrap();
     let dir = bundle_dir(tmp.path(), &catalog);
     for part in catalog.parts.iter().skip(1) {
         make(&dir, part, part.bytes);
     }
     let rows = hub_entries(tmp.path(), tmp.path(), &Places::default());
+    let row = rows.iter().find(|row| row.id == catalog.id).unwrap();
     assert_eq!(
-        rows[1].availability,
+        row.availability,
         Availability::Download {
             bytes_left: catalog.parts[0].bytes
         }
@@ -61,31 +63,30 @@ fn a_partial_bundle_is_a_download_of_the_rest() {
 #[test]
 fn a_bundle_in_the_custom_images_folder_is_ready() {
     let tmp = tempfile::tempdir().unwrap();
-    let catalog = Catalog::built_in().unwrap();
+    let catalog = Catalog::qwen_image().unwrap();
     let custom = tmp.path().join("custom");
     for part in &catalog.parts {
         make(&custom.join(&catalog.id), part, part.bytes);
     }
     let rows = hub_entries(&tmp.path().join("models"), &custom, &Places::default());
-    assert_eq!(rows[1].availability, Availability::Ready);
-    assert_eq!(
-        rows[1].place.as_ref().unwrap().path,
-        custom.join(&catalog.id)
-    );
+    let row = rows.iter().find(|row| row.id == catalog.id).unwrap();
+    assert_eq!(row.availability, Availability::Ready);
+    assert_eq!(row.place.as_ref().unwrap().path, custom.join(&catalog.id));
 }
 
 #[test]
 fn a_bundle_in_the_download_folder_is_ready_when_the_custom_folder_is_empty() {
     let tmp = tempfile::tempdir().unwrap();
-    let catalog = Catalog::built_in().unwrap();
+    let catalog = Catalog::qwen_image().unwrap();
     let models = tmp.path().join("models");
     let dir = models.join("Image").join(&catalog.id);
     for part in &catalog.parts {
         make(&dir, part, part.bytes);
     }
     let rows = hub_entries(&models, &tmp.path().join("custom"), &Places::default());
-    assert_eq!(rows[1].availability, Availability::Ready);
-    assert_eq!(rows[1].place.as_ref().unwrap().path, dir);
+    let row = rows.iter().find(|row| row.id == catalog.id).unwrap();
+    assert_eq!(row.availability, Availability::Ready);
+    assert_eq!(row.place.as_ref().unwrap().path, dir);
 }
 
 #[test]

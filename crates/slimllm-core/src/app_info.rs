@@ -99,7 +99,26 @@ pub fn os_name() -> String {
         let name = if build >= 22_000 { 11 } else { 10 };
         return format!("Windows {name} (build {build})");
     }
+    if cfg!(target_os = "macos")
+        && let Some(version) = quiet_output("sw_vers", &["-productVersion"])
+    {
+        return format!("macOS {}", version.trim());
+    }
+    if cfg!(target_os = "linux")
+        && let Ok(release) = std::fs::read_to_string("/etc/os-release")
+        && let Some(name) = linux_name(&release)
+    {
+        return name;
+    }
     std::env::consts::OS.to_owned()
+}
+
+/// The `PRETTY_NAME` line of `/etc/os-release`.
+fn linux_name(release: &str) -> Option<String> {
+    release
+        .lines()
+        .find_map(|line| line.strip_prefix("PRETTY_NAME="))
+        .map(|name| name.trim_matches('"').to_owned())
 }
 
 /// The build number in `ver`'s "[Version 10.0.19045.1234]".
@@ -112,17 +131,32 @@ fn windows_build(ver: &str) -> Option<u32> {
         .ok()
 }
 
-/// The graphics card as "name, 24 GB, driver 576.57"; empty when `nvidia-smi` has no answer.
+/// The graphics card as "name, 24 GB, driver 576.57", or the Apple chip on a Mac; empty when
+/// the system has no answer.
 #[must_use]
 pub fn gpu() -> String {
-    let line = quiet_output(
-        "nvidia-smi",
-        &[
-            "--query-gpu=name,memory.total,driver_version",
-            "--format=csv,noheader,nounits",
-        ],
-    );
-    line.as_deref().and_then(gpu_line).unwrap_or_default()
+    let found = if cfg!(target_os = "macos") {
+        apple_chip()
+    } else {
+        nvidia_card()
+    };
+    found.unwrap_or_default()
+}
+
+fn nvidia_card() -> Option<String> {
+    let query = "--query-gpu=name,memory.total,driver_version";
+    let csv = quiet_output("nvidia-smi", &[query, "--format=csv,noheader,nounits"])?;
+    gpu_line(&csv)
+}
+
+/// Such as "Apple M3 Pro, 36 GB shared memory".
+fn apple_chip() -> Option<String> {
+    let chip = quiet_output("sysctl", &["-n", "machdep.cpu.brand_string"])?;
+    let bytes: u64 = quiet_output("sysctl", &["-n", "hw.memsize"])?
+        .trim()
+        .parse()
+        .ok()?;
+    Some(format!("{}, {} GB shared memory", chip.trim(), bytes >> 30))
 }
 
 /// "name, MiB, driver" as "name, 24 GB, driver 576.57".

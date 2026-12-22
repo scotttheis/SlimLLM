@@ -38,9 +38,9 @@ Three columns: saved chats on the left, the conversation in the middle (the inpu
 
 | Part | What it does |
 |---|---|
-| Tabs (top) | **Chat**, **View**, **Help**. Click a tab to open its ribbon under it; click it again (or press **Esc**) to close it. One tab is open at a time. **Chat**: New, Rename, Delete, and the open chat's details (model, preset, personality, message count, file). **View**: show or hide the chat history and the right bar, and expand or collapse all tool calls. **Help**: Keyboard shortcuts, About (version, server, data folder). Engine errors show at the right of the tab row. |
+| Tabs (top) | **Chat**, **View**, **Help**. Click a tab to open its ribbon under it; click it again (or press **Esc**) to close it. One tab is open at a time. **Chat**: New, Rename, Delete, and the open chat's details (model, personality, message count, file). **View**: show or hide the chat history and the right bar, and expand or collapse all tool calls. **Help**: Keyboard shortcuts, About (version, server, data folder). Engine errors show at the right of the tab row. |
 | Left panel | Saved chats, newest first. Click to open; **+ New chat**. The **⋯** button on a row (or right-click) opens Open, Rename and Delete (delete asks first). Switching is refused while an answer streams. At the bottom: **Clear history** (asks first, then deletes every saved chat; off while an answer streams), **Export...** (the open chat to your Downloads folder, as a story, with "AI:"/name labels, or as JSON) and **Import...** (`.txt` exports or `.json` chats become saved chats). |
-| Right bar | Top to bottom. **Model**: the router's list, the model's state (unloaded / loading / loaded / sleeping), **Load** and **Unload**, **Folder...** (pick the models folder; subfolders are searched too; the engine restarts) and **Refresh** (rescan the folder; the engine restarts, so models that are gone disappear). **Tools**: the **Internet**, **CLI**, **.MD** and **Assistant** buttons. **Voice** is available in Voice builds even when `[voice] enabled` is false; its switch starts or stops the runtime, which opens the microphone only when started. Play, Pause and Stop keys beside the switch, Listen and Speak, a voice picker with Preview and Folder (your own voice files or recordings), a state line with a microphone level bar, and collapsible Voice settings are below it; a small dot by the message box shows the microphone. The `[voice] enabled` setting still gates Voice CLI and MCP tools. See [VOICE.md](VOICE.md).
+| Right bar | Top to bottom. **Model**: the router's list, the model's state (unloaded / loading / loaded / sleeping), **Load** and **Unload**, **Folder...** (pick the models folder; subfolders are searched too; the engine restarts) and **Refresh** (rescan the folder; the engine restarts, so models that are gone disappear). **Tools**: the **Internet**, **CLI** (Chat only) and **.MD** buttons. **Voice** is available in Voice builds even when `[voice] enabled` is false; its switch starts or stops the runtime, which opens the microphone only when started. Play, Pause and Stop keys beside the switch, Listen and Speak, a voice picker with Preview and Folder (your own voice files or recordings), a state line with a microphone level bar, and collapsible Voice settings are below it; a small dot by the message box shows the microphone. The `[voice] enabled` setting still gates Voice CLI and MCP tools. See [VOICE.md](VOICE.md).
 | Chat | A phone-style feed: your messages on the right in blue, answers on the left in gray with the model's name under them; code in monospace frames; tool calls as collapsible blocks (name, status, time; open one for the arguments, progress and result); SlimLLM notes as small gray text. The **…** under a message opens **Edit** (change the text in place; the model sees the edited text from the next message on), **Redo** (last answer only: drop it, with its tool calls, and ask again) and **Remove** (an answer alone, or a question with its whole answer; a removed question goes back into the input box so you can change it and send it again). |
 | Input | **Enter** sends, and **Shift+Enter** starts a new line. **Stop** (or **Esc**) cancels generation. A partial answer stays in the conversation. If generation stopped before any answer text arrived, the question goes back into the box. |
 | Status bar | Server, model, loading state, tokens per second of the last answer, MCP summary. At the right end, **VRAM**: the video memory Chat's engine (llama-server and the model processes it starts) and Audio's loaded model hold right now, such as `VRAM  Chat 5.2 GB · Audio 640 MB`, read every 3 seconds; a side with nothing loaded is left out. The numbers are the ones Task Manager shows (Windows "GPU Process Memory" counters; `nvidia-smi` per-process figures elsewhere). Audio's figure is what the app holds beyond its own window drawing. Code: `crates/slimllm-core/src/gpu_memory.rs`, `crates/slimllm-gui/src/vram_watch.rs`. |
@@ -71,7 +71,9 @@ For model setup, CLI commands, GPU leases, file locations and troubleshooting, s
 
 **Narrators, Word Replacer and saved books.** Add narrators from a loaded engine's presets, a WAV clip of at least 3 seconds, (needs a cloning model: Qwen3-TTS Base or VibeVoice or IndexTTS-2; a neighbouring .reference.txt is used when present) or a converted voice prompt; rename, recolour, tune speed and pitch, and filter by accent, gender or voice kind. The user's 41 clips in `Voices\` (private, never committed) are registered twice (2026-12-05): on Qwen Base (engine `qwen3-tts-clone`, shown for either Qwen Clone model) under the clip name (`Man01`), and on VibeVoice as `Man01 (VibeVoice)`, because narrator names are unique across all engines. Man/Boy are tagged M, Woman/Girl F; the three `*English*` clips are tagged UK (a guess; the user may change it). Word Replacer applies ordered rules and reports how many lines changed. Save (Ctrl+S) stores the working book under `audio/books/`; Open Saved Book opens a working copy, and changes reach the saved book only on the next Save. Imports never modify saved books.
 
-Loading an Audio model on the GPU may unload Chat's model and pause Chat and API clients while Audio holds the GPU lease. The confirmation preference and the last selected tool are saved in `gui_settings.json`. In Chat, the lease banner's **Release** action gives the GPU back; Chat models unloaded for Audio are offered as **Reload** buttons.
+Loading an Audio model on the GPU may unload Chat's model and pause Chat and API clients while Audio holds the GPU lease. The confirmation preference and the last selected tool are saved in `gui_settings.json`. When another tool holds the GPU, a notice at the top of Chat, the Assistant tab, Audio and Images names the tool and its model and offers **Release Audio model** or **Release Images model**. Chat models unloaded for Audio are offered as **Reload** buttons. Images asks (**Release and continue**) before it unloads a loaded Chat model.
+
+Before generating, Audio checks that every line it is about to speak has a narrator the loaded model can use, and names the first line that has none. If a line fails, the first error is shown with the summary.
 
 
 
@@ -87,7 +89,7 @@ Loading an Audio model on the GPU may unload Chat's model and pause Chat and API
 
 ## Images tool
 
-The **Chat | Audio | Images** switch at the left of the top row opens Images, where you describe a picture in words and the app draws it on your graphics card. A conversation is a list of turns: your description on the right, and under it a card that shows progress ("Step 5 of 8") with a **Stop** button while it works, and then the finished picture. A new description after a finished picture changes that picture; a new conversation (**New**) starts from nothing. The list on the left holds your earlier pictures; click one to open it, and rename or delete it from its menu.
+The **Assistant | Chat | Audio | Images** switch at the left of the top row opens Images, where you describe a picture in words and the app draws it on your graphics card. A conversation is a list of turns: your description on the right, and under it a card that shows progress ("Step 5 of 8") with a **Stop** button while it works, and then the finished picture. A new description after a finished picture changes that picture; a new conversation (**New**) starts from nothing. The list on the left holds your earlier pictures; click one to open it, and rename or delete it from its menu.
 
 **Send and Stop.** Type in the box at the bottom and press **Send** (the same button turns into **Stop** while a picture is being made; a stopped picture can be tried again with **Retry**). If sending fails, your words are put back in the box. **Reference pictures.** **Attach** adds up to 3 of your own pictures as a guide; they show as small thumbnails with a **×** to remove one. Click a reference picture, waiting or sent, to see it large (click outside it or press Esc to close); right-click it, or the large view, and choose **Copy** for the full-size picture. It opens in the folder you last attached from (until the app is closed; the Pictures folder the first time). You can also add a picture by dragging the file onto the window, or by pasting a copied picture (**Ctrl+V**, or right-click the conversation or the box and choose **Paste**). Once sent, the pictures you added show as small thumbnails beside your words. **Copy** on a finished picture (the button, or right-click the picture) puts the full-size picture on the clipboard. The **Copy** under your own message copies its words. **Undo** under a finished picture deletes it and its message (the Output folder copy too) and, when the box is empty, puts your words and reference pictures back in it. **Save** asks where to put a copy of the finished picture and never replace an existing file without asking; the original stays in the app's own folder.
 
@@ -107,9 +109,11 @@ Every model loads in **Default** mode. The buttons rewrite the `default` `[[prof
 
 While a model thinks, the answer bubble shows only the spinner; the thinking itself is not shown.
 
-## Presets and personalities
+## Personalities
 
-The editor (**Edit presets and personalities** in the right bar) changes `<data dir>/chat_presets.json`, the same file as the TUI's Ctrl-P screen. Pick a sampler preset or a personality (system prompt) for this chat, or "(none)". **Add**, **Edit** and **Delete** change the file (it is only written when you edit); empty preset fields are not sent, so llama-server's defaults apply. A chat stores the preset by name and the personality as its text, so editing a saved personality later does not change old chats ("(custom)").
+The editor (**Edit personalities** in Chat's right bar) changes `<data dir>/chat_presets.json`, the same file as the TUI's Ctrl-P screen. Pick a personality (system prompt) for this chat, or "(none)". **Add**, **Edit** and **Delete** change the file (it is only written when you edit). A chat stores the personality as its text, so editing a saved one later does not change old chats ("(custom)"). Sampler presets were removed on 2026-12-21: the model's own sampling defaults always apply, and old lists of them are ignored.
+
+In the **Assistant** tab the Personality box chooses the **avatar** instead: the `.vrm` files in `<data dir>/avatars`, by file name. **Folder** opens that folder. The choice is remembered. The conversation is the same as Chat's, so a personality picked in Chat still applies.
 
 ## Internet
 
@@ -133,11 +137,13 @@ If every engine fails, search is switched off for the rest of that answer, so th
 
 ## .MD, Assistant and apps
 
-- **.MD** (under TOOLS): the first click asks for your agents file and remembers it; later clicks switch it on and off. While lit, the file is read fresh from disk before each message you send. Its text is not copied into saved chats (a reply may quote it). **Tools > Change file** and **Forget file** manage it. A missing file, or one too big for the model, is reported and switches .MD off; your typed message stays.
-- **Assistant** (under TOOLS; **Rename** below it, for example "Jarvis"): while lit, the chat can read, write and edit any file and run any command **without asking**, and configured app tools run without asking too. Each command and file change shows in the chat. If Internet is also on, text on a web page could talk the model into running a command.
+- **.MD** (under TOOLS; called **Background** in the Assistant tab): the first click asks for your agents file and remembers it; later clicks switch it on and off. While lit, the file is read fresh from disk before each message you send. Its text is not copied into saved chats (a reply may quote it). **Tools > Change file** and **Forget file** manage it. A missing file, or one too big for the model, is reported and switches .MD off; your typed message stays.
+- **Assistant tab** (the first tab at the top; it carries the assistant's name): the same conversation as Chat, on the left, with the 3D character in the center. Drag the edge between them to share the room. The chat history stays in the Chat tab. Choose the avatar under Personality in the right bar; it is not drawn yet. The CLI button is only in Chat.
+- **Assistant button** (in that tab, under the character; **Rename** below it, for example "Jarvis"): while lit, messages **sent from the Assistant tab** can read, write and edit any file and run any command **without asking**, and configured app tools run without asking too. Each command and file change shows in the chat. If Internet is also on, text on a web page could talk the model into running a command.
+- Messages sent from Chat never have this access, even while the button is lit. Changing tabs does not stop an answer that is already running.
 - Both buttons are off on every new chat, reopened chat and app restart.
 - **CLI** follows .MD: lit, the terminal reads the chosen file in every folder; unlit, it reads no agents file. A terminal you start yourself with `slimllm tui --full-access` still reads AGENTS.md (`--agents-file`, `--no-agents-file` override).
-- **Apps** (`[[mcp]]` servers) come with the **Assistant** button: while it is lit the model can use them, without asking, and each starts only when first needed (list apps, find a tool, describe it, use it). With the button off no app is offered. There is no separate MCP button, window, per-tool switch or resource/prompt picker in the chat window.
+- **Apps** (`[[mcp]]` servers) come with the **Assistant** button: while it is lit, messages sent from the Assistant tab can use them, without asking, and each starts only when first needed (list apps, find a tool, describe it, use it). With the button off no app is offered. There is no separate MCP button, window, per-tool switch or resource/prompt picker in the chat window.
 - MCP: `chat_tools`, `set_chat_tools`, and `open_cli` with `use_agents_file`.
 
 ### Staying inside the context
@@ -172,7 +178,7 @@ Type `/` in the message box for a drop-down: Up/Down select, Enter runs, Tab com
 | `/context` | About how many tokens are used, and how many fit |
 | `/compact` | Replace the conversation with the model's summary of it (the full chat stays in `/chats`) |
 | `/cd <folder>` | Change the working folder; that folder's `AGENTS.md` is added to the starting one |
-| `/model`, `/chats`, `/presets`, `/tools` | Open the matching screen |
+| `/model`, `/chats`, `/prompts`, `/tools` | Open the matching screen |
 | `/help`, `/exit` | List commands and keys; close |
 
 ## Opening without a black window
@@ -181,7 +187,7 @@ Run `slimllm-app` (next to `slimllm`) to open the desktop app with no terminal w
 
 ## MCP tools
 
-With `[[mcp]]` servers in the config ([MCP.md](MCP.md)), the model reaches them through the **Assistant** button. A server that fails to start never blocks the chat.
+With `[[mcp]]` servers in the config ([MCP.md](MCP.md)), the model reaches them through the **Assistant** button, for messages sent from the Assistant tab. A server that fails to start never blocks the chat.
 
 - **Sampling** (a server asks your local model for a completion; `sampling = true` for that server): a dialog shows the whole request; **Answer** lets the local engine answer (a model named by the server's hint if one matches, else the chat's model), **Refuse** (or Esc) refuses.
 - **Elicitation** (a server asks you for input): a form built from the server's schema; **Send**, **Decline**, or **Cancel** (Esc).
@@ -209,7 +215,7 @@ The window can take a picture of itself and close, which is how the images in `d
 SLIMLLM_GUI_SHOT=C:\tmp\shot.png       # turns it on; PNG or BMP is written
 SLIMLLM_GUI_SHOT_RIBBON=view           # optional: open chat, view or help first
 SLIMLLM_GUI_SHOT_CHAT=<chat id>        # optional: open this saved chat first
-SLIMLLM_GUI_SHOT_TOOL=audio            # optional: select audio, chat or images
+SLIMLLM_GUI_SHOT_TOOL=audio            # optional: select audio, chat, images or assistant
 SLIMLLM_GUI_SHOT_AUDIO_TAB=help        # optional: open Audio's Help > Quick start window (Tools and View are dropdowns)
 SLIMLLM_GUI_SHOT_AUDIO_MODAL=true      # optional: show the GPU confirmation modal
 SLIMLLM_GUI_SHOT_AUDIO_BOOK_SAMPLE=true # optional: show a 12-line sample book
@@ -229,3 +235,10 @@ Under **Load** and **Unload** on each tab, **Keep loaded** takes a number of min
 that long without use, that tab's model is unloaded. **0**, the default, keeps it loaded until
 you press **Unload**. Use from other programs (AI tools, the CLI) counts for Chat too. The
 timers run while the app is open; `keep_loaded` over MCP reads and sets the same values.
+
+## Scrolling and the large picture
+
+- **Wheel speed** follows Windows' "lines to scroll" mouse setting (3 lines is about 100 points a notch; read once at start with `reg query`). Elsewhere it is 3 lines.
+- **Middle-click scrolling** (`wheel_scroll.rs`): a middle click puts a mark down; moving up or down from it scrolls, faster the farther. A click, Esc, the wheel or switching windows stops it; holding the button and letting go also stops it. It rewrites the raw mouse input, so every scrolling area gets it. It is off while the large picture is open. The mark also shows over areas that cannot scroll.
+- **Large picture** (`image_preview.rs`): the wheel zooms at the pointer (up to 8 points to a picture pixel), dragging moves a zoomed picture, a click puts a zoomed picture back to fitted, a double-click zooms in, Esc or a click outside closes it. Right-click still offers Copy.
+- Speed: the scroll rate grows steeply with distance from the mark (reaches `FASTEST`, 20,000 points a second, far from it). The user tried zoom, wheel speed and autoscroll on 2026-12-20 and liked them; the click-to-fit change is built and installed, not yet tried. No automated tests cover any of this yet.

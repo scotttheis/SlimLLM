@@ -14,7 +14,7 @@ pub enum Context {
     Models,
     Chats,
     Presets,
-    /// Text fields: the preset/prompt form and renaming a chat.
+    /// Text fields: the system prompt form and renaming a chat.
     Form,
     /// "Delete? y = yes".
     Confirm,
@@ -57,7 +57,6 @@ pub enum Command {
     Rename,
     Edit,
     Delete,
-    SwitchTab,
     Save,
     Yes,
     OpenMcp,

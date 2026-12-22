@@ -114,6 +114,7 @@ fn a_file_too_big_for_the_model_is_refused_before_sending() {
 fn assistant_asks_for_computer_tools_and_says_where_it_works() {
     let (dir, mut state) = with_file("x");
     state.switches.assistant = true;
+    state.select_tool(crate::state::Tool::Assistant);
     let outgoing = send(&mut state, "hi").unwrap();
     assert_eq!(outgoing.assistant.as_deref(), Some(dir.path()));
     assert!(system(&outgoing).contains("computer__"));

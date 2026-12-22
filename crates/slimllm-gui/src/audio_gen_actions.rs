@@ -1,5 +1,6 @@
 //! State transitions and reply handling for Audio generation controls.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use slimllm_audio::book::LineStatus;
@@ -30,7 +31,10 @@ impl AudioState {
     }
 
     pub fn request_regenerate_all(&mut self) -> Option<Action> {
-        if self.check_generation_ready().is_err() {
+        if self
+            .check_generation_ready_for(&Job::RegenerateAll)
+            .is_err()
+        {
             return None;
         }
         if self.generating || self.generation.exporting() {
@@ -52,7 +56,11 @@ impl AudioState {
     }
 
     pub fn request_regenerate_line(&mut self, line_id: &str) -> Option<Action> {
-        if self.check_generation_ready().is_err() || self.generating || self.generation.exporting()
+        if self
+            .check_generation_ready_for(&Job::Regen(line_id.to_owned()))
+            .is_err()
+            || self.generating
+            || self.generation.exporting()
         {
             return None;
         }
@@ -114,7 +122,12 @@ impl AudioState {
             self.book.message = Some("Export is in progress".into());
             return None;
         }
-        if self.check_generation_ready().is_err() {
+        if self.loaded_model.is_none() {
+            self.book.message = Some("Load an Audio model first".into());
+            return None;
+        }
+        if self.book.session.is_none() {
+            self.book.message = Some("Open a book first".into());
             return None;
         }
         let from = self
@@ -128,6 +141,12 @@ impl AudioState {
             self.book.message = Some("No lines to stream".into());
             return None;
         };
+        if self
+            .check_generation_ready_for(&Job::LiveStream { from: from.clone() })
+            .is_err()
+        {
+            return None;
+        }
         self.start_job_state();
         self.generation.live_streaming = true;
         Some(generation_action(AudioGenAction::StartLive { from }))
@@ -199,20 +218,80 @@ impl AudioState {
             self.book.message = Some("Export is in progress".into());
             return None;
         }
-        if self.generating || self.check_generation_ready().is_err() {
+        if self.generating || self.check_generation_ready_for(&job).is_err() {
             return None;
         }
         self.start_job_state();
         Some(generation_action(AudioGenAction::Start(job)))
     }
 
-    fn check_generation_ready(&mut self) -> Result<(), ()> {
+    fn check_generation_ready_for(&mut self, job: &Job) -> Result<(), ()> {
         if self.loaded_model.is_none() {
             self.book.message = Some("Load an Audio model first".into());
             return Err(());
         }
         if self.book.session.is_none() {
             self.book.message = Some("Open a book first".into());
+            return Err(());
+        }
+        let loaded_engine = self.narrators.loaded_engine.as_deref();
+        let assigned: HashSet<&str> = self
+            .narrators
+            .narrators
+            .iter()
+            .filter(|narrator| Some(narrator.engine.as_str()) == loaded_engine)
+            .map(|narrator| narrator.name.as_str())
+            .collect();
+        let default_available = !self.narrators.presets.is_empty();
+        let target_rows: Vec<_> = match job {
+            Job::GenerateAll => self
+                .book
+                .rows
+                .iter()
+                .filter(|row| row.status != LineStatus::Done)
+                .collect(),
+            Job::GenerateSelected(ids) => self
+                .book
+                .rows
+                .iter()
+                .filter(|row| ids.contains(&row.line_id) && row.status != LineStatus::Done)
+                .collect(),
+            Job::Regen(id) => self
+                .book
+                .rows
+                .iter()
+                .filter(|row| row.line_id == *id)
+                .collect(),
+            Job::RegenerateAll => self.book.rows.iter().collect(),
+            Job::LiveStream { from } => self
+                .book
+                .rows
+                .iter()
+                .position(|row| row.line_id == *from)
+                .map_or_else(Vec::new, |start| {
+                    self.book.rows.iter().skip(start).collect()
+                }),
+        };
+        if let Some(line_id) = target_rows
+            .into_iter()
+            .find(|row| {
+                !row.text.trim().is_empty()
+                    && match row.narrator.as_deref() {
+                        Some(name) => !assigned.contains(name),
+                        None => !default_available,
+                    }
+            })
+            .map(|row| row.line_id.clone())
+        {
+            self.book.message = Some(if assigned.is_empty() && !default_available {
+                if self.narrators.loaded_engine.as_deref() == Some("qwen3-tts-clone") {
+                    "Qwen3-TTS Base has no built-in voice. Add a narrator from a reference WAV clip in Tools > Manage Narrators before generating.".into()
+                } else {
+                    "No narrator is available. Add one in Tools > Manage Narrators or choose a model with built-in voices.".into()
+                }
+            } else {
+                format!("Choose an available narrator for line {line_id} before generating.")
+            });
             return Err(());
         }
         Ok(())
@@ -225,6 +304,7 @@ impl AudioState {
         self.generation.progress_total = 0;
         self.generation.current_line = None;
         self.generation.generating_line = None;
+        self.generation.line_error = None;
         self.generation.live_streaming = false;
         self.book.message = None;
     }
@@ -268,9 +348,7 @@ impl GuiState {
                 self.audio.generation.generating_line = Some(id.clone());
                 self.audio.generation.current_line = Some(id);
             }
-            WorkerEvent::LineDone { id, .. }
-            | WorkerEvent::LineFailed { id, .. }
-            | WorkerEvent::LineSkipped(id) => {
+            WorkerEvent::LineDone { id, .. } | WorkerEvent::LineSkipped(id) => {
                 if self.audio.generation.generating_line.as_deref() == Some(id.as_str()) {
                     self.audio.generation.generating_line = None;
                 }
@@ -289,9 +367,23 @@ impl GuiState {
                     self.audio.generation.generating_line = None;
                 }
                 if let GenState::Complete { failed } = &phase {
-                    self.audio.book.message = Some(worker::complete_message(failed));
+                    let summary = worker::complete_message(failed);
+                    self.audio.book.message = Some(match self.audio.generation.line_error.take() {
+                        Some(error) => format!("{summary}. {error}"),
+                        None => summary,
+                    });
                 }
                 self.audio.generation.apply_worker_state(phase);
+            }
+            WorkerEvent::LineFailed { id, error } => {
+                tracing::error!(line = %id, action = "audio generation", "desktop app: {error}");
+                if self.audio.generation.line_error.is_none() {
+                    self.audio.generation.line_error = Some(format!("Line {id}: {error}"));
+                }
+                if self.audio.generation.generating_line.as_deref() == Some(id.as_str()) {
+                    self.audio.generation.generating_line = None;
+                }
+                self.audio.book.refresh_worker_line(&id);
             }
             WorkerEvent::Error(error) => {
                 tracing::error!(action = "audio generation", "desktop app: {error}");

@@ -203,7 +203,7 @@ fn listed() -> Vec<Case> {
         c("open_cli", X, Del, r#"{"model":"{model}"}"#).control().open_world()
             .needs(&[Desktop]).expect(&["CLI opened"])
             .not_real("opens a full-access terminal window for a person to type in"),
-        // (b) Saved chats, presets, prompts, API keys
+        // (b) Saved chats, prompts, API keys
         c("list_saved_chats", C, Read, "{}").expect(&["["]),
         c("get_saved_chat", C, Read, r#"{"id":"{chat_id}"}"#).expect(&["messages"]),
         c("create_saved_chat", C, Adds, r#"{"title":"Eval"}"#).expect(&["id"]),
@@ -222,10 +222,7 @@ fn listed() -> Vec<Case> {
             .expect(&["saved"]),
         c("remove_saved_chat_turn", C, Del, r#"{"id":"{chat_id}","index":0}"#)
             .expect(&["removed"]),
-        c("list_chat_presets", C, Read, "{}").expect(&["presets", "precise"]),
-        c("save_sampler_preset", C, Del, r#"{"preset":{"name":"eval","temperature":0.4}}"#)
-            .expect(&["eval"]),
-        c("delete_sampler_preset", C, Del, r#"{"name":"eval"}"#).expect(&["eval"]),
+        c("list_system_prompts", C, Read, "{}").expect(&["system_prompts", "assistant"]),
         c("save_system_prompt", C, Del, r#"{"name":"eval","prompt":"Be brief."}"#)
             .expect(&["eval"]),
         c("delete_system_prompt", C, Del, r#"{"name":"eval"}"#).expect(&["eval"]),

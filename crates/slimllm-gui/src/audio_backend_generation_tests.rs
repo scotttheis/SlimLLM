@@ -80,6 +80,10 @@ async fn generation_takes_engine_from_shared_and_busy_release_is_refused() {
     assert_eq!(state.audio.generation.export_format, ExportFormat::M4b);
     assert_eq!(backend.gen_backend.configured_ffmpeg(), "test-ffmpeg");
     state.audio.loaded_model = Some("fake".into());
+    state
+        .audio
+        .narrators
+        .set_engine(Some("fake".into()), vec!["alice".into()]);
     state.audio.book.install_session(
         slimllm_audio::session::Session::from_text(
             "Ownership",

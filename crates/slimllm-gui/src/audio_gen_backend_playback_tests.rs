@@ -22,7 +22,7 @@ fn session() -> Session {
         "Playback Book",
         "First line. Second line. Third line.",
         BookSettings::default(),
-        Some("alice".into()),
+        None,
     )
     .expect("sample session")
 }
@@ -41,6 +41,10 @@ fn state(session: Session) -> GuiState {
     state.audio.enabled = true;
     state.select_tool(Tool::Audio);
     state.audio.book.install_session(session);
+    state
+        .audio
+        .narrators
+        .set_engine(Some("fake".into()), vec!["alice".into()]);
     state
 }
 
@@ -186,7 +190,7 @@ fn a_new_live_stream_does_not_play_lines_left_from_the_stopped_one() {
         "Live Book",
         "One. Two. Three. Four. Five. Six.",
         BookSettings::default(),
-        Some("alice".into()),
+        None,
     )
     .expect("sample session");
     let mut state = state(book);

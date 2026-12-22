@@ -30,10 +30,7 @@ pub struct ChatArgs {
     /// Model id (default: [client] model, then the loaded model, then the first listed).
     #[arg(long)]
     pub model: Option<String>,
-    /// Sampler preset name from chat_presets.json (see the TUI's Ctrl-P screen).
-    #[arg(long)]
-    pub preset: Option<String>,
-    /// System prompt name from chat_presets.json.
+    /// System prompt name from chat_presets.json (see the TUI's Ctrl-P screen).
     #[arg(long)]
     pub system: Option<String>,
     /// Let the model use tools from the [[mcp]] servers. Only tools listed in
@@ -74,18 +71,6 @@ pub async fn chat(ctx: &Ctx, args: ChatArgs) -> anyhow::Result<()> {
         messages.push(WireMessage::new("system", &system.prompt));
     }
     messages.push(WireMessage::new("user", prompt.trim_end()));
-    let params = match &args.preset {
-        None => serde_json::Map::new(),
-        Some(name) => presets
-            .preset(name)
-            .with_context(|| {
-                format!(
-                    "no preset named '{name}'; known: {}",
-                    names(presets.presets.iter().map(|p| &p.name))
-                )
-            })?
-            .params(),
-    };
 
     let overrides = ClientOverrides::from_env(args.client.url, args.client.key);
     let settings = resolve_client(&ctx.config, &ctx.paths, overrides)?;
@@ -97,7 +82,7 @@ pub async fn chat(ctx: &Ctx, args: ChatArgs) -> anyhow::Result<()> {
     let request = ChatRequest {
         model: Some(model),
         messages,
-        params,
+        params: serde_json::Map::new(),
     };
     if args.tools {
         let outcome = crate::mcp_client::chat_with_tools(ctx, &client, request, args.yes).await?;

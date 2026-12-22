@@ -3,7 +3,7 @@ use slimllm_core::panes::PaneTab;
 
 use super::{PaneWidths, right_pane};
 use crate::state::GuiState;
-use crate::theme::{LEFT_WIDTH, RIGHT_WIDTH};
+use crate::theme::{self, LEFT_WIDTH, RIGHT_WIDTH};
 use crate::tool::Tool;
 use crate::view::tests::{frame, pointer, sized, state};
 
@@ -15,6 +15,8 @@ fn all_dragged() -> PaneWidths {
         chat_side: Some(420.0),
         audio_side: Some(430.0),
         images_side: Some(440.0),
+        assistant_left: Some(500.0),
+        assistant_side: Some(450.0),
     }
 }
 
@@ -39,6 +41,7 @@ fn reset_clears_only_that_tabs_widths() {
         }
     );
     widths.reset(PaneTab::Audio);
+    widths.reset(PaneTab::Assistant);
     assert_eq!(widths, PaneWidths::default());
 }
 
@@ -156,7 +159,14 @@ fn a_right_pane_returns_after_a_narrow_frame() {
     let mut open = true;
 
     ctx.run_ui(sized(600.0, 500.0), |ui| {
-        right_pane(ui, "narrow-then-wide", &mut saved, &mut open, |_| {});
+        right_pane(
+            ui,
+            "narrow-then-wide",
+            theme::CENTER_MIN,
+            &mut saved,
+            &mut open,
+            |_| {},
+        );
     })
     .drop_without_applying_deltas();
     assert!(
@@ -165,7 +175,14 @@ fn a_right_pane_returns_after_a_narrow_frame() {
     );
 
     ctx.run_ui(sized(1300.0, 800.0), |ui| {
-        right_pane(ui, "narrow-then-wide", &mut saved, &mut open, |_| {});
+        right_pane(
+            ui,
+            "narrow-then-wide",
+            theme::CENTER_MIN,
+            &mut saved,
+            &mut open,
+            |_| {},
+        );
     })
     .drop_without_applying_deltas();
     assert!(

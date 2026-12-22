@@ -121,7 +121,7 @@ async fn default_tools_answer_like_the_cli() {
         "engine_status",
         "list_models",
         "list_saved_chats",
-        "list_chat_presets",
+        "list_system_prompts",
         "doctor",
         "internet_search",
         "list_api_keys",
@@ -144,8 +144,6 @@ async fn default_tools_answer_like_the_cli() {
         "continue_saved_chat",
         "edit_saved_chat_message",
         "remove_saved_chat_turn",
-        "save_sampler_preset",
-        "delete_sampler_preset",
         "save_system_prompt",
         "delete_system_prompt",
         "list_api_keys",
@@ -181,7 +179,7 @@ async fn default_tools_answer_like_the_cli() {
     assert_eq!(details["model"], "mock-model");
     assert!(details["usage"]["total_tokens"].is_number(), "{details}");
 
-    // A saved system prompt by name, a preset, and explicit sampler values.
+    // A saved system prompt by name, and explicit sampler values.
     let result = call(
         &setup,
         "chat",
@@ -192,21 +190,16 @@ async fn default_tools_answer_like_the_cli() {
     let result = call(
         &setup,
         "chat",
-        json!({"prompt": "PARAMS", "preset": "precise", "max_tokens": 9, "model": "mock-model-2"}),
+        json!({"prompt": "PARAMS", "temperature": 0.2, "max_tokens": 9, "model": "mock-model-2"}),
     )
     .await;
     let params: Value = serde_json::from_str(&text(&result)).unwrap();
-    assert_eq!(
-        params,
-        json!({"temperature": 0.2, "top_p": 0.9, "max_tokens": 9})
-    );
+    assert_eq!(params, json!({"temperature": 0.2, "max_tokens": 9}));
 
     // Mistakes are tool errors the model can read.
     let result = call(&setup, "chat", json!({"system": "x"})).await;
     assert_eq!(result.is_error, Some(true));
     assert!(text(&result).contains("`prompt` or `messages`"));
-    let result = call(&setup, "chat", json!({"prompt": "x", "preset": "nope"})).await;
-    assert!(text(&result).contains("no preset named 'nope'"));
 }
 
 #[tokio::test]

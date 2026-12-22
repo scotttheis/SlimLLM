@@ -46,9 +46,7 @@ Case table for all tools: `crates/slimllm-mcp/tests/eval/cases.rs`. Fixture: `te
 | `continue_saved_chat` | Chat | PASS | PASS | PASS | PASS | N/A [J] | NOT TESTED [P] |
 | `edit_saved_chat_message` | Chat | PASS | PASS | PASS | PASS | N/A [J] | NOT TESTED [P] |
 | `remove_saved_chat_turn` | Chat | PASS | PASS | PASS | PASS | N/A [J] | NOT TESTED [P] |
-| `list_chat_presets` | Chat | PASS | PASS | PASS | PASS | PASS | NOT TESTED [P] |
-| `save_sampler_preset` | Chat | PASS | PASS | PASS | PASS | PASS | NOT TESTED [P] |
-| `delete_sampler_preset` | Chat | PASS | PASS | PASS | PASS | N/A [J] | NOT TESTED [P] |
+| `list_system_prompts` (was `list_chat_presets`) | Chat | PASS | PASS | PASS | PASS | PASS | NOT TESTED [P] |
 | `save_system_prompt` | Chat | PASS | PASS | PASS | PASS | PASS | NOT TESTED [P] |
 | `delete_system_prompt` | Chat | PASS | PASS | PASS | PASS | N/A [J] | NOT TESTED [P] |
 | `list_profiles` | Engine | PASS | PASS | PASS | PASS | PASS | NOT TESTED [P] |

@@ -4,7 +4,7 @@
 use eframe::egui::{self, Button, RichText};
 use slimllm_core::models::{Availability, Entry};
 
-use crate::audio_side::{graphics_memory_badge, graphics_memory_line, row_text, size_text};
+use crate::model_list_rows::{graphics_memory_badge, graphics_memory_line, row_text, size_text};
 use crate::state::{Action, GuiState};
 use crate::theme;
 

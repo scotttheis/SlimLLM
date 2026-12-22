@@ -6,7 +6,7 @@ use slimllm_core::chat::{ChatRequest, StreamEvent, ToolCall, WireMessage};
 use slimllm_core::chats::{Chat, now};
 use slimllm_core::client::ClientSettings;
 use slimllm_core::engine::ModelEntry;
-use slimllm_core::presets::{Preset, PresetFile};
+use slimllm_core::presets::PresetFile;
 use slimllm_mcp::client::ServerView;
 use slimllm_mcp::toolloop::{Approval, ChatApprovals, LoopEvent, LoopOutcome, PendingCall};
 use tokio::sync::oneshot;
@@ -134,7 +134,7 @@ pub struct GuiState {
     pub dirty: bool,
     /// The saved chats side panel.
     pub chats: ChatsPanel,
-    /// Sampler presets and system prompts (`chat_presets.json`).
+    /// Personalities (`chat_presets.json`).
     pub presets: PresetFile,
     /// The answer being edited in place: its line index and the text so far.
     pub editing: Option<(usize, String)>,
@@ -147,8 +147,10 @@ pub struct GuiState {
     pub import_queue: Vec<Chat>,
     /// Result of the last import.
     pub import_message: Option<String>,
-    /// Open presets window.
+    /// Open personality editor.
     pub preset_window: Option<PresetWindow>,
+    /// The Assistant tab's character.
+    pub avatar: crate::avatar_pick::AvatarPick,
     /// The ribbon: open tab, Help window, folders it shows (task 8.12).
     pub ribbon: crate::ribbon::Ribbon,
     /// Side panels shown (View tab, task 8.12).
@@ -214,6 +216,7 @@ impl GuiState {
             import_queue: Vec::new(),
             import_message: None,
             preset_window: None,
+            avatar: Default::default(),
             ribbon: Default::default(),
             show_chats: true,
             show_side: true,
@@ -286,7 +289,7 @@ impl GuiState {
         let mut request = ChatRequest {
             model: self.settings.model.clone(),
             messages,
-            params: self.preset_params(),
+            params: serde_json::Map::new(),
         };
         if continue_last {
             request.prefill_answer();
@@ -298,10 +301,7 @@ impl GuiState {
             approvals: self.tools.approvals.clone(),
             continue_last,
             internet: self.internet,
-            assistant: self
-                .switches
-                .assistant
-                .then(|| self.switches.work_dir.clone()),
+            assistant: self.full_access().then(|| self.switches.work_dir.clone()),
             picture: self.picture_ready(),
         })
     }
@@ -311,16 +311,6 @@ impl GuiState {
         #[cfg(feature = "voice")]
         self.voice_stop_speaking();
         self.streaming.is_some().then_some(Action::Cancel)
-    }
-
-    /// Sampler settings of the chat's preset; none (server defaults) if it was deleted.
-    pub fn preset_params(&self) -> serde_json::Map<String, serde_json::Value> {
-        self.chat
-            .preset
-            .as_deref()
-            .and_then(|name| self.presets.preset(name))
-            .map(Preset::params)
-            .unwrap_or_default()
     }
 
     /// The conversation as the model sees it: the chat's system prompt, then user, answer

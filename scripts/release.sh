@@ -33,6 +33,11 @@ SOURCE_DIR=$(native .)
 BUILD_DIR=$(native "$TARGET_DIR")
 flags=$(printf '%s\037%s\037%s' "--remap-path-prefix=$CARGO_DIR=cargo" \
   "--remap-path-prefix=$SOURCE_DIR=slimllm" "--remap-path-prefix=$BUILD_DIR=target")
+if [ "$OS" = linux ]; then
+  # NVIDIA's CUDA files may sit in lib/ beside the program (scripts/start-slimllm.sh puts them
+  # there). The old-style rpath also covers the files those files need.
+  flags=$(printf '%s\037%s' "$flags" '-Clink-arg=-Wl,--disable-new-dtags,-rpath,$ORIGIN/lib')
+fi
 export CARGO_ENCODED_RUSTFLAGS="$flags"
 
 echo "== cargo build --release"
@@ -53,6 +58,7 @@ mkdir -p "$OUT"
 cp "${TARGET_DIR%/}/release/${EXE}" "$OUT/"
 # The double-click launcher: opens the window without a terminal.
 if [ "$OS" = windows ]; then cp "${TARGET_DIR%/}/release/slimllm-app.exe" "$OUT/"; fi
+if [ "$OS" = linux ]; then install -m 755 scripts/start-slimllm.sh "$OUT/"; fi
 cp config/slimllm.example.toml "$OUT/slimllm.example.toml"
 cp README.md "$OUT/README.md"
 cp docs/AUDIO.md "$OUT/AUDIO.md"
@@ -98,10 +104,13 @@ if [ "$OS" = windows ]; then
   cp "$crt" "$OUT/"
   echo "vcruntime140.dll is Microsoft's Visual C++ runtime, redistributed under the Visual Studio redistributable terms." \
     > "$OUT/THIRD_PARTY/vcruntime-NOTICE.txt"
-  # Ready-made narrator clips the user picked (the open-questions list Q1), each a .wav plus the
-  # .reference.txt that add_from_clip reads beside it. A clip narrator keeps the clip's path,
-  # so they stay in narrators/ beside the program. Voices/ is private and never committed:
-  # SLIMLLM_VOICES points at it when it is not ./Voices (e.g. from a worktree).
+fi
+
+# Ready-made narrator clips the user picked (the open-questions list Q1), each a .wav plus the
+# .reference.txt read beside it. The Audio tab copies them into the user's data and lists them
+# as narrators (slimllm_audio::builtin::seed_packaged_narrators). Voices/ is private and never
+# committed: SLIMLLM_VOICES points at it when it is not ./Voices. Only Windows insists on it.
+if [ "$OS" = windows ] || [ -n "${SLIMLLM_VOICES:-}" ]; then
   voices=${SLIMLLM_VOICES:-Voices}
   [ -d "$voices" ] || { echo "voice clips folder not found: $voices (set SLIMLLM_VOICES)" >&2; exit 1; }
   mkdir -p "$OUT/narrators"
@@ -141,8 +150,8 @@ SlimLLM ${VERSION} (${OS})
 Windows: unzip ${NAME}.zip anywhere you like (for example your Documents folder); it makes a
 folder named ${NAME} holding the program. Nothing else is installed with it: the chat engine
 and models download on first run, and the picture engine and picture model from the Images tab.
-The narrators folder holds ready-made voice clips: in the Audio tab add a clip narrator and
-pick one of them (keep the folder where it is; the narrator uses the clip from there).
+The narrators folder holds ready-made voice clips. The Audio tab adds them to its narrators by
+itself the first time it runs (they are for Qwen3-TTS Base).
 
 1. Windows: double-click slimllm-app.exe (or run "${EXE} gui" or "${EXE} setup"). On first run it downloads the chat engine
    (llama.cpp b12069 for NVIDIA cards, about 0.7 GB) and a starter chat model you pick.
@@ -189,6 +198,15 @@ https://crates.io/crates/option-ext/0.2.0. The desktop app bundles fonts (SIL Op
 License, Ubuntu Font Licence, MIT) and uses libloading (ISC); their licence texts are in
 THIRD_PARTY/.
 NOTE
+fi
+
+if [ "$OS" = linux ]; then
+  {
+    printf 'START HERE (Linux): run ./start-slimllm.sh in this folder. The first time, it offers to\n'
+    printf 'download the NVIDIA CUDA 12 files the program needs (about 600 MB). You need an NVIDIA\n'
+    printf 'graphics card and its driver.\n\n'
+    cat "$OUT/INSTALL.txt"
+  } > "$OUT/INSTALL.new" && mv "$OUT/INSTALL.new" "$OUT/INSTALL.txt"
 fi
 
 if [ "$OS" = windows ]; then

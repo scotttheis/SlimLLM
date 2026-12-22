@@ -2,6 +2,7 @@
 
 pub mod app_info;
 pub mod audio_config;
+pub mod avatars;
 pub mod chat;
 pub mod chat_tools;
 pub mod chats;

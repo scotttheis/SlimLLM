@@ -1,4 +1,4 @@
-//! Load mode, sampler preset and system prompt choices.
+//! Load mode and personality choices.
 
 use super::*;
 
@@ -39,37 +39,6 @@ pub(super) fn mode_buttons(ui: &mut egui::Ui, state: &mut GuiState, actions: &mu
             actions.extend(state.request_load_mode(LoadMode::Smart));
         }
     });
-}
-
-pub(super) fn preset_picker(ui: &mut egui::Ui, state: &mut GuiState) {
-    let current = state.chat.preset.clone();
-    let mut chosen: Option<Option<usize>> = None;
-    ComboBox::from_id_salt("preset-picker")
-        .width(ui.available_width())
-        .selected_text(current.as_deref().unwrap_or("(none)"))
-        .show_ui(ui, |ui| {
-            if ui.selectable_label(current.is_none(), "(none)").clicked() {
-                chosen = Some(None);
-            }
-            for (i, preset) in state.presets.presets.iter().enumerate() {
-                let selected = current.as_deref() == Some(preset.name.as_str());
-                if ui.selectable_label(selected, &preset.name).clicked() {
-                    chosen = Some(Some(i));
-                }
-            }
-        });
-    if let Some(index) = chosen {
-        state.use_preset(index);
-    }
-    let values = state.preset_values();
-    ui.label(theme::muted(
-        ui,
-        if values.is_empty() {
-            "Server defaults".to_owned()
-        } else {
-            values
-        },
-    ));
 }
 
 pub(super) fn prompt_picker(ui: &mut egui::Ui, state: &mut GuiState) {

@@ -12,13 +12,9 @@ use crate::model_rows::{heart_id, model_row};
 use crate::state::{Action, GuiState};
 use crate::theme;
 
-#[path = "model_list_rows.rs"]
-mod model_list_rows;
-#[cfg(test)]
-pub(super) use model_list_rows::FOLDER_ROW;
-pub(super) use model_list_rows::{
+pub(super) use crate::model_list_rows::{
     SUGGESTED_LABEL, download_sign, folder_row, graphics_memory_badge, graphics_memory_line,
-    more_id, more_is_open, more_section, row_text, section_label, size_text,
+    more_is_open, more_section, row_text, section_label, size_text,
 };
 
 #[path = "audio_side_gpu.rs"]

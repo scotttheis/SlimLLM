@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 use slimllm_core::panes::PaneTab;
 
 use crate::theme::{
-    self, AUDIO_LEFT_MAX, AUDIO_LEFT_MIN, RIGHT_MAX, RIGHT_MIN, SIDE_MAX, SIDE_MIN,
+    self, ASSISTANT_CHAT_MAX, AUDIO_LEFT_MAX, AUDIO_LEFT_MIN, CENTER_MIN, RIGHT_MAX, RIGHT_MIN,
+    SIDE_MAX, SIDE_MIN,
 };
 
 /// Widths (points, including the frame) of the side panes; `None` means the default.
@@ -19,6 +20,8 @@ pub struct PaneWidths {
     pub chat_side: Option<f32>,
     pub audio_side: Option<f32>,
     pub images_side: Option<f32>,
+    pub assistant_left: Option<f32>,
+    pub assistant_side: Option<f32>,
 }
 
 /// The egui ids of a tab's panes.
@@ -27,6 +30,7 @@ fn panel_names(tab: PaneTab) -> [&'static str; 2] {
         PaneTab::Chat | PaneTab::Voice => ["chats", "side"],
         PaneTab::Audio => ["audio-controls", "audio-side"],
         PaneTab::Images => ["images-list", "images-side"],
+        PaneTab::Assistant => ["assistant-left", "assistant-side"],
     }
 }
 
@@ -50,6 +54,8 @@ impl PaneWidths {
             chat_side: keep(self.chat_side, RIGHT_MIN, RIGHT_MAX),
             audio_side: keep(self.audio_side, RIGHT_MIN, RIGHT_MAX),
             images_side: keep(self.images_side, RIGHT_MIN, RIGHT_MAX),
+            assistant_left: keep(self.assistant_left, CENTER_MIN, ASSISTANT_CHAT_MAX),
+            assistant_side: keep(self.assistant_side, RIGHT_MIN, RIGHT_MAX),
         }
     }
 
@@ -63,6 +69,8 @@ impl PaneWidths {
                 "audio_side" => &mut self.audio_side,
                 "images_list" => &mut self.images_list,
                 "images_side" => &mut self.images_side,
+                "assistant_left" => &mut self.assistant_left,
+                "assistant_side" => &mut self.assistant_side,
                 _ => continue,
             };
             *slot = None;
@@ -99,27 +107,40 @@ pub fn remember_width(ui: &egui::Ui, slot: &mut Option<f32>, default: f32, width
     }
 }
 
+/// Whether the drag of this panel's edge ended just now. Ask right after the panel was drawn,
+/// with the `Ui` it was drawn in.
+pub fn edge_drag_ended(ui: &egui::Ui, name: &'static str) -> bool {
+    // egui's id for the panel's resize edge (`containers/panel.rs`).
+    let edge = ui
+        .scope_id()
+        .with_salt(egui::IdSalt::new(name))
+        .with("__resize");
+    ui.ctx()
+        .read_response(edge)
+        .is_some_and(|r| r.drag_stopped())
+}
+
+/// What the pane needs beside its contents: margins and the scroll bar. Opened with less, it
+/// was cut off on the left.
+const RIGHT_EDGES: f32 = 48.0;
+
 /// A right pane: opens at its saved width, can be hidden, and remembers a dragged width.
 /// Only a drag of its edge counts: these panes also widen by themselves to fit their contents,
-/// and that must not become the saved width.
+/// and that must not become the saved width. `center` is the room that stays beside it.
 pub fn right_pane(
     ui: &mut egui::Ui,
     name: &'static str,
+    center: f32,
     saved: &mut Option<f32>,
     open: &mut bool,
     contents: impl FnOnce(&mut egui::Ui),
 ) {
     let available = ui.available_width();
-    let show = *open && available >= theme::RIGHT_MIN + theme::CENTER_MIN;
+    let show = *open && available >= theme::RIGHT_MIN + RIGHT_EDGES + center;
     let (lo, hi) = (
         theme::RIGHT_MIN,
-        (available - theme::CENTER_MIN).clamp(theme::RIGHT_MIN, RIGHT_MAX),
+        (available - center).clamp(theme::RIGHT_MIN, RIGHT_MAX),
     );
-    // egui's id for this panel's resize edge (`containers/panel.rs`).
-    let edge = ui
-        .scope_id()
-        .with_salt(egui::IdSalt::new(name))
-        .with("__resize");
     let mut shown_now = show;
     let shown = egui::Panel::right(name)
         .default_size(PaneWidths::open_width(*saved, lo, hi, theme::RIGHT_WIDTH))
@@ -131,10 +152,7 @@ pub fn right_pane(
     }
     if let Some(shown) = shown
         && *open
-        && ui
-            .ctx()
-            .read_response(edge)
-            .is_some_and(|r| r.drag_stopped())
+        && edge_drag_ended(ui, name)
     {
         remember_width(ui, saved, theme::RIGHT_WIDTH, shown.response.rect.width());
     }

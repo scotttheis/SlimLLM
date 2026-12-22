@@ -53,8 +53,8 @@ const STATUS_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Runs the TUI until the user quits. The terminal is restored on every exit path; on a
 /// panic, ratatui's panic hook (installed by `try_init`) restores it before the message.
-/// Chats are saved as JSON files in the chats dir after every answer; presets and system
-/// prompts come from `chat_presets.json` in the data dir.
+/// Chats are saved as JSON files in the chats dir after every answer; system prompts
+/// come from `chat_presets.json` in the data dir.
 /// `[[mcp]]` servers in `mcp` start in the background; their tools are offered to the model.
 pub async fn run(settings: ClientSettings, paths: &AppPaths, mcp: McpOptions) -> Result<()> {
     if !std::io::stdout().is_terminal() || !std::io::stdin().is_terminal() {
@@ -77,7 +77,10 @@ pub async fn run(settings: ClientSettings, paths: &AppPaths, mcp: McpOptions) ->
     }
     match PresetFile::load(&presets_path) {
         Ok(presets) => app.presets = presets,
-        Err(error) => app.push(Role::Info, format!("{error}; using the built-in presets.")),
+        Err(error) => app.push(
+            Role::Info,
+            format!("{error}; using the built-in system prompts."),
+        ),
     }
     let mut terminal = ratatui::try_init().inspect_err(|_| ratatui::restore())?;
     // Mouse capture: drag to select, wheel to scroll, right click to paste.

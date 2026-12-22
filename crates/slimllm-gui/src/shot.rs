@@ -5,9 +5,9 @@
 //!
 //! - `SLIMLLM_GUI_SHOT_RIBBON=chat|view|help` opens that ribbon tab first;
 //! - `SLIMLLM_GUI_SHOT_CHAT=<chat id>` opens that saved chat first;
-//! - `SLIMLLM_GUI_SHOT_WINDOW=keys|about|presets` opens that window or section;
+//! - `SLIMLLM_GUI_SHOT_WINDOW=keys|about|personalities` opens that window or section;
 //! - `SLIMLLM_GUI_SHOT_INPUT=<text>` puts that text in the message box (spelling shots);
-//! - `SLIMLLM_GUI_SHOT_TOOL=audio|chat|images` selects that tool;
+//! - `SLIMLLM_GUI_SHOT_TOOL=audio|chat|images|assistant` selects that tool;
 //! - `SLIMLLM_GUI_SHOT_IMAGES_DEMO=true` fills Images with demo turns and pictures (temp folder);
 //! - `SLIMLLM_GUI_SHOT_IMAGES_MENU=true` opens Images' Tools menu;
 //! - `SLIMLLM_GUI_SHOT_IMAGES_LIST=menu|rename|delete|clear` shows that part of the list;
@@ -42,7 +42,7 @@ pub struct ShotPlan {
     pub ribbon: Option<RibbonTab>,
     pub chat: Option<String>,
     pub delay: Duration,
-    /// `SLIMLLM_GUI_SHOT_WINDOW=keys|about|presets` opens that window or section.
+    /// `SLIMLLM_GUI_SHOT_WINDOW=keys|about|personalities` opens that window or section.
     pub window: Option<String>,
     /// `SLIMLLM_GUI_SHOT_INPUT=<text>` puts that text in the message box.
     pub input: Option<String>,
@@ -97,7 +97,7 @@ impl ShotPlan {
             .map_or(Duration::from_millis(2500), Duration::from_millis);
         let window = var("SLIMLLM_GUI_SHOT_WINDOW")
             .map(|w| w.trim().to_ascii_lowercase())
-            .filter(|w| matches!(w.as_str(), "keys" | "about" | "presets"));
+            .filter(|w| matches!(w.as_str(), "keys" | "about" | "personalities"));
         Some(Self {
             path: PathBuf::from(path),
             ribbon,
@@ -107,9 +107,11 @@ impl ShotPlan {
             input: var("SLIMLLM_GUI_SHOT_INPUT").filter(|text| !text.is_empty()),
             tool: var("SLIMLLM_GUI_SHOT_TOOL").and_then(|tool| {
                 match tool.trim().to_ascii_lowercase().as_str() {
+                    #[cfg(feature = "audio")]
                     "audio" => Some(Tool::Audio),
                     "chat" => Some(Tool::Chat),
                     "images" => Some(Tool::Images),
+                    "assistant" => Some(Tool::Assistant),
                     _ => None,
                 }
             }),
@@ -201,7 +203,7 @@ impl Shot {
             match self.plan.window.as_deref() {
                 Some("keys") => state.ribbon.help = Some(crate::ribbon::HelpPage::Keys),
                 Some("about") => state.ribbon.help = Some(crate::ribbon::HelpPage::About),
-                Some("presets") => state.preset_window = Some(Default::default()),
+                Some("personalities") => state.preset_window = Some(Default::default()),
                 _ => {}
             }
             if let Some(text) = &self.plan.input {

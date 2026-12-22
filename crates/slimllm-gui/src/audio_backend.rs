@@ -1,5 +1,6 @@
 //! Audio model and GPU lease work. All long-running operations use the app runtime.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
 use slimllm_audio::lease::{self as gpu, Clock, EngineHost, GpuProbe, TakenGpu};
@@ -58,6 +59,18 @@ pub struct AudioBackend {
     download_cancel: Option<slimllm_audio::Cancel>,
 }
 
+/// Where the download keeps its ready-made narrator clips: inside the app on a Mac, beside
+/// the program elsewhere.
+fn packaged_narrators_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let folder = exe.parent()?;
+    if cfg!(target_os = "macos") {
+        Some(folder.parent()?.join("Resources/narrators"))
+    } else {
+        Some(folder.join("narrators"))
+    }
+}
+
 impl AudioBackend {
     pub fn new(rt: Handle, tx: ReplySender, options: AudioOptions) -> Self {
         let books_dir = options.config.resolve_books_dir(options.paths.data_dir());
@@ -68,6 +81,13 @@ impl AudioBackend {
         };
         let mut store = store;
         let mut narrator_load_error = narrator_load_error;
+        if narrator_load_error.is_none()
+            && let Some(clips) = packaged_narrators_dir()
+            && let Err(error) =
+                slimllm_audio::builtin::seed_packaged_narrators(&data_dir, &clips, &mut store)
+        {
+            narrator_load_error = Some(error.to_string());
+        }
         if narrator_load_error.is_none() {
             // Each installed model's own voices become narrators, once.
             let installed = options.factory.installed(&options.config);

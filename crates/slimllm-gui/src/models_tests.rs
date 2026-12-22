@@ -290,16 +290,13 @@ async fn a_load_that_cannot_reach_the_engine_says_so() {
 }
 
 #[test]
-fn the_bar_shows_preset_values_and_a_prompt_preview() {
+fn the_bar_shows_a_personality_preview() {
     let mut state = GuiState::new(ClientSettings {
         base_url: "http://x".into(),
         api_key: None,
         model: None,
     });
-    assert_eq!(state.preset_values(), "");
     assert_eq!(state.prompt_preview(), "No personality");
-    state.use_preset(Some(1));
-    assert!(state.preset_values().contains("temperature"));
     state.use_prompt(Some(0));
     assert!(!state.prompt_preview().is_empty() && state.prompt_preview() != "No personality");
 }

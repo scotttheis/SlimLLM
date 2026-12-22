@@ -37,7 +37,7 @@ const ENTRIES: [Entry; 11] = [
     ),
     entry("/model", "", "Choose the model"),
     entry("/chats", "", "Saved chats: resume, rename, delete"),
-    entry("/presets", "", "Sampler presets and system prompts"),
+    entry("/prompts", "", "System prompts"),
     entry("/tools", "", "MCP servers and tools"),
     entry("/help", "", "Keys and commands"),
     entry("/exit", "", "Close"),
@@ -111,7 +111,7 @@ impl App {
                 self.chat_list = Some(Default::default());
                 return Action::Chats(ChatsAction::List);
             }
-            ("/presets", "") => self.preset_screen = Some(PresetScreen::default()),
+            ("/prompts", "") => self.preset_screen = Some(PresetScreen::default()),
             ("/tools", "") => {
                 self.tools.screen = Some(0);
                 return Action::FetchMcp;

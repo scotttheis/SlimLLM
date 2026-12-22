@@ -28,8 +28,7 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = theme::SP1;
         let start = ui.cursor().left();
-        #[cfg(feature = "audio")]
-        crate::audio_view::tool_selector(ui, state);
+        crate::tool_switch::tool_selector(ui, state);
         // Chat / View / Help start above the feed and the box; Chat / Audio stay over the
         // left pane.
         ui.add_space((indent - (ui.cursor().left() - start)).max(theme::SP4));
@@ -87,7 +86,8 @@ fn view_menu(ui: &mut egui::Ui, state: &mut GuiState) {
     } else {
         "Show chat history"
     };
-    if item(ui, chats, None) {
+    // The Assistant tab has the conversation where Chat has its history.
+    if state.tool != crate::state::Tool::Assistant && item(ui, chats, None) {
         state.show_chats = !state.show_chats;
     }
     let side = if state.show_side {

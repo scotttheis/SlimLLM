@@ -3,7 +3,7 @@
 //!
 //! ```json
 //! {"format_version": 1, "id": "20261109-211500-a1b2c3", "title": "Rust help",
-//!  "model": "chimera", "system_prompt": null, "preset": null,
+//!  "model": "chimera", "system_prompt": null,
 //!  "created": "2026-11-09T21:15:00Z", "updated": "2026-11-09T21:16:02Z",
 //!  "messages": [
 //!    {"role": "user", "content": "hi", "time": "2026-11-09T21:15:00Z"},
@@ -39,8 +39,6 @@ pub struct Chat {
     pub title: String,
     pub model: Option<String>,
     pub system_prompt: Option<String>,
-    /// Name of the sampler preset (task 5.6).
-    pub preset: Option<String>,
     /// RFC 3339 UTC times.
     pub created: String,
     pub updated: String,
@@ -94,7 +92,6 @@ impl Chat {
             title: NEW_CHAT_TITLE.into(),
             model: None,
             system_prompt: None,
-            preset: None,
             updated: created.clone(),
             created,
             messages: Vec::new(),

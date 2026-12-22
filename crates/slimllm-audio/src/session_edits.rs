@@ -1,6 +1,7 @@
 //! Changes to the book's text and narrators, and what they make stale.
 
 use super::*;
+use std::collections::HashSet;
 
 impl Session {
     /// Change a line's text; completed audio becomes stale only when the text changed.
@@ -38,13 +39,34 @@ impl Session {
 
     /// Assign or clear a narrator; completed audio becomes stale when it changed.
     pub fn set_line_narrator(&mut self, line_id: &str, narrator: Option<String>) -> Result<()> {
-        let line = self.find_line_mut(line_id)?;
-        if line.narrator == narrator {
-            return Ok(());
+        self.set_line_narrators(HashSet::from([line_id]), narrator)
+    }
+
+    /// Assign the same narrator to multiple lines and persist the book once.
+    pub fn set_line_narrators(
+        &mut self,
+        mut line_ids: HashSet<&str>,
+        narrator: Option<String>,
+    ) -> Result<()> {
+        let mut updated = self.book.clone();
+        let mut changed = false;
+        for line in &mut updated.lines {
+            if line_ids.remove(line.id.as_str()) && line.narrator != narrator {
+                line.narrator.clone_from(&narrator);
+                mark_stale(line);
+                changed = true;
+            }
         }
-        line.narrator = narrator;
-        mark_stale(line);
-        self.persist_manifest()
+        if let Some(line_id) = line_ids.into_iter().next() {
+            return Err(session_error(
+                self.working_folder.path(),
+                format!("unknown line id {line_id:?}"),
+            ));
+        }
+        if changed {
+            self.replace_book(updated)?;
+        }
+        Ok(())
     }
 
     /// Clear narrators, restoring the narrator used for generated audio where recorded.

@@ -38,6 +38,9 @@ fn load_blocked(state: &GuiState) -> Option<&'static str> {
     if installing(state) {
         return Some("Wait until the current download is done.");
     }
+    if let Some(reason) = state.image_gpu_blocked() {
+        return Some(reason);
+    }
     match state.image.load_blocked() {
         Some("Install what is missing first.") if can_start_install(state) => None,
         other => other,
@@ -220,7 +223,7 @@ fn advance_image_load(state: &mut GuiState) -> Option<Action> {
         state.image.load_after_install = None;
         return None;
     }
-    if state.setup.running {
+    if state.setup.running || state.image_gpu_blocked().is_some() {
         return None;
     }
     if missing.is_empty() && state.image.load_blocked().is_none() {

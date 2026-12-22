@@ -21,12 +21,12 @@ pub struct SetChatToolsParams {
     pub agents_file: Option<String>,
     /// true forgets the chosen file.
     pub forget_agents_file: Option<bool>,
-    /// New name of the Assistant button; empty text restores "Assistant".
+    /// New name of the Assistant (its tab and button); empty text restores "Assistant".
     pub assistant_name: Option<String>,
     /// Switch `.MD` on or off in the open desktop window.
     pub md: Option<bool>,
-    /// Switch the Assistant button (full access to this computer) on or off in the open
-    /// desktop window.
+    /// Switch the Assistant button (full access to this computer, only for messages sent
+    /// from the Assistant tab) on or off in the open desktop window. On also opens that tab.
     pub assistant: Option<bool>,
 }
 
@@ -65,7 +65,7 @@ impl SlimServer {
     }
 
     #[tool(
-        description = "Change the desktop chat's .MD and Assistant buttons: choose or forget the agents file, rename the Assistant button, or switch either button on or off in the open window. Assistant gives the local model FULL ACCESS to this computer (files and commands, without asking): get the user's approval first. Buttons are never saved as on; with no window open, switching does nothing.",
+        description = "Change the desktop chat's .MD and Assistant buttons: choose or forget the agents file, rename the Assistant button, or switch either button on or off in the open window. Assistant opens the Assistant tab and gives the local model FULL ACCESS to this computer (files and commands, without asking) for messages sent from that tab: get the user's approval first. Buttons are never saved as on; with no window open, switching does nothing.",
         annotations(
             title = "Set chat tools",
             read_only_hint = false,
