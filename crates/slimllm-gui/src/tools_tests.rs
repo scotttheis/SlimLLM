@@ -12,7 +12,7 @@ use tokio::runtime::Handle;
 use crate::backend::Backend;
 use crate::backend::tests::{ask, memory_store, until};
 use crate::backend_mcp::McpSetup;
-use crate::state::{Action, GuiState, Role};
+use crate::state::{GuiState, Role};
 
 pub(crate) fn entry(name: &str, args: &[&str]) -> McpServerEntry {
     McpServerEntry {
@@ -52,6 +52,8 @@ pub(crate) async fn setup(
     };
     let mut backend = Backend::new(Handle::current(), &settings, Arc::new(|| {}), store).unwrap();
     let mut state = GuiState::new(settings);
+    // Apps are offered only while the Assistant is lit.
+    state.switches.assistant = true;
     let tmp = tempfile::tempdir().unwrap();
     let mcp = McpSetup {
         entries,
@@ -94,20 +96,14 @@ fn tool_lines(state: &GuiState) -> Vec<&crate::state::ToolBlock> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_approved_call_runs_and_the_answer_uses_it() {
+async fn the_assistant_uses_an_app_without_asking() {
     let (mut state, mut backend, _tmp) = setup(vec![entry("mock", &[])], memory_store()).await;
-    assert!(
-        state.status_text().contains("MCP 1 ok"),
-        "{}",
-        state.status_text()
-    );
     ask(
         &mut state,
         &mut backend,
         r#"CALL mock__echo {"text":"hi there"}"#,
     );
-    let asked = answer_all(&mut state, &mut backend, &[Approval::Once]).await;
-    assert_eq!(asked, 1);
+    assert_eq!(answer_all(&mut state, &mut backend, &[]).await, 0);
     let blocks = tool_lines(&state);
     assert_eq!(blocks.len(), 1);
     assert_eq!(blocks[0].name, "mock__echo");
@@ -120,70 +116,16 @@ async fn an_approved_call_runs_and_the_answer_uses_it() {
     let history = state.history();
     let call_id = &history[1].tool_calls[0].id;
     assert_eq!(history[2].tool_call_id.as_ref(), Some(call_id));
-
-    // "Once" asks again next time.
-    ask(
-        &mut state,
-        &mut backend,
-        r#"CALL mock__echo {"text":"again"}"#,
-    );
-    assert_eq!(
-        answer_all(&mut state, &mut backend, &[Approval::Once]).await,
-        1
-    );
     backend.shutdown_mcp_async().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn deny_always_and_switched_off_tools() {
+async fn without_the_assistant_no_app_runs() {
     let (mut state, mut backend, _tmp) = setup(vec![entry("mock", &[])], memory_store()).await;
+    state.switches.assistant = false;
     ask(&mut state, &mut backend, r#"CALL mock__echo {"text":"no"}"#);
-    answer_all(&mut state, &mut backend, &[Approval::Deny]).await;
-    let blocks = tool_lines(&state);
-    assert!(
-        blocks[0].is_error,
-        "a denied call is an error result for the model"
-    );
-    assert!(
-        state
-            .lines
-            .last()
-            .unwrap()
-            .text
-            .starts_with("Tool result: ")
-    );
-
-    // The chat stays usable; "always" stops the questions for this chat.
-    ask(&mut state, &mut backend, r#"CALL mock__echo {"text":"a"}"#);
-    assert_eq!(
-        answer_all(&mut state, &mut backend, &[Approval::AlwaysThisChat]).await,
-        1
-    );
-    ask(&mut state, &mut backend, r#"CALL mock__echo {"text":"b"}"#);
-    assert_eq!(
-        answer_all(&mut state, &mut backend, &[]).await,
-        0,
-        "not asked again"
-    );
-    assert!(!tool_lines(&state).last().unwrap().is_error);
-
-    // A tool switched off for the chat is refused even if the model names it.
-    state.tools.toggle("mock__echo");
-    assert!(state.status_text().contains("tools"));
-    ask(&mut state, &mut backend, r#"CALL mock__echo {"text":"c"}"#);
-    assert_eq!(answer_all(&mut state, &mut backend, &[]).await, 0);
-    let last = tool_lines(&state).into_iter().last().unwrap().clone();
-    assert!(last.is_error, "{last:?}");
-
-    // A new chat forgets "always" and the switches.
-    let new = state.new_chat().unwrap();
-    backend.perform(&mut state, new);
-    assert!(state.tools.disabled.is_empty());
-    ask(&mut state, &mut backend, r#"CALL mock__echo {"text":"d"}"#);
-    assert_eq!(
-        answer_all(&mut state, &mut backend, &[Approval::Once]).await,
-        1
-    );
+    answer_all(&mut state, &mut backend, &[]).await;
+    assert!(tool_lines(&state).is_empty());
     backend.shutdown_mcp_async().await;
 }
 
@@ -195,8 +137,6 @@ async fn progress_shows_in_the_running_block_and_stop_removes_the_turn() {
         &mut backend,
         r#"CALL mock__slow {"seconds":10}"#,
     );
-    until(&mut state, &mut backend, |s| s.tools.approval.is_some()).await;
-    state.answer_approval(Approval::Once);
     until(&mut state, &mut backend, |s| {
         tool_lines(s).first().is_some_and(|b| b.progress.is_some())
     })
@@ -213,18 +153,10 @@ async fn progress_shows_in_the_running_block_and_stop_removes_the_turn() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn stop_while_asking_denies_and_a_resumed_chat_replays_tool_turns() {
+async fn a_resumed_chat_replays_tool_turns() {
     let (mut state, mut backend, _tmp) = setup(vec![entry("mock", &[])], memory_store()).await;
-    ask(&mut state, &mut backend, r#"CALL mock__echo {"text":"x"}"#);
-    until(&mut state, &mut backend, |s| s.tools.approval.is_some()).await;
-    let stop = state.stop().unwrap();
-    backend.perform(&mut state, stop);
-    assert!(state.tools.approval.is_none());
-    assert_eq!(state.input, r#"CALL mock__echo {"text":"x"}"#);
-
-    // A finished tool turn is saved and replays with its results paired.
     ask(&mut state, &mut backend, r#"CALL mock__add {"a":2,"b":3}"#);
-    answer_all(&mut state, &mut backend, &[Approval::Once]).await;
+    answer_all(&mut state, &mut backend, &[]).await;
     let sent = state.history();
     backend.save(&mut state);
     let id = state.chat.id.clone();
@@ -241,16 +173,9 @@ async fn stop_while_asking_denies_and_a_resumed_chat_replays_tool_turns() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_server_that_fails_to_start_is_shown_and_the_chat_works() {
+async fn a_server_that_fails_to_start_does_not_stop_the_chat() {
     let entries = vec![entry("mock", &[]), entry("broken", &["--fail-start"])];
     let (mut state, mut backend, _tmp) = setup(entries, memory_store()).await;
-    assert!(
-        state.status_text().contains("1 failed"),
-        "{}",
-        state.status_text()
-    );
-    backend.perform(&mut state, Action::FetchMcp);
-    until(&mut state, &mut backend, |s| s.tools.servers.len() == 2).await;
     ask(&mut state, &mut backend, "hello");
     answer_all(&mut state, &mut backend, &[]).await;
     assert!(!state.lines.last().unwrap().text.is_empty());

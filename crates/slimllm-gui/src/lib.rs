@@ -4,7 +4,6 @@
 //! on the app's tokio runtime.
 
 mod app_icon;
-mod attach;
 #[cfg(feature = "audio")]
 pub mod audio_backend;
 #[cfg(feature = "audio")]
@@ -71,6 +70,7 @@ mod audio_words_view;
 mod backend;
 mod backend_mcp;
 mod backend_setup;
+mod chat_switches;
 mod chats;
 mod context;
 mod edit_menu;
@@ -115,6 +115,7 @@ mod shot_images;
 mod shot_png;
 mod spell_ui;
 mod state;
+mod view_about;
 // Shared by Audio, Voice and Chat: a build without one of them leaves some items unused.
 #[cfg_attr(not(all(feature = "audio", feature = "voice")), allow(dead_code))]
 mod theme;
@@ -124,7 +125,6 @@ mod tools;
 mod update_ui;
 mod view;
 mod view_answer_actions;
-mod view_attach;
 mod view_chats;
 mod vram_watch;
 // Shared by Audio, Voice and Chat: a build without one of them leaves some items unused.
@@ -141,6 +141,7 @@ mod view_requests;
 mod view_ribbon;
 mod view_setup;
 mod view_side;
+mod view_switches;
 mod view_tools;
 #[cfg(feature = "voice")]
 mod view_voice;
@@ -157,6 +158,7 @@ mod view_widgets;
 pub mod voice_backend;
 #[cfg(feature = "voice")]
 pub mod voice_state;
+mod window_link;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -182,8 +184,6 @@ pub struct GuiOptions {
     pub entries: Vec<McpServerEntry>,
     pub logs_dir: PathBuf,
     pub max_tool_rounds: usize,
-    /// Largest resource that may be attached, in KiB.
-    pub max_resource_kib: u64,
     /// Saves a new models folder and restarts the engine so it uses it; returns a short
     /// message. `None` hides the "Models folder..." button (the engine is not ours).
     pub change_models_folder: Option<ModelsFolderHook>,
@@ -200,6 +200,8 @@ pub struct GuiOptions {
     /// Opens the full-access terminal chat with the chosen model. `None` hides the "CLI"
     /// button.
     pub open_cli: Option<OpenCliHook>,
+    /// The folder the Assistant button starts in (`[client] work_dir`).
+    pub work_dir: PathBuf,
     /// The models folder now in use, where the folder dialog starts.
     pub models_folder: Option<PathBuf>,
     /// Reads the config for first-run setup (task 18.1): the panel that downloads the engine
@@ -234,9 +236,11 @@ pub type LoadModeHook = Arc<dyn Fn(LoadMode) -> std::result::Result<String, Stri
 /// See [`GuiOptions::start_engine`]. Blocking: it runs on a worker thread.
 pub type StartEngineHook = Arc<dyn Fn() -> std::result::Result<(), String> + Send + Sync>;
 
-/// See [`GuiOptions::open_cli`]; the argument is the chosen model.
-pub type OpenCliHook =
-    Arc<dyn Fn(Option<String>) -> std::result::Result<String, String> + Send + Sync>;
+/// See [`GuiOptions::open_cli`]; the arguments are the chosen model and, when .MD is lit,
+/// the agents file.
+pub type OpenCliHook = Arc<
+    dyn Fn(Option<String>, Option<PathBuf>) -> std::result::Result<String, String> + Send + Sync,
+>;
 
 /// Services the GUI needs to load Audio models and coordinate GPU ownership.
 #[cfg(feature = "audio")]

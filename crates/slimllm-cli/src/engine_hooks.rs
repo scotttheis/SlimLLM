@@ -89,7 +89,12 @@ pub(crate) fn models_folder_hook(config_path: Option<PathBuf>) -> slimllm_gui::M
     std::sync::Arc::new(move |folder| {
         let run = || -> anyhow::Result<String> {
             let config = Config::load(config_path.as_deref()).context("cannot load the config")?;
-            AppPaths::resolve(&config)?.save_models_folder(&folder)?;
+            // Loading a new model also comes through here with the folder in use: only a
+            // different folder is a choice worth remembering.
+            let current = AppPaths::resolve(&config)?;
+            if current.models_dir() != folder {
+                current.save_models_folder(&folder)?;
+            }
             // Resolve again so the new folder is used.
             let paths = AppPaths::resolve(&config)?;
             let exe = std::env::current_exe().context("cannot find the slimllm executable")?;

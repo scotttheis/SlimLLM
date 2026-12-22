@@ -103,11 +103,18 @@ async fn part_e_extras_answer_correctly() {
         let reply = call(&server, case.tool, args).await;
         let text = reply.text();
         let short: String = text.chars().take(300).collect();
-        if case.tool == "open_cli" {
-            if !(reply.failed() && text.contains("does not exist")) {
-                problems.push(format!(
-                    "open_cli: expected the missing-folder error: {short}"
-                ));
+        // These would open a window, a browser or act in the desktop app: here each is
+        // refused, and says why.
+        let refusal = match case.tool {
+            "open_cli" => Some("does not exist"),
+            "open_link" => Some("No web page"),
+            "set_install_folder" => Some("full path"),
+            "answer_popup" | "stop_window" => Some("No SlimLLM window"),
+            _ => None,
+        };
+        if let Some(refusal) = refusal {
+            if !(reply.failed() && text.contains(refusal)) {
+                problems.push(format!("{}: expected {refusal:?}: {short}", case.tool));
             }
             continue;
         }

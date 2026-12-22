@@ -1,7 +1,8 @@
 //! Full-access tools (`slimllm tui --full-access`, the app's CLI button): the model reads,
 //! writes and edits any file and runs any command as the user, without asking. That is the
-//! user's decision (the project plan Rule 16 and Section 8, 2026-11-27). They are offered only in
-//! that mode; no other chat or MCP host gets them.
+//! user's decision (the project plan Rule 16 and Section 8, 2026-11-27). The desktop chat's Assistant
+//! button gives the same tools while it is lit (user decision 2026-12-19). No other chat, MCP
+//! host or remote caller gets them.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -21,6 +22,26 @@ const LIST: &str = "computer__list_dir";
 const MAX_RESULT: usize = 12_000;
 const DEFAULT_TIMEOUT_SECS: u64 = 120;
 const MAX_TIMEOUT_SECS: u64 = 3600;
+
+/// What the model is told while the desktop app's Assistant button is lit.
+#[must_use]
+pub fn assistant_instructions(dir: &Path) -> String {
+    format!(
+        "You are a local AI assistant working directly on the user's computer ({}). You have \
+         full access through the computer__ tools: read, write and edit files, list folders \
+         and run commands. They run immediately, without confirmation. Your working folder is \
+         {}. Do the work with the tools instead of describing it, and report what happened \
+         truthfully. The computer__ tools work with anything on this computer, including \
+         opening any program (Notepad, for example). The apps__ tools cover only the few apps \
+         they name, so never look there for anything else. If a program has to be open, open it yourself (on Windows, Start-Process \
+         with its path) instead of asking the user to. That includes an app tool that answers \
+         that its desktop window is unavailable: that window program is usually in the same \
+         folder as the app's connector under %LOCALAPPDATA%\\Programs. Then try the tool \
+         again.",
+        std::env::consts::OS,
+        dir.display()
+    )
+}
 
 /// The tools, with the folder that relative paths and commands start in.
 #[derive(Clone, Debug)]
@@ -48,7 +69,10 @@ impl ComputerTools {
         [
             tool(
                 RUN,
-                format!("Run a {shell} command in the starting folder and return its output."),
+                format!(
+                    "Run a {shell} command in the starting folder and return its output. This \
+                     also opens programs on the user's screen."
+                ),
                 json!({"command": text, "timeout_secs": number}),
                 &["command"],
             ),

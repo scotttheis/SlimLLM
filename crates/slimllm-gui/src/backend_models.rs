@@ -257,13 +257,13 @@ impl Backend {
     }
 
     /// Opens the full-access terminal chat in its own window.
-    pub(super) fn open_cli(&mut self, model: Option<String>) {
+    pub(super) fn open_cli(&mut self, model: Option<String>, agents: Option<std::path::PathBuf>) {
         let tx = self.tx.clone();
         let Some(hook) = self.open_cli_hook.clone() else {
             return;
         };
         self.rt
-            .spawn_blocking(move || tx.send(0, Reply::CliOpened(hook(model))));
+            .spawn_blocking(move || tx.send(0, Reply::CliOpened(hook(model, agents))));
     }
 
     /// Loads or unloads a model, then reads the router's current list.

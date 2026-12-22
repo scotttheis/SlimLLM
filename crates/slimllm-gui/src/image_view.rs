@@ -29,11 +29,6 @@ pub(crate) fn folder_id() -> egui::Id {
     egui::Id::unique("image-folder")
 }
 
-/// Hides or shows the right bar, like View > Hide right bar in Chat and Audio.
-pub(crate) fn side_id() -> egui::Id {
-    egui::Id::unique("image-side-toggle")
-}
-
 /// The "Start from scratch" tick under the prompt box.
 pub(crate) fn fresh_id() -> egui::Id {
     egui::Id::unique("image-fresh")
@@ -78,30 +73,7 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
             ImageStatusState::Loading => (p.accent, "Loading the picture model"),
         };
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let side = if state.show_side {
-                "Hide right bar"
-            } else {
-                "Show right bar"
-            };
-            if button(ui, Button::new(side), side_id(), true).clicked() {
-                state.show_side = !state.show_side;
-            }
-            let picked = state.image.output.is_some();
-            let folder =
-                button(ui, Button::new("Folder"), folder_id(), true).on_hover_text(if picked {
-                    "Open the Output folder"
-                } else {
-                    "Pick a folder where your pictures are copied"
-                });
-            if folder.clicked() {
-                let action = if picked {
-                    ImageAction::OpenFolder
-                } else {
-                    ImageAction::PickOutput
-                };
-                actions.push(Action::Image(action));
-            }
-            let at = folder.rect;
+            let at = crate::view_widgets::side_toggle(ui, &mut state.show_side).rect;
             image_menu::status(ui, color, text, tabs_end, at.left(), at.center().y);
         });
     });

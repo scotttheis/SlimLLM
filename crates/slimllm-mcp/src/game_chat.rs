@@ -294,6 +294,7 @@ async fn run_with_tools(
         web: None,
         computer: None,
         picture: false,
+        disabled: None,
     };
     let mut approver = DenyApprover;
     let mut approvals = ChatApprovals::default();

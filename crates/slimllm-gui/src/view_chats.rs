@@ -1,6 +1,7 @@
 //! The saved chats panel on the left: title, "+ New chat", the chats grouped by day (Today,
 //! Yesterday, then one heading per date), one row per chat with a "..." menu (Open, Rename, Delete with
-//! confirmation), also on right-click, and the Export / Import card at the bottom.
+//! confirmation), also on right-click, then "Clear history" and the Export / Import card
+//! at the bottom.
 
 use eframe::egui::{self, Button, Label, Popup, RichText, ScrollArea, Sense, UiBuilder, vec2};
 use slimllm_core::chats::ChatSummary;
@@ -8,6 +9,7 @@ use slimllm_core::chats::ChatSummary;
 use crate::chats::ChatMenu;
 use crate::state::{Action, GuiState};
 use crate::theme::{self, Palette};
+use crate::view_dialog::{self, Kind};
 
 const ROW_HEIGHT: f32 = 34.0;
 /// Space between two rows.
@@ -30,6 +32,8 @@ pub fn chats_panel(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Ac
         .resizable(false)
         .show_separator_line(false)
         .show(ui, |ui| {
+            clear_button(ui, state);
+            ui.add_space(theme::SP2);
             theme::card_frame(ui)
                 .inner_margin(egui::Margin::same(theme::SP2 as i8))
                 .show(ui, |ui| {
@@ -37,6 +41,7 @@ pub fn chats_panel(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Ac
                     crate::view_export::export_area(ui, state, actions);
                 });
         });
+    clear_dialog(ui.ctx(), state, actions);
     title_row(ui, state);
     ui.add_space(theme::SP2);
     let new = theme::primary_button(ui, "+   New chat")
@@ -86,6 +91,51 @@ pub fn chats_panel(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Ac
                 ui.label(theme::muted(ui, problem.as_str()));
             }
         });
+}
+
+/// Id of the "Clear history" button, so tests can find it.
+pub(crate) fn clear_id() -> egui::Id {
+    egui::Id::unique("chat-clear-history")
+}
+
+fn clear_button(ui: &mut egui::Ui, state: &mut GuiState) {
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let blocked = state.chat_menu_blocked();
+            let enabled = blocked.is_none() && !state.chats.list.chats.is_empty();
+            let response = ui
+                .add_enabled(enabled, Button::new("Clear history"))
+                .on_disabled_hover_text(blocked.unwrap_or("Nothing to clear"));
+            ui.interact(response.rect, clear_id(), Sense::hover());
+            if response.clicked() {
+                state.chats.confirm_clear = true;
+            }
+        });
+    });
+}
+
+fn clear_dialog(ctx: &egui::Context, state: &mut GuiState, actions: &mut Vec<Action>) {
+    if !state.chats.confirm_clear {
+        return;
+    }
+    let body = match state.chats.list.chats.len() {
+        1 => "Clear 1 chat? It is deleted for good.".to_owned(),
+        count => format!("Clear all {count} chats? They are deleted for good."),
+    };
+    let modal = view_dialog::modal(ctx, egui::Id::unique("chat-clear-window")).show(ctx, |ui| {
+        ui.set_width(360.0);
+        view_dialog::heading(ui, "Are you sure?");
+        ui.label(body);
+        let buttons = view_dialog::buttons(ui, &[("Cancel", Kind::Plain), ("Clear", Kind::Danger)]);
+        (buttons[0].clicked(), buttons[1].clicked())
+    });
+    let (cancel, clear) = modal.inner;
+    if clear {
+        state.chats.confirm_clear = false;
+        actions.extend(state.clear_history());
+    } else if cancel || modal.should_close() {
+        state.chats.confirm_clear = false;
+    }
 }
 
 /// "Chats" and, on the right, how many there are.

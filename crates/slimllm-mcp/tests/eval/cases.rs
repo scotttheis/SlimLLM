@@ -288,6 +288,21 @@ fn listed() -> Vec<Case> {
         c("hf_disconnect", E, Del, "{}").idempotent().expect(&["deleted"]),
         c("favorite_model", C, Adds, r#"{"list":"chat","id":"eval-model"}"#).idempotent()
             .expect(&["eval-model"]),
+        c("chat_tools", C, Read, "{}").idempotent().expect(&["Agents file"]),
+        c("set_chat_tools", C, Del, r#"{"assistant_name":"Jarvis"}"#).control().idempotent()
+            .expect(&["Jarvis"]),
+        c("app_info", E, Read, "{}").idempotent().expect(&["MIT License"]),
+        c("open_link", X, Adds, r#"{"link":"model_page","model":"no-such-model"}"#).open_world()
+            .needs(&[Desktop]).expect(&["Opened"])
+            .not_real("opens a web page in the browser"),
+        c("window_voice", X, Del, "{}").expect(&["Saved choices"]),
+        c("window_popups", C, Read, "{}").idempotent().expect(&["No SlimLLM window"]),
+        c("answer_popup", X, Del, r#"{"id":1,"reply":"refuse"}"#)
+            .expect(&["answered"]).not_real("needs a pop-up from an outside app in an open window"),
+        c("stop_window", X, Del, r#"{"what":"answer"}"#).idempotent()
+            .expect(&["Stop"]).not_real("needs an open window"),
+        c("set_install_folder", X, Adds, r#"{"folder":"relative"}"#)
+            .expect(&["Saved"]).not_real("writes the user's own settings"),
         c("reset_pane_widths", C, Adds, r#"{"tab":"chat"}"#).idempotent()
             .expect(&["default widths"]),
         c("keep_loaded", C, Adds, "{}").idempotent().expect(&["Chat"]),

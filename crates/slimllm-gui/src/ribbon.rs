@@ -4,13 +4,14 @@
 
 use std::path::PathBuf;
 
+use crate::state::GuiState;
 #[cfg(feature = "audio")]
 use crate::state::Tool;
-use crate::state::{Action, GuiState};
+pub use slimllm_core::app_info::KEYS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RibbonTab {
-    Mcp,
+    Tools,
     View,
     Help,
 }
@@ -18,7 +19,7 @@ pub enum RibbonTab {
 impl RibbonTab {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Mcp => "MCP",
+            Self::Tools => "Tools",
             Self::View => "View",
             Self::Help => "Help",
         }
@@ -32,21 +33,6 @@ pub enum HelpPage {
     About,
 }
 
-/// Every key the window reacts to: (key, where, what). One table, shown by Help > Keyboard.
-pub const KEYS: &[(&str, &str, &str)] = &[
-    ("Enter / Ctrl+Enter", "input box", "send"),
-    ("Shift+Enter", "input box", "new line"),
-    ("Esc", "while answering", "stop the answer"),
-    ("Esc", "in a dialog", "Deny / Refuse / Cancel"),
-    ("Esc", "ribbon open, nothing else", "close the ribbon"),
-    (
-        "Tab, Shift+Tab",
-        "anywhere",
-        "move between buttons and fields",
-    ),
-    ("Enter, Space", "on a button", "press it"),
-];
-
 #[derive(Debug, Default)]
 pub struct Ribbon {
     /// The open tab; `None` shows only the tab row.
@@ -58,17 +44,15 @@ pub struct Ribbon {
     /// Shown by Help > About and Chat > details (set when the window starts).
     pub data_dir: Option<PathBuf>,
     pub chats_dir: Option<PathBuf>,
+    pub about: crate::view_about::AboutState,
+    /// An update feed is set, so About offers "Check for updates".
+    pub updates_on: bool,
 }
 
 impl GuiState {
-    /// The tabs to show: MCP only with `[[mcp]]` servers configured.
+    /// The tabs to show.
     pub fn ribbon_tabs(&self) -> Vec<RibbonTab> {
-        let mut tabs = Vec::new();
-        if self.tools.configured {
-            tabs.push(RibbonTab::Mcp);
-        }
-        tabs.extend([RibbonTab::View, RibbonTab::Help]);
-        tabs
+        vec![RibbonTab::Tools, RibbonTab::View, RibbonTab::Help]
     }
 
     /// A tab click: opens it, closes it if it was open, or switches to it.
@@ -90,7 +74,6 @@ impl GuiState {
         let busy = self.streaming.is_some()
             || self.tools.approval.is_some()
             || self.server_requests.active.is_some()
-            || self.pick.is_some()
             || self.editing.is_some()
             || self.ribbon.help.is_some()
             || {
@@ -108,12 +91,6 @@ impl GuiState {
         }
         self.ribbon.open = None;
         true
-    }
-
-    /// MCP > Servers and tools: the same as the old MCP button.
-    pub fn open_mcp_window(&mut self) -> Action {
-        self.tools.window = true;
-        Action::FetchMcp
     }
 
     /// Help > About: (label, value) rows.
@@ -140,13 +117,10 @@ mod tests {
         let mut state = state();
         assert_eq!(
             state.ribbon_tabs(),
-            [RibbonTab::View, RibbonTab::Help],
-            "no MCP tab without servers"
+            [RibbonTab::Tools, RibbonTab::View, RibbonTab::Help]
         );
-        state.tools.configured = true;
-        assert!(state.ribbon_tabs().contains(&RibbonTab::Mcp));
-        state.click_tab(RibbonTab::Mcp);
-        assert_eq!(state.ribbon.open, Some(RibbonTab::Mcp));
+        state.click_tab(RibbonTab::Tools);
+        assert_eq!(state.ribbon.open, Some(RibbonTab::Tools));
         state.click_tab(RibbonTab::View);
         assert_eq!(
             state.ribbon.open,

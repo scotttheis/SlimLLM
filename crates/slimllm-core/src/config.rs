@@ -168,7 +168,8 @@ pub struct EngineConfig {
     pub host: String,
     pub port: u16,
     pub allow_remote: bool,
-    /// Folder of GGUF files; `None` means `<data dir>/models`.
+    /// Folder of GGUF files; `None` means `<data dir>/models` if it holds models, else
+    /// `models` beside the program.
     pub models_dir: Option<PathBuf>,
     /// `--models-max`: models loaded at the same time (0 = unlimited).
     pub models_max: u32,

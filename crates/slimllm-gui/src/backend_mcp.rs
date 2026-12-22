@@ -1,22 +1,23 @@
 //! MCP work for the window (task 8.7): starting the `[[mcp]]` servers without blocking the
 //! window, forwarding their events, and answering through the tool loop.
 
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use rmcp::model::{ContentBlock, JsonObject, ResourceContents};
 use slimllm_core::chat::ChatClient;
 use slimllm_core::client::ClientSettings;
 use slimllm_core::mcp_config::McpServerEntry;
 use slimllm_mcp::client::{ClientHooks, McpEvent, McpManager, ServerRequest};
-use slimllm_mcp::toolloop::{Approval, Approver, PendingCall, ToolLoop};
+use slimllm_mcp::computer::ComputerTools;
+use slimllm_mcp::toolloop::{Approval, Approver, DEFAULT_MAX_TOOL_ROUNDS, PendingCall, ToolLoop};
 use slimllm_mcp::web::WebTools;
 use tokio::sync::{mpsc, oneshot};
 
-use crate::attach::Attachment;
 use crate::backend::{Backend, ReplySender};
-use crate::state::{GuiState, Outgoing, Reply, Role};
+use crate::state::{GuiState, Outgoing, Reply};
+
+/// Tool rounds per message while Assistant is lit.
+const ASSISTANT_TOOL_ROUNDS: usize = 100;
 
 /// What the window needs to run MCP tools (from the config, like the TUI's options).
 #[derive(Clone, Debug)]
@@ -54,7 +55,7 @@ impl Backend {
         };
         let tx = self.tx.clone();
         self.rt.spawn(async move {
-            let (manager, events) = McpManager::start(&entries, logs_dir, hooks).await;
+            let (manager, events) = McpManager::start_lazy(&entries, logs_dir, hooks).await;
             tx.send(0, Reply::Mcp(manager.servers().await));
             forward_events(manager.clone(), events, tx.clone());
             let _ = ready_tx.send(manager);
@@ -78,15 +79,6 @@ impl Backend {
     pub async fn wait_mcp(&mut self) {
         if let Some(mut ready) = self.mcp_ready.take() {
             self.manager = ready.recv().await;
-        }
-    }
-
-    pub(crate) fn fetch_mcp(&self) {
-        if let Some(manager) = &self.manager {
-            let (manager, tx) = (manager.clone(), self.tx.clone());
-            self.rt.spawn(async move {
-                tx.send(0, Reply::Mcp(manager.servers().await));
-            });
         }
     }
 
@@ -140,10 +132,15 @@ fn forward_events(
 struct ChannelApprover {
     id: u64,
     tx: ReplySender,
+    /// Assistant is lit: never ask.
+    allow_all: bool,
 }
 
 impl Approver for ChannelApprover {
     async fn approve(&mut self, call: &PendingCall) -> Approval {
+        if self.allow_all {
+            return Approval::Once;
+        }
         let (respond, answer) = oneshot::channel();
         if !self.tx.send(self.id, Reply::Approve(call.clone(), respond)) {
             return Approval::Deny;
@@ -188,25 +185,30 @@ pub(crate) async fn answer_with_tools(
                 .0
         }
     };
-    let enabled: HashSet<String> = manager
-        .tools()
-        .await
-        .into_iter()
-        .map(|(name, _)| name)
-        .filter(|name| !outgoing.disabled_tools.contains(name))
-        .collect();
+    let computer = outgoing.assistant.as_deref().map(ComputerTools::new);
+    // Real work takes many rounds, unless the person set their own limit.
+    let max_tool_rounds = if computer.is_some() && max_tool_rounds == DEFAULT_MAX_TOOL_ROUNDS {
+        ASSISTANT_TOOL_ROUNDS
+    } else {
+        max_tool_rounds
+    };
     let tool_loop = ToolLoop {
         window: None,
         client: &client,
         manager: &manager,
         max_tool_rounds,
-        enabled: Some(&enabled),
+        enabled: None,
         web: web.as_deref(),
-        computer: None,
+        computer: computer.as_ref(),
         picture: outgoing.picture,
+        disabled: None,
     };
     let mut approvals = outgoing.approvals;
-    let mut approver = ChannelApprover { id, tx: tx.clone() };
+    let mut approver = ChannelApprover {
+        id,
+        tx: tx.clone(),
+        allow_all: computer.is_some(),
+    };
     let events_tx = tx.clone();
     let mut events = move |event| {
         events_tx.send(id, Reply::Loop(event));
@@ -217,79 +219,5 @@ pub(crate) async fn answer_with_tools(
     {
         Ok(outcome) => send(Reply::LoopDone(outcome, approvals)),
         Err(error) => send(Reply::Failed(error.to_string())),
-    }
-}
-
-impl Backend {
-    /// Reads a resource for attaching. Binary contents are refused.
-    pub(crate) fn read_resource(&self, state: &mut GuiState, server: String, uri: String) {
-        let Some(manager) = self.manager.clone() else {
-            return state.push(Role::Info, "MCP servers are not ready yet.");
-        };
-        let tx = self.tx.clone();
-        self.rt.spawn(async move {
-            let result = async {
-                let read = manager
-                    .read_resource(&server, &uri)
-                    .await
-                    .map_err(|e| e.to_string())?;
-                let mut text = String::new();
-                for contents in read.contents {
-                    match contents {
-                        ResourceContents::TextResourceContents { text: part, .. } => {
-                            text.push_str(&part);
-                        }
-                        _ => return Err(format!("{uri} is binary; only text can be attached")),
-                    }
-                }
-                Ok(Attachment { server, uri, text })
-            }
-            .await;
-            tx.send(0, Reply::Resource(result));
-        });
-    }
-
-    /// Gets a prompt's messages (text only; other content becomes a short note).
-    pub(crate) fn get_prompt(
-        &self,
-        state: &mut GuiState,
-        server: String,
-        name: String,
-        arguments: Vec<(String, String)>,
-    ) {
-        let Some(manager) = self.manager.clone() else {
-            return state.push(Role::Info, "MCP servers are not ready yet.");
-        };
-        let tx = self.tx.clone();
-        self.rt.spawn(async move {
-            let result = async {
-                let given: JsonObject = arguments
-                    .into_iter()
-                    .filter(|(_, v)| !v.is_empty())
-                    .map(|(k, v)| (k, serde_json::Value::String(v)))
-                    .collect();
-                let prompt = manager
-                    .get_prompt(&server, &name, (!given.is_empty()).then_some(given))
-                    .await
-                    .map_err(|e| e.to_string())?;
-                Ok(prompt
-                    .messages
-                    .into_iter()
-                    .map(|m| {
-                        let role = match m.role {
-                            rmcp::model::Role::User => Role::User,
-                            rmcp::model::Role::Assistant => Role::Assistant,
-                        };
-                        let text = match m.content {
-                            ContentBlock::Text(text) => text.text,
-                            _ => "[non-text prompt content not shown]".to_owned(),
-                        };
-                        (role, text)
-                    })
-                    .collect())
-            }
-            .await;
-            tx.send(0, Reply::Prompt(result));
-        });
     }
 }

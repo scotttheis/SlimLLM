@@ -9,14 +9,15 @@ pub struct Outgoing {
     pub(crate) keep_model_selection: bool,
     pub id: u64,
     pub request: ChatRequest,
-    /// This chat's "always" approvals and switched-off tools, for the tool loop.
+    /// This chat's "always" approvals, for the tool loop.
     pub approvals: ChatApprovals,
-    pub disabled_tools: HashSet<String>,
     /// The last answer is sent as a prefix and the reply is appended to it (Resume). Runs
     /// without the tool loop, which would rewrite the turn.
     pub continue_last: bool,
     /// The internet tools are offered and run without asking.
     pub internet: bool,
+    /// Assistant is lit: files and commands without asking, starting in this folder.
+    pub assistant: Option<std::path::PathBuf>,
     /// Images is set up, so the picture tool is offered.
     pub picture: bool,
 }
@@ -41,6 +42,8 @@ pub enum Action {
     DrawThis(DrawThis),
     /// Fetch the model list from the router (`GET /models`).
     FetchModels,
+    /// About > Check for updates.
+    CheckForUpdates,
     /// Update and restart was pressed.
     InstallUpdate(slimllm_core::updates::Offer),
     /// Ask for a models folder (native dialog), save it and restart the engine.
@@ -57,7 +60,9 @@ pub enum Action {
     /// Model hub operations (`Reply::Hub`).
     Hub(crate::hub_state::HubAction),
     /// Open the full-access CLI with this model (`Reply::CliOpened`).
-    OpenCli(Option<String>),
+    OpenCli(Option<String>, Option<std::path::PathBuf>),
+    /// Ask which file .MD points to (`Reply::AgentsFile`).
+    PickAgentsFile,
     /// Ask the router to load or unload a model (`Reply::ModelOp`, then a fresh list).
     LoadModel(String),
     UnloadModel(String),
@@ -67,19 +72,6 @@ pub enum Action {
     ImportChats,
     /// Write `presets` to `chat_presets.json`.
     SavePresets,
-    /// Refresh the MCP server list (`Reply::Mcp`).
-    FetchMcp,
-    /// Read an MCP resource (`Reply::Resource`).
-    ReadResource {
-        server: String,
-        uri: String,
-    },
-    /// Get an MCP prompt with its arguments (`Reply::Prompt`).
-    GetPrompt {
-        server: String,
-        name: String,
-        arguments: Vec<(String, String)>,
-    },
     /// Have the model summarize the chat (`Reply::Compacted`).
     Compact {
         id: u64,
@@ -124,6 +116,8 @@ pub enum Reply {
     /// The summary Compact asked for.
     Compacted(std::result::Result<String, String>),
     CliOpened(std::result::Result<String, String>),
+    /// The file picked for .MD (`None`: cancelled).
+    AgentsFile(Option<std::path::PathBuf>),
     /// Chats read from the files the user picked, and a note for each file that failed
     /// (both empty when the dialog was cancelled).
     ImportPicked {
@@ -139,10 +133,6 @@ pub enum Reply {
     Approve(PendingCall, oneshot::Sender<Approval>),
     /// MCP server states (not tied to a request).
     Mcp(Vec<ServerView>),
-    /// A resource to attach, or why not (not tied to a request).
-    Resource(std::result::Result<Attachment, String>),
-    /// A prompt's messages (not tied to a request).
-    Prompt(std::result::Result<Vec<(Role, String)>, String>),
     /// Sampling or elicitation from an MCP server (not tied to a request).
     ServerRequest(slimllm_mcp::client::ServerRequest),
     /// Progress of the running tool call (not tied to a request).

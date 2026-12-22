@@ -31,6 +31,7 @@ pub fn voice_section(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<
             actions.extend(state.voice_switch(on));
         }
         crate::voice_transport::buttons(ui, state);
+        crate::view_switches::assistant_in_row(ui, state);
     });
     if let Some(shown) = state.voice.ui.clone() {
         running_controls(ui, state, &shown);

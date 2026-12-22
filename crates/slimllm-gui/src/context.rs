@@ -50,6 +50,7 @@ impl GuiState {
         }
         self.settings.model.hash(&mut hasher);
         self.chat.system_prompt.hash(&mut hasher);
+        (self.switches.md, self.switches.assistant).hash(&mut hasher);
         (self.model_status.as_deref() == Some("loaded")).hash(&mut hasher);
         hasher.finish()
     }

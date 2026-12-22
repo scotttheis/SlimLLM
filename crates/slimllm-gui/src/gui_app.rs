@@ -10,6 +10,8 @@ pub(super) struct GuiApp {
     pub(super) data_dir: PathBuf,
     /// Settings as last written, so the file is only rewritten when something changed.
     pub(super) saved_prefs: prefs::Prefs,
+    /// What was last told to MCP about this window.
+    pub(super) link: window_link::WindowLink,
     /// Set by `SLIMLLM_GUI_SHOT`: the window saves a picture of itself and closes.
     pub(super) shot: Option<shot::Shot>,
     /// The theme last given to the native title bar.
@@ -81,6 +83,30 @@ impl GuiApp {
         .or(before)
     }
 
+    /// What MCP asked of the window. Handled here, not while drawing, so a minimized
+    /// window does it too.
+    fn mcp_requests(&mut self, ctx: &egui::Context) {
+        let dir = &self.data_dir;
+        // Resets asked for over MCP (`reset_pane_widths`).
+        let asked = slimllm_core::panes::take_reset_requests(dir);
+        self.state.pane_reset.extend(asked);
+        let mut actions = Vec::new();
+        if let Some(view) = slimllm_core::panes::take_view_request(dir) {
+            actions.extend(prefs::apply_view(&view, &mut self.state, ctx));
+        }
+        if let Some(switch) = slimllm_core::chat_tools::take_switch_request(dir) {
+            self.state.apply_switch(switch);
+        }
+        for request in slimllm_core::window::take_requests(dir) {
+            actions.extend(self.state.apply_window_request(request));
+        }
+        for action in actions {
+            self.backend.perform(&mut self.state, action);
+        }
+        #[cfg(feature = "voice")]
+        self.voice_flush();
+    }
+
     fn save_prefs(&mut self, ctx: &egui::Context) {
         // A screenshot run forces a theme, a tool and demo data; none of that is the user's
         // choice, so it must never overwrite their saved settings.
@@ -108,6 +134,11 @@ impl eframe::App for GuiApp {
         {
             ctx.request_repaint_after(after);
         }
+        // A screenshot run leaves them.
+        if self.shot.is_none() {
+            self.mcp_requests(ctx);
+            self.link.publish(&self.state, &self.data_dir);
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -126,13 +157,6 @@ impl eframe::App for GuiApp {
             self.backend.perform(&mut self.state, action);
         }
         // Resets asked for over MCP (`reset_pane_widths`); a screenshot run leaves them.
-        if self.shot.is_none() {
-            let asked = slimllm_core::panes::take_reset_requests(&self.data_dir);
-            self.state.pane_reset.extend(asked);
-            if let Some(view) = slimllm_core::panes::take_view_request(&self.data_dir) {
-                prefs::apply_view(&view, &mut self.state, ui.ctx());
-            }
-        }
         let actions = view::draw(ui, &mut self.state);
         #[cfg(feature = "voice")]
         self.voice_flush();
@@ -180,6 +204,9 @@ impl eframe::App for GuiApp {
             tracing::warn!("cannot stop the engine on exit: {error}");
         }
         self.backend.shutdown_mcp();
+        if self.shot.is_none() {
+            slimllm_core::window::remove_state(&self.data_dir);
+        }
     }
 }
 
@@ -242,7 +269,6 @@ pub fn run(
                 max_tool_rounds: options.max_tool_rounds,
             };
             backend.start_mcp(&mut state, &setup);
-            state.max_resource_kib = options.max_resource_kib;
             backend.presets_path = Some(presets_path.clone());
             backend.search_key_file = Some(data_dir.join(slimllm_core::secret::TAVILY_KEY_FILE));
             backend.searxng_url = options.searxng_url.clone();
@@ -264,6 +290,7 @@ pub fn run(
                 backend.setup_check();
             }
             state.can_open_cli = options.open_cli.is_some();
+            state.load_chat_tools(data_dir.clone(), options.work_dir.clone());
             state.can_change_models_folder = options.change_models_folder.is_some();
             state.load_presets(&presets_path);
             state.load_export_prefs(&data_dir);
@@ -301,7 +328,11 @@ pub fn run(
                 backend
             });
             let shot = shot::Shot::from_env();
+            if shot.is_none() {
+                window_link::watch(data_dir.clone(), wake.clone());
+            }
             backend.updates = update_work;
+            state.ribbon.updates_on = !backend.updates.feed.is_empty();
             // A screenshot run never goes looking.
             if shot.is_none() {
                 backend.check_for_update();
@@ -323,6 +354,7 @@ pub fn run(
                 backend,
                 data_dir,
                 saved_prefs: saved,
+                link: Default::default(),
                 shot,
                 window_dark: None,
                 restart,

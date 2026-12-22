@@ -14,6 +14,8 @@ use crate::state::GuiState;
 /// The request on screen, with the typed values of a form.
 #[derive(Debug)]
 pub struct ActiveRequest {
+    /// Counts up, so an answer from MCP names the pop-up it meant.
+    pub id: u64,
     pub request: ServerRequest,
     pub values: Vec<String>,
     pub error: Option<String>,
@@ -23,6 +25,7 @@ pub struct ActiveRequest {
 pub struct ServerRequests {
     pub active: Option<ActiveRequest>,
     pub waiting: VecDeque<ServerRequest>,
+    shown: u64,
 }
 
 impl ServerRequests {
@@ -40,7 +43,9 @@ impl ServerRequests {
                 ServerRequest::Elicitation { form, .. } => form.fields.len(),
                 ServerRequest::Sampling { .. } => 0,
             };
+            self.shown += 1;
             self.active = Some(ActiveRequest {
+                id: self.shown,
                 request,
                 values: vec![String::new(); fields],
                 error: None,

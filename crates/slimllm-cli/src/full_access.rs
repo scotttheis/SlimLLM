@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context as _, bail};
 use slimllm_core::config::Config;
-use slimllm_tui::FullAccess;
+use slimllm_tui::{FullAccess, Instructions};
 
 use crate::Ctx;
 
@@ -18,6 +18,12 @@ pub struct FullAccessArgs {
     /// It reads AGENTS.md from the starting folder first.
     #[arg(long)]
     pub full_access: bool,
+    /// With --full-access: read this file instead of the folders' AGENTS.md.
+    #[arg(long, value_name = "PATH", requires = "full_access")]
+    pub agents_file: Option<PathBuf>,
+    /// With --full-access: read no agents file at all.
+    #[arg(long, requires = "full_access", conflicts_with = "agents_file")]
+    pub no_agents_file: bool,
     /// With --full-access: the starting folder (default: [client] work_dir, else home).
     #[arg(long, requires = "full_access")]
     pub dir: Option<PathBuf>,
@@ -49,7 +55,13 @@ pub async fn prepare(
             println!("Starting the engine...");
             crate::control::start(ctx).await?;
         }
-        let mut full = FullAccess::open(&dir).context("cannot read AGENTS.md")?;
+        let instructions = match &args.agents_file {
+            Some(file) => Instructions::File(std::path::absolute(file).context("bad agents file")?),
+            None if args.no_agents_file => Instructions::None,
+            None => Instructions::Folders,
+        };
+        let mut full =
+            FullAccess::open_with(&dir, instructions).context("cannot read AGENTS.md")?;
         full.notice.push_str(" Loading the model...");
         Ok::<_, anyhow::Error>(full)
     }
@@ -64,12 +76,18 @@ pub async fn prepare(
 /// What the GUI's CLI button runs: the full-access terminal chat in a new window (the
 /// same as the MCP `open_cli` tool).
 pub fn open_cli_hook(config_path: Option<PathBuf>) -> slimllm_gui::OpenCliHook {
-    std::sync::Arc::new(move |model| {
+    std::sync::Arc::new(move |model, agents| {
         let run = || -> anyhow::Result<String> {
             let config = Config::load(config_path.as_deref()).context("cannot load the config")?;
             let exe = std::env::current_exe().context("cannot find the slimllm executable")?;
             let dir = config.client.work_dir();
-            slimllm_core::cli_window::open(&exe, config_path.as_deref(), &dir, model.as_deref())?;
+            slimllm_core::cli_window::open(
+                &exe,
+                config_path.as_deref(),
+                &dir,
+                model.as_deref(),
+                agents.as_deref(),
+            )?;
             Ok(format!("CLI opened in {}.", dir.display()))
         };
         run().map_err(|error| format!("{error:#}"))

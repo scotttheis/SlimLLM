@@ -44,6 +44,20 @@ impl Backend {
         });
     }
 
+    /// About > Check for updates: the same check, but it always answers.
+    pub(crate) fn check_for_update_now(&self) {
+        let feed = self.updates.feed.clone();
+        let tx = self.tx.clone();
+        self.rt.spawn(async move {
+            let found = async {
+                let client = download_client().map_err(|e| e.to_string())?;
+                updates::check(&client, &feed, env!("CARGO_PKG_VERSION")).await
+            };
+            let found = found.await;
+            tx.send(0, Reply::Update(UpdateReply::Checked(found)));
+        });
+    }
+
     pub(crate) fn install_update(&self, offer: Offer) {
         let staging = self.updates.staging.clone();
         let tx = self.tx.clone();

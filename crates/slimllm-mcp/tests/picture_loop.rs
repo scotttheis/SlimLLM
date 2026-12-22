@@ -59,6 +59,7 @@ async fn run(picture: bool, script: &str) -> (LoopOutcome, Vec<LoopEvent>, u64) 
         web: None,
         computer: None,
         picture,
+        disabled: None,
     };
     let request = ChatRequest {
         model: Some("mock-model".into()),

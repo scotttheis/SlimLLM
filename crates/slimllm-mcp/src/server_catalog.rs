@@ -57,6 +57,16 @@ pub struct IdParams {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+pub struct DeleteChatParams {
+    /// Saved chat id. Leave out when `all` is true.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// Delete every saved chat (Clear history).
+    #[serde(default)]
+    pub all: bool,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct CreateChatParams {
     /// Optional title. An empty or omitted title uses "New chat".
     pub title: Option<String>,
@@ -226,7 +236,7 @@ impl SlimServer {
     }
 
     #[tool(
-        description = "Delete one saved chat by id. This cannot be undone; ask the user to approve first.",
+        description = "Delete one saved chat by id, or every saved chat with all=true (Clear history). This cannot be undone; ask the user to approve first.",
         annotations(
             title = "Delete saved chat",
             read_only_hint = false,
@@ -234,10 +244,27 @@ impl SlimServer {
             open_world_hint = false
         )
     )]
-    async fn delete_saved_chat(&self, Parameters(params): Parameters<IdParams>) -> CallToolResult {
-        match JsonChatStore::new(self.ctx.paths.chats_dir()).delete(&params.id) {
-            Ok(()) => success(format!("Deleted saved chat '{}'.", params.id)),
-            Err(error) => failure(error),
+    async fn delete_saved_chat(
+        &self,
+        Parameters(params): Parameters<DeleteChatParams>,
+    ) -> CallToolResult {
+        let store = JsonChatStore::new(self.ctx.paths.chats_dir());
+        match (params.id, params.all) {
+            (Some(id), false) => match store.delete(&id) {
+                Ok(()) => success(format!("Deleted saved chat '{id}'.")),
+                Err(error) => failure(error),
+            },
+            (None, true) => {
+                let deleted = store.list().and_then(|list| {
+                    list.chats.iter().try_for_each(|c| store.delete(&c.id))?;
+                    Ok(list.chats.len())
+                });
+                match deleted {
+                    Ok(count) => success(format!("Deleted {count} saved chats.")),
+                    Err(error) => failure(error),
+                }
+            }
+            _ => failure("give either a chat id or all=true"),
         }
     }
 

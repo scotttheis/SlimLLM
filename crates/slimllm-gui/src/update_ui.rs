@@ -23,12 +23,16 @@ pub(crate) enum Phase {
 pub(crate) struct UpdateState {
     pub offer: Option<Offer>,
     pub phase: Phase,
+    /// What About's "Check for updates" last found, when there is no newer version.
+    pub checked: Option<String>,
 }
 
 /// What the background work reports.
 #[derive(Debug)]
 pub enum UpdateReply {
     Available(Offer),
+    /// The answer to "Check for updates".
+    Checked(Result<Option<Offer>, String>),
     Percent(u8),
     Done(Result<(), String>),
 }
@@ -57,6 +61,16 @@ impl UpdateState {
             UpdateReply::Available(offer) => {
                 self.offer = Some(offer);
                 self.phase = Phase::Offered;
+            }
+            UpdateReply::Checked(Ok(Some(offer))) => {
+                self.checked = None;
+                self.on_reply(UpdateReply::Available(offer));
+            }
+            UpdateReply::Checked(Ok(None)) => {
+                self.checked = Some("You have the newest version.".to_owned());
+            }
+            UpdateReply::Checked(Err(why)) => {
+                self.checked = Some(format!("Could not check: {why}"));
             }
             UpdateReply::Percent(percent) => {
                 if matches!(self.phase, Phase::Working(_)) {

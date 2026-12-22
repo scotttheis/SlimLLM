@@ -248,6 +248,13 @@ fn mcp_status(app: &App) -> String {
         .iter()
         .filter(|s| s.status != ServerStatus::Disabled);
     let total = enabled.clone().count();
+    let idle = enabled
+        .clone()
+        .filter(|s| s.status == ServerStatus::Idle)
+        .count();
+    if total > 0 && idle == total {
+        return format!(" | mcp {total} apps");
+    }
     let ready = enabled.filter(|s| s.status == ServerStatus::Ready).count();
     format!(" | mcp {ready}/{total} ok, {} tools", tools.enabled_count())
 }

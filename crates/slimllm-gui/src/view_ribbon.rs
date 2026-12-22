@@ -3,7 +3,6 @@
 
 use eframe::egui::{self, Button, Grid, RichText, Sense};
 
-use crate::attach::PickKind;
 use crate::ribbon::{HelpPage, KEYS, RibbonTab};
 use crate::state::{Action, GuiState};
 use crate::theme;
@@ -38,7 +37,7 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
             let response = crate::view_widgets::tab(ui, tab.label(), false);
             ui.interact(response.rect, tab_id(tab), Sense::hover());
             egui::Popup::menu(&response).show(|ui| match tab {
-                RibbonTab::Mcp => mcp_menu(ui, state, actions),
+                RibbonTab::Tools => tools_menu(ui, state, actions),
                 RibbonTab::View => view_menu(ui, state),
                 RibbonTab::Help => help_menu(ui, state),
             });
@@ -47,7 +46,26 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
             let color = theme::colors(ui).danger;
             ui.label(RichText::new(format!("Model list: {error}")).color(color));
         }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            crate::view_widgets::side_toggle(ui, &mut state.show_side);
+        });
     });
+}
+
+/// Which file .MD points to.
+fn tools_menu(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
+    let file = state.switches.tools.agents_file.clone();
+    match &file {
+        Some(path) => ui.label(format!("Agents file: {}", path.display())),
+        None => ui.label(theme::muted(ui, "No agents file chosen yet.")),
+    };
+    if item(ui, "Change file…", None) {
+        actions.push(Action::PickAgentsFile);
+    }
+    let none = file.is_none().then_some("No file is chosen.");
+    if item(ui, "Forget file", none) {
+        state.forget_agents_file();
+    }
 }
 
 /// A dropdown entry that closes the menu when clicked.
@@ -61,44 +79,6 @@ fn item(ui: &mut egui::Ui, label: &str, blocked: Option<&str>) -> bool {
         ui.close();
     }
     clicked
-}
-
-fn mcp_menu(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
-    if item(ui, "Servers and tools", None) {
-        actions.push(state.open_mcp_window());
-    }
-    let rows = state.tools.rows();
-    let summary = format!("Tools on ({}/{})", state.tools.enabled_count(), rows.len());
-    ui.menu_button(summary, |ui| {
-        if rows.is_empty() {
-            ui.label("No tools are ready.");
-        }
-        for (name, description) in rows {
-            let mut on = !state.tools.disabled.contains(&name);
-            if ui
-                .checkbox(&mut on, &name)
-                .on_hover_text(description)
-                .changed()
-            {
-                state.tools.toggle(&name);
-            }
-        }
-    });
-    ui.separator();
-    let ready = (!state.tools.started).then_some("No MCP servers are ready.");
-    if item(ui, "Attach resource", ready) {
-        state.open_pick(PickKind::Resources);
-    }
-    if item(ui, "Insert prompt", ready) {
-        state.open_pick(PickKind::Prompts);
-    }
-    ui.separator();
-    if item(ui, "Expand all", None) {
-        state.ribbon.tools_open = Some(true);
-    }
-    if item(ui, "Collapse all", None) {
-        state.ribbon.tools_open = Some(false);
-    }
 }
 
 fn view_menu(ui: &mut egui::Ui, state: &mut GuiState) {
@@ -118,6 +98,13 @@ fn view_menu(ui: &mut egui::Ui, state: &mut GuiState) {
     if item(ui, side, None) {
         state.show_side = !state.show_side;
     }
+    ui.separator();
+    if item(ui, "Expand all tool calls", None) {
+        state.ribbon.tools_open = Some(true);
+    }
+    if item(ui, "Collapse all tool calls", None) {
+        state.ribbon.tools_open = Some(false);
+    }
 }
 
 fn help_menu(ui: &mut egui::Ui, state: &mut GuiState) {
@@ -130,18 +117,22 @@ fn help_menu(ui: &mut egui::Ui, state: &mut GuiState) {
 }
 
 /// The Help windows (Esc or the close button closes them).
-pub fn help_window(ctx: &egui::Context, state: &mut GuiState) {
+pub fn help_window(ctx: &egui::Context, state: &mut GuiState, actions: &mut Vec<Action>) {
     let Some(page) = state.ribbon.help else {
         return;
     };
-    let title = match page {
-        HelpPage::Keys => "Keyboard shortcuts",
-        HelpPage::About => "About SlimLLM",
-    };
+    if page == HelpPage::About {
+        if !crate::view_about::show(ctx, state, actions) {
+            state.ribbon.help = None;
+            state.ribbon.about = Default::default();
+            state.update.checked = None;
+        }
+        return;
+    }
     let mut open = true;
     crate::view_dialog::window(
         ctx,
-        title,
+        "Keyboard shortcuts",
         &mut open,
         |window| window.resizable(false),
         |ui| {
@@ -149,21 +140,12 @@ pub fn help_window(ctx: &egui::Context, state: &mut GuiState) {
                 .num_columns(3)
                 .spacing(egui::vec2(theme::SP4, theme::SP2))
                 .striped(false)
-                .show(ui, |ui| match page {
-                    HelpPage::Keys => {
-                        for (key, place, what) in KEYS {
-                            ui.label(crate::theme::strong(*key));
-                            ui.label(theme::muted(ui, *place));
-                            ui.label(*what);
-                            ui.end_row();
-                        }
-                    }
-                    HelpPage::About => {
-                        for (label, value) in state.about_rows() {
-                            ui.label(theme::muted(ui, label));
-                            ui.label(value);
-                            ui.end_row();
-                        }
+                .show(ui, |ui| {
+                    for (key, place, what) in KEYS {
+                        ui.label(crate::theme::strong(*key));
+                        ui.label(theme::muted(ui, *place));
+                        ui.label(*what);
+                        ui.end_row();
                     }
                 });
         },

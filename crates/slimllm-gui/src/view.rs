@@ -84,11 +84,9 @@ pub fn draw(ui: &mut egui::Ui, state: &mut GuiState) -> Vec<Action> {
             column(ui, state, &mut actions);
         });
     let ctx = ui.ctx().clone();
-    crate::view_tools::mcp_window(&ctx, state);
-    crate::view_attach::pick_window(&ctx, state, &mut actions);
     crate::view_tools::approval_modal(&ctx, state);
     crate::view_requests::request_modal(&ctx, state);
-    crate::view_ribbon::help_window(&ctx, state);
+    crate::view_ribbon::help_window(&ctx, state, &mut actions);
     crate::update_ui::dialog(&ctx, state, &mut actions);
     #[cfg(feature = "audio")]
     crate::audio_view::confirm_modal(&ctx, state, &mut actions);

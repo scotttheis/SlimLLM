@@ -51,6 +51,7 @@ async fn turn(
         web: None,
         computer: None,
         picture: true,
+        disabled: None,
     };
     let request = ChatRequest {
         model: Some(model.to_owned()),
