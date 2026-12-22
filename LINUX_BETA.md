@@ -47,7 +47,11 @@ Linux computer, follow these steps** and explain things to the owner in plain wo
 6. Ask the owner before pushing, then run `git push -u origin linux-changes`.
    **Never push to `main`**, and do not create tags or releases.
 
-## Known Linux findings (no NVIDIA card)
+## Known Linux findings
+
+- The program is linked to `libcudart.so.12`, `libcublas.so.12` and `libcurand.so.10`, which the
+  driver does not include. `scripts/start-slimllm.sh` (in the download) fetches them from NVIDIA
+  into `lib/`, and `scripts/release.sh` makes the program look there.
 
 - Loading a CUDA speech model (Kokoro) on a toolkit-only computer fails with the stub
   error above (`CUDA_ERROR_STUB_LIBRARY`, shown as `<Failure when calling cuGetErrorString()>`).

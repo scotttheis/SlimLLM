@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/57ca7f7c-3f02-4b28-b613-875c4ebfe393
 
 - **Windows:** `slimllm-1.0.7-windows.zip`. One zip, no installer. Unpack it and double-click `slimllm-app.exe`.
 - **Mac (beta, Apple Silicon):** `slimllm-1.0.7-macos.dmg`. Open it and read `READ ME FIRST.txt`.
-- **Linux (beta, NVIDIA card and driver needed):** `slimllm-1.0.7-linux.tar.gz`. Unpack it and run `./slimllm gui`.
+- **Linux (beta, NVIDIA card and driver needed):** `slimllm-1.0.7-linux.tar.gz`. Unpack it and run `./start-slimllm.sh`; the first time it offers to download the NVIDIA files it needs (about 600 MB).
 
 **Will it run on my PC?**
 - On Windows and Linux you need an NVIDIA graphics card. AMD and Intel cards are not supported yet. On a Mac you need Apple Silicon.

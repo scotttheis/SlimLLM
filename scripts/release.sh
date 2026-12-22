@@ -33,6 +33,11 @@ SOURCE_DIR=$(native .)
 BUILD_DIR=$(native "$TARGET_DIR")
 flags=$(printf '%s\037%s\037%s' "--remap-path-prefix=$CARGO_DIR=cargo" \
   "--remap-path-prefix=$SOURCE_DIR=slimllm" "--remap-path-prefix=$BUILD_DIR=target")
+if [ "$OS" = linux ]; then
+  # NVIDIA's CUDA files may sit in lib/ beside the program (scripts/start-slimllm.sh puts them
+  # there). The old-style rpath also covers the files those files need.
+  flags=$(printf '%s\037%s' "$flags" '-Clink-arg=-Wl,--disable-new-dtags,-rpath,$ORIGIN/lib')
+fi
 export CARGO_ENCODED_RUSTFLAGS="$flags"
 
 echo "== cargo build --release"
@@ -53,6 +58,7 @@ mkdir -p "$OUT"
 cp "${TARGET_DIR%/}/release/${EXE}" "$OUT/"
 # The double-click launcher: opens the window without a terminal.
 if [ "$OS" = windows ]; then cp "${TARGET_DIR%/}/release/slimllm-app.exe" "$OUT/"; fi
+if [ "$OS" = linux ]; then install -m 755 scripts/start-slimllm.sh "$OUT/"; fi
 cp config/slimllm.example.toml "$OUT/slimllm.example.toml"
 cp README.md "$OUT/README.md"
 cp docs/AUDIO.md "$OUT/AUDIO.md"
@@ -192,6 +198,15 @@ https://crates.io/crates/option-ext/0.2.0. The desktop app bundles fonts (SIL Op
 License, Ubuntu Font Licence, MIT) and uses libloading (ISC); their licence texts are in
 THIRD_PARTY/.
 NOTE
+fi
+
+if [ "$OS" = linux ]; then
+  {
+    printf 'START HERE (Linux): run ./start-slimllm.sh in this folder. The first time, it offers to\n'
+    printf 'download the NVIDIA CUDA 12 files the program needs (about 600 MB). You need an NVIDIA\n'
+    printf 'graphics card and its driver.\n\n'
+    cat "$OUT/INSTALL.txt"
+  } > "$OUT/INSTALL.new" && mv "$OUT/INSTALL.new" "$OUT/INSTALL.txt"
 fi
 
 if [ "$OS" = windows ]; then
