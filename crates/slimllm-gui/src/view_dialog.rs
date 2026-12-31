@@ -67,7 +67,8 @@ pub fn close_button(ui: &mut egui::Ui) -> Response {
     let colors = theme::colors(ui);
     let painter = ui.painter();
     if response.hovered() {
-        painter.circle_filled(rect.center(), 13.0, colors.pressed);
+        let edge = ui.visuals().widgets.hovered.bg_stroke;
+        painter.circle(rect.center(), 13.0, colors.pressed, edge);
     }
     let ink = if response.hovered() {
         colors.text
@@ -113,7 +114,7 @@ pub fn buttons(ui: &mut egui::Ui, buttons: &[(&str, Kind)]) -> Vec<Response> {
             let button = match kind {
                 Kind::Primary => theme::primary_button(ui, *label),
                 Kind::Danger => theme::danger_button(ui, *label),
-                Kind::Plain => Button::new(*label),
+                Kind::Plain => theme::Filled::plain(Button::new(*label)),
             };
             responses.push(ui.add(button.min_size(egui::vec2(84.0, theme::CONTROL_HEIGHT + 2.0))));
         }

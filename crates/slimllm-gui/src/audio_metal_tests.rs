@@ -3,7 +3,7 @@ use eframe::egui::{self, vec2};
 use super::{Icon, Metal, Tone, metal_button};
 
 const TONES: [Tone; 5] = [Tone::Blue, Tone::Grey, Tone::Green, Tone::Gold, Tone::Red];
-const ICONS: [Icon; 9] = [
+const ICONS: [Icon; 10] = [
     Icon::None,
     Icon::Play,
     Icon::Pause,
@@ -13,6 +13,7 @@ const ICONS: [Icon; 9] = [
     Icon::Regenerate,
     Icon::Export,
     Icon::Live,
+    Icon::Hanger,
 ];
 
 fn run(draw: impl FnMut(&mut egui::Ui)) {
@@ -99,8 +100,12 @@ fn every_icon_stays_in_its_slot_at_one_shared_height() {
         grow: 0.0,
     };
     for height in [32.0, 40.0, 46.0] {
-        let s = icon_scale(height);
         for icon in ICONS.into_iter().filter(|icon| *icon != Icon::None) {
+            // The hanger grows with its key; the others stay small.
+            let s = match icon {
+                Icon::Hanger => height * 0.4,
+                _ => icon_scale(height),
+            };
             let area = egui::Rect::from_min_size(
                 egui::pos2(0.0, 0.0),
                 vec2(icon_width(icon, height), height),

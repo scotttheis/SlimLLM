@@ -85,7 +85,7 @@ pub(super) fn record(ctx: &Ctx, seconds: u32, wav: &Path, force: bool) -> anyhow
     let dropped = mic.dropped_frames();
     mic.stop();
     if lost {
-        eprintln!("the microphone stopped working during the recording");
+        eprintln!("no microphone was connected at the end of the recording");
     }
     if samples.is_empty() {
         bail!("no audio arrived (is the microphone allowed in Windows privacy settings?)");

@@ -29,6 +29,15 @@ const WRITER: &str = "Turn the person's request into one prompt for a picture mo
     put any words that must appear in the picture in quotes; at most 800 characters. \
     Answer with the prompt only: no introduction, no explanation.";
 
+const FROM_CHAT: &str = "You are given the end of a conversation. Write one prompt for a \
+    picture model that draws what its last message describes, asks for or offers to draw; \
+    the earlier messages only tell what is meant. Leave out everything that cannot be seen. \
+    One detailed English prompt: subject, setting, style, lighting, colours, composition; \
+    put any words that must appear in the picture in quotes; at most 800 characters. If the \
+    last message names nothing to see, take the newest thing in the conversation that can \
+    be seen. Do not draw the assistant or the person unless they ask for it. Answer with \
+    the prompt only: no introduction, no question, no explanation.";
+
 /// The tool as the model sees it.
 #[must_use]
 pub fn tool() -> (String, Tool) {
@@ -80,23 +89,82 @@ fn unquoted(text: &str) -> &str {
 /// Asks `model` (without tools) to turn `request` into a picture prompt. On any error, or
 /// an empty answer, the person's own words are returned.
 pub async fn write_prompt(client: &ChatClient, model: &str, request: &str) -> String {
+    ask(client, model, WRITER, request)
+        .await
+        .unwrap_or_else(|| request.to_owned())
+}
+
+/// Like [`write_prompt`], for the last message of a `conversation` written out as text. On
+/// any error the `last` message is returned.
+pub async fn write_prompt_from_chat(
+    client: &ChatClient,
+    model: &str,
+    conversation: &str,
+    last: &str,
+) -> String {
+    if let Some(ready) = quoted_prompt(last) {
+        return ready;
+    }
+    ask(client, model, FROM_CHAT, conversation)
+        .await
+        .or_else(|| clean(last))
+        .unwrap_or_default()
+}
+
+async fn ask(client: &ChatClient, model: &str, system: &str, text: &str) -> Option<String> {
     let chat = ChatRequest {
         model: Some(model.to_owned()),
         messages: vec![
-            WireMessage::new("system", WRITER),
-            WireMessage::new("user", request),
+            WireMessage::new("system", system),
+            WireMessage::new("user", text),
         ],
         ..ChatRequest::default()
     };
-    match client.complete(&chat).await {
-        Ok(answer) => clean(&answer.text).unwrap_or_else(|| request.to_owned()),
-        Err(_) => request.to_owned(),
+    clean(&client.complete(&chat).await.ok()?.text)
+}
+
+/// The prompt a chat model already wrote out in its answer: a paragraph of its own in
+/// quotes, in a message that speaks of a prompt or of drawing. It is taken word for word.
+fn quoted_prompt(message: &str) -> Option<String> {
+    const SHORTEST: usize = 25;
+    let lower = message.to_lowercase();
+    if !["prompt", "draw", "picture", "image"]
+        .iter()
+        .any(|word| lower.contains(word))
+    {
+        return None;
     }
+    message
+        .lines()
+        .map(|line| line.trim().trim_matches(['*', '_', '>', ' ']))
+        .rfind(|line| {
+            line.chars().count() >= SHORTEST
+                && [('"', '"'), ('“', '”')]
+                    .iter()
+                    .any(|&(open, close)| line.starts_with(open) && line.ends_with(close))
+        })
+        .and_then(clean)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_prompt_written_out_in_an_answer_is_taken_word_for_word() {
+        let answer = "Here's a new prompt:\n\n\"Cyberpunk cat, neon eyes, rainy street\"\n\n\
+                      Should I draw this one?";
+        assert_eq!(
+            quoted_prompt(answer).as_deref(),
+            Some("Cyberpunk cat, neon eyes, rainy street")
+        );
+        // Talk in a story is not a prompt, nor are a few quoted words.
+        assert_eq!(
+            quoted_prompt("\"I never thought I would see you again.\""),
+            None
+        );
+        assert_eq!(quoted_prompt("Draw a sign saying\n\"OPEN\""), None);
+    }
 
     #[test]
     fn prompts_are_cleaned() {

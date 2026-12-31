@@ -1,9 +1,11 @@
 //! A generated picture at full size in the middle of the window, over a dimmed backdrop.
 //! The wheel zooms at the pointer, dragging moves a zoomed picture and a click puts it back
-//! to fitted, a double-click zooms in. Clicking away from it (or pressing Esc) puts it away. Right-clicking it, or any small
-//! picture that opens it, offers to copy the full-size picture.
+//! to fitted, a double-click zooms in. A click on the fitted picture or beside it (or Esc) puts
+//! it away; a drag does not. Right-clicking it, or any small picture that opens it, offers to
+//! copy the full-size picture.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use eframe::egui::{self, Button, Response, Sense, TextureHandle, Vec2, vec2};
 
@@ -26,6 +28,9 @@ struct View {
     /// When a click last put the picture back to fitted, so the second click of a quick pair
     /// does not zoom straight in again.
     unzoomed_at: f64,
+    /// The fitted picture was clicked: it goes away then, unless a second click makes it a
+    /// double-click.
+    leaves_at: Option<f64>,
 }
 
 impl Default for View {
@@ -34,6 +39,7 @@ impl Default for View {
             zoom: 1.0,
             centre: vec2(0.5, 0.5),
             unzoomed_at: f64::NEG_INFINITY,
+            leaves_at: None,
         }
     }
 }
@@ -70,8 +76,16 @@ fn steer(ui: &egui::Ui, shown: &Response, view: &mut View, full: Vec2, most: f32
     if shown.clicked() && view.zoom > 1.0 {
         zoom_to(view, 1.0);
         view.unzoomed_at = now;
-    } else if shown.double_clicked() && view.zoom == 1.0 && now - view.unzoomed_at > 0.6 {
-        zoom_to(view, 3.0);
+    } else if shown.clicked() && now - view.unzoomed_at > 0.6 {
+        if shown.double_clicked() {
+            zoom_to(view, 3.0);
+        } else {
+            let wait = ui.ctx().options(|o| o.input_options.max_double_click_delay);
+            view.leaves_at = Some(now + wait);
+        }
+    }
+    if view.zoom > 1.0 || shown.dragged() {
+        view.leaves_at = None;
     }
     if shown.dragged_by(egui::PointerButton::Primary) {
         view.centre -= shown.drag_delta() / (full * view.zoom);
@@ -160,6 +174,7 @@ pub(crate) fn open(ctx: &egui::Context, path: &Path) -> bool {
 pub(crate) fn show(ctx: &egui::Context) -> Option<&'static str> {
     let (texture, path) = ctx.data(|d| d.get_temp::<(TextureHandle, PathBuf)>(key()))?;
     let mut failed = None;
+    let mut leaves = false;
     let room = (ctx.content_rect().size() - vec2(EDGE, EDGE) * 2.0).max(vec2(1.0, 1.0));
     let modal = crate::view_dialog::modal(ctx, egui::Id::unique("image-preview-modal"))
         .frame(egui::Frame::NONE)
@@ -188,6 +203,12 @@ pub(crate) fn show(ctx: &egui::Context) -> Option<&'static str> {
             if view.zoom != before || shown.dragged() {
                 ui.ctx().request_repaint();
             }
+            if let Some(at) = view.leaves_at {
+                let left = at - ui.input(|i| i.time);
+                leaves = left <= 0.0;
+                ui.ctx()
+                    .request_repaint_after(Duration::from_secs_f64(left.max(0.0)));
+            }
             ui.data_mut(|d| d.insert_temp(view_key(), view));
             let shown = if view.zoom > 1.0 {
                 shown.on_hover_and_drag_cursor(egui::CursorIcon::Grab)
@@ -197,7 +218,7 @@ pub(crate) fn show(ctx: &egui::Context) -> Option<&'static str> {
             ui.interact(shown.rect, preview_id(), Sense::hover());
             failed = copy_menu(&shown, &path, "preview").err();
         });
-    if modal.should_close() {
+    if modal.should_close() || leaves {
         ctx.data_mut(|d| d.remove::<(TextureHandle, PathBuf)>(key()));
         ctx.request_repaint();
     }

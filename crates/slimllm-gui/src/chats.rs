@@ -89,8 +89,13 @@ impl GuiState {
     }
 
     pub(crate) fn start_new_chat(&mut self) {
+        self.avatar.history_open = false;
+        self.avatar_view.closet_open = false;
         #[cfg(feature = "voice")]
         self.voice_stop_speaking();
+        self.end_anonymous();
+        // A summary still being written belongs to the chat that is left.
+        self.context.compacting = None;
         self.chat = Chat::new();
         self.editing = None;
         self.lines.clear();
@@ -160,8 +165,12 @@ impl GuiState {
 
     /// Shows a saved chat. Its saved model is the fallback when no model is active.
     pub fn open_chat(&mut self, chat: Chat) {
+        self.avatar.history_open = false;
+        self.avatar_view.closet_open = false;
         #[cfg(feature = "voice")]
         self.voice_stop_speaking();
+        self.end_anonymous();
+        self.context.compacting = None;
         self.editing = None;
         self.lines.clear();
         self.push(Role::Info, format!("Resumed chat \"{}\".", chat.title));
@@ -196,7 +205,7 @@ impl GuiState {
 
     /// The chat to save, if it changed and has at least one question. Clears `dirty`.
     pub fn take_save(&mut self) -> Option<Chat> {
-        if !std::mem::take(&mut self.dirty) {
+        if !std::mem::take(&mut self.dirty) || self.anonymous {
             return None;
         }
         let messages = self.current_messages();

@@ -28,6 +28,9 @@ pub struct SetChatToolsParams {
     /// Switch the Assistant button (full access to this computer, only for messages sent
     /// from the Assistant tab) on or off in the open desktop window. On also opens that tab.
     pub assistant: Option<bool>,
+    /// Start (true) or end (false) an anonymous chat in the open desktop window: it is never
+    /// saved, and ending it erases it. Ignored while an answer is being written.
+    pub anonymous: Option<bool>,
 }
 
 fn report(tools: &ChatTools, note: &str) -> CallToolResult {
@@ -65,7 +68,7 @@ impl SlimServer {
     }
 
     #[tool(
-        description = "Change the desktop chat's .MD and Assistant buttons: choose or forget the agents file, rename the Assistant button, or switch either button on or off in the open window. Assistant opens the Assistant tab and gives the local model FULL ACCESS to this computer (files and commands, without asking) for messages sent from that tab: get the user's approval first. Buttons are never saved as on; with no window open, switching does nothing.",
+        description = "Change the desktop chat's .MD and Assistant buttons: choose or forget the agents file, rename the Assistant button, switch either button on or off in the open window, or start or end an anonymous chat there. Assistant opens the Assistant tab and gives the local model FULL ACCESS to this computer (files and commands, without asking) for messages sent from that tab: get the user's approval first. Buttons are never saved as on; with no window open, switching does nothing.",
         annotations(
             title = "Set chat tools",
             read_only_hint = false,
@@ -113,6 +116,7 @@ impl SlimServer {
         let switch = Switch {
             md: params.md,
             assistant: params.assistant,
+            anonymous: params.anonymous,
         };
         // Sent even when empty: it makes an open window read the changes.
         if let Err(error) = tools
@@ -121,7 +125,12 @@ impl SlimServer {
         {
             return failed(format!("Could not save the change: {error}"));
         }
-        let note = if params.md.is_some() || params.assistant.is_some() {
+        let note = if params
+            .md
+            .or(params.assistant)
+            .or(params.anonymous)
+            .is_some()
+        {
             " An open window switches its buttons on its next redraw."
         } else {
             ""

@@ -50,6 +50,7 @@ async fn turn(
         enabled: None,
         web: None,
         computer: None,
+        avatar: None,
         picture: true,
         disabled: None,
     };

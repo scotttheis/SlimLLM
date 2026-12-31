@@ -318,6 +318,7 @@ pub(crate) fn confirm_images_handoff(
         let Action::Image(
             image_action @ (ImageAction::Load
             | ImageAction::Send
+            | ImageAction::QueueGo
             | ImageAction::Retry { .. }
             | ImageAction::Upscale { .. }
             | ImageAction::Improve { .. }),

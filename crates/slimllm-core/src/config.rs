@@ -316,6 +316,25 @@ pub fn save_default_profile(path: &Path, profile: &ProfileConfig) -> Result<()> 
     Ok(())
 }
 
+/// Goes back to [`LoadMode::Balanced`] when the file still holds one of the other modes. The
+/// desktop app has no buttons for them any more, so nobody could leave them there. A global
+/// profile somebody wrote themselves stays. Returns whether the file changed.
+pub fn return_to_default_mode(path: &Path) -> Result<bool> {
+    if !path.exists() {
+        return Ok(false);
+    }
+    let other = |profile: &ProfileConfig| {
+        [LoadMode::Length, LoadMode::Smart]
+            .iter()
+            .any(|mode| *profile == mode.profile())
+    };
+    if !Config::from_file(path)?.profiles.iter().any(other) {
+        return Ok(false);
+    }
+    save_default_profile(path, &LoadMode::Balanced.profile())?;
+    Ok(true)
+}
+
 /// Saves the folder for engines and models while keeping every other config setting.
 pub fn save_install_dir(path: &Path, install_dir: &Path) -> Result<()> {
     let text = match fs::read_to_string(path) {

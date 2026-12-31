@@ -109,6 +109,8 @@ pub fn agents_instructions(path: &Path, text: &str) -> String {
 pub struct Switch {
     pub md: Option<bool>,
     pub assistant: Option<bool>,
+    /// The Anonymous button: a chat that is never saved.
+    pub anonymous: Option<bool>,
 }
 
 /// Asks an open window to switch its buttons.
@@ -122,6 +124,7 @@ pub fn request_switch(data_dir: &Path, switch: Switch) -> std::io::Result<()> {
     let merged = Switch {
         md: switch.md.or(pending.md),
         assistant: switch.assistant.or(pending.assistant),
+        anonymous: switch.anonymous.or(pending.anonymous),
     };
     std::fs::write(path, serde_json::to_string(&merged)?)
 }
@@ -182,11 +185,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let md = Switch {
             md: Some(true),
-            assistant: None,
+            ..Switch::default()
         };
         let assistant = Switch {
-            md: None,
             assistant: Some(true),
+            ..Switch::default()
         };
         request_switch(dir.path(), md).unwrap();
         request_switch(dir.path(), assistant).unwrap();

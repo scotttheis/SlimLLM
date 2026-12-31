@@ -12,6 +12,17 @@ pub const ALL_TOOLS: &[&str] = &[
     "window_popups",
     "answer_popup",
     "stop_window",
+    "queue_picture",
+    "avatar_get",
+    "avatar_set",
+    "avatar_picture",
+    "avatar_list",
+    "avatar_pose",
+    "avatar_motion",
+    "avatar_look",
+    "avatar_outfit",
+    "save_personality",
+    "delete_personality",
     "set_install_folder",
     "chat_tools",
     "set_chat_tools",
@@ -22,6 +33,7 @@ pub const ALL_TOOLS: &[&str] = &[
     "chat",
     "load_model",
     "unload_model",
+    "release_all_models",
     "start_engine",
     "stop_engine",
     "open_cli",
@@ -267,9 +279,10 @@ pub const AUDIO_TOOLS: &[&str] = &[
     "audio_release_lease",
 ];
 /// Offered only with `[mcp_server] allow_engine_control = true`.
-pub const ENGINE_CONTROL_TOOLS: [&str; 10] = [
+pub const ENGINE_CONTROL_TOOLS: [&str; 11] = [
     "load_model",
     "unload_model",
+    "release_all_models",
     "start_engine",
     "stop_engine",
     "set_load_mode",

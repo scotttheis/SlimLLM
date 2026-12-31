@@ -3,6 +3,16 @@ use std::path::PathBuf;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ImageAction {
     Send,
+    /// Make the box's message when the pictures before it are done.
+    Enqueue,
+    /// The same for words from MCP, as a new conversation.
+    Queue {
+        prompt: String,
+    },
+    /// Take the waiting picture at this place out of the queue.
+    Unqueue(usize),
+    /// Go on with a queue that stopped.
+    QueueGo,
     Stop,
     Upscale {
         turn: String,

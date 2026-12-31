@@ -24,10 +24,12 @@ use crate::client::McpManager;
 use crate::computer::ComputerTools;
 use crate::context_fit;
 use crate::picture;
+use crate::server_avatar_tools::AvatarTools;
 use crate::web::{self, WebTools};
 
 #[path = "toolloop_wire.rs"]
 mod wire;
+use wire::unless_repeated;
 use wire::{
     TOO_LONG, measure, nearly_full, parse_arguments, stream_turn, stream_turn_interruptible,
     without_system,
@@ -139,6 +141,8 @@ pub struct ToolLoop<'a> {
     /// Full access to this computer (files and commands), only in the full-access CLI.
     /// These run without asking (the user's choice).
     pub computer: Option<&'a ComputerTools>,
+    /// The Assistant tab's character, when the model may move it. Runs without asking.
+    pub avatar: Option<&'a AvatarTools>,
     /// Offer the built-in picture tool (`picture__draw`). A call ends the turn.
     pub picture: bool,
     /// The model's context: when it is nearly full, the older work is summarized and
@@ -297,6 +301,10 @@ impl ToolLoop<'_> {
         if self.computer.is_some() {
             tools.retain(|(name, _)| !ComputerTools::handles(name));
             tools.extend(ComputerTools::tools());
+        }
+        if self.avatar.is_some() {
+            tools.retain(|(name, _)| !AvatarTools::handles(name));
+            tools.extend(AvatarTools::tools());
         }
         if self.picture {
             tools.retain(|(name, _)| name != picture::TOOL);
@@ -535,6 +543,11 @@ impl ToolLoop<'_> {
                         self.run_call(&pending, arguments, approvals, approver, events)
                             .await
                     }
+                };
+                let text = if is_error {
+                    text
+                } else {
+                    unless_repeated(&request.messages, call, text)
                 };
                 if !search_off
                     && pending.name == web::SEARCH

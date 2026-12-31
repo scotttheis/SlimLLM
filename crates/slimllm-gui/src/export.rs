@@ -123,6 +123,9 @@ impl GuiState {
 
     /// Why there is nothing to export, or `None`.
     pub fn export_blocked(&self) -> Option<&'static str> {
+        if self.anonymous {
+            return Some(crate::anonymous::NOT_SAVED);
+        }
         let any = self
             .lines
             .iter()

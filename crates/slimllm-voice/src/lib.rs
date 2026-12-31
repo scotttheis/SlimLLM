@@ -15,6 +15,7 @@ pub mod fakes;
 pub mod file_in;
 pub mod gate;
 pub mod hub;
+pub mod lips;
 mod listen;
 pub mod manifest;
 pub mod prepare;

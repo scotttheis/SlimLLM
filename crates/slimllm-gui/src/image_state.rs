@@ -26,6 +26,10 @@ pub struct ImageState {
     pub start_fresh: bool,
     /// What the last message was sent with, to put the tick back when sending fails.
     pub last_fresh: bool,
+    /// The turn picked with "Edit this": the next message changes its picture.
+    pub(crate) picked: Option<String>,
+    /// The last message's pick, to put it back when sending fails.
+    pub(crate) last_picked: Option<String>,
     pub status: Status,
     /// Another running SlimLLM program has the picture model loaded.
     pub elsewhere: bool,
@@ -65,6 +69,8 @@ pub struct ImageState {
     pub improve_ok: bool,
     /// The Improve that runs when its model has been downloaded.
     pub(crate) improve_pending: Option<crate::image_improve::Pending>,
+    /// The pictures that wait for their turn.
+    pub(crate) queue: crate::image_queue::ImageQueue,
 }
 
 /// What a delete is about.
@@ -254,14 +260,19 @@ impl ImageState {
     }
 
     pub fn take_request(&mut self) -> Option<SendRequest> {
-        if !self.can_send() {
-            return None;
-        }
+        self.can_send().then(|| self.compose())
+    }
 
+    /// Takes the message out of the box.
+    pub(crate) fn compose(&mut self) -> SendRequest {
         let attach = std::mem::take(&mut self.attached);
         let fresh = std::mem::take(&mut self.start_fresh) && self.remembers();
         self.last_fresh = fresh;
-        let base = if attach.is_empty() && !fresh {
+        let picked = self.take_picked().filter(|_| !fresh);
+        self.last_picked.clone_from(&picked);
+        let base = if picked.is_some() {
+            picked
+        } else if attach.is_empty() && !fresh {
             self.current.as_ref().and_then(|conversation| {
                 conversation
                     .turns
@@ -274,7 +285,7 @@ impl ImageState {
             None
         };
 
-        Some(SendRequest {
+        SendRequest {
             conversation: self
                 .current
                 .as_ref()
@@ -284,7 +295,7 @@ impl ImageState {
             base,
             size: self.size,
             fresh,
-        })
+        }
     }
 
     pub fn apply_status(&mut self, status: Status) {
@@ -339,6 +350,8 @@ impl ImageState {
         self.attached.clear();
         self.start_fresh = false;
         self.last_fresh = false;
+        self.picked = None;
+        self.last_picked = None;
         self.error = None;
         self.notice = None;
     }

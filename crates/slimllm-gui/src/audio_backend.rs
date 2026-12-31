@@ -73,6 +73,7 @@ fn packaged_narrators_dir() -> Option<PathBuf> {
 
 impl AudioBackend {
     pub fn new(rt: Handle, tx: ReplySender, options: AudioOptions) -> Self {
+        slimllm_audio::session::sweep_left_over();
         let books_dir = options.config.resolve_books_dir(options.paths.data_dir());
         let data_dir = options.paths.data_dir().to_path_buf();
         let (store, narrator_load_error) = match NarratorStore::load(&data_dir) {
@@ -138,7 +139,7 @@ impl AudioBackend {
     pub fn initialize(&self, state: &mut GuiState) {
         state.audio.enabled = self.config.enabled;
         state.audio.confirm_unload = self.config.confirm_unload;
-        state.audio.device = self.config.device;
+        state.audio.device = self.config.run_on();
         state.audio.generation.export_format = self.gen_backend.default_format();
         state.audio.models = self.factory.installed(&self.config);
         state.audio.model_labels = state
@@ -154,8 +155,11 @@ impl AudioBackend {
         if let Some(error) = self.narrator_load_error.as_ref() {
             state.audio.narrators.message = Some(error.clone());
         }
-        if state.audio.selected_model.is_none() {
-            state.audio.selected_model = state.audio.models.first().map(|model| model.id.clone());
+        // The saved choice stays unless its model is gone.
+        let models = &state.audio.models;
+        let chosen = state.audio.selected_model.as_ref();
+        if chosen.is_none_or(|id| !models.is_empty() && models.iter().all(|m| &m.id != id)) {
+            state.audio.selected_model = models.first().map(|model| model.id.clone());
         }
         state.audio.sync_narrator_engine();
     }

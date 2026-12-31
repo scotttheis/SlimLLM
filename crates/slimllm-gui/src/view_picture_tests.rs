@@ -294,3 +294,89 @@ async fn the_tool_is_offered_only_when_pictures_are_set_up() {
     rig.state.image.ready.model = false;
     assert!(!offered(&mut rig.state));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cancel_takes_the_proposal_back_by_button_and_by_word() {
+    let mut rig = rig().await;
+    say(&mut rig, PROPOSE).await;
+    let card = cards(&rig.state)[0];
+    press(&mut rig, cancel_id(card));
+    assert_eq!(rig.state.tool, Tool::Chat);
+    assert_eq!(rig.state.streaming, None);
+    assert!(rig.state.open_picture().is_none());
+    assert!(find(&mut rig.state, yes_id(card)).1.is_none());
+    assert!(find(&mut rig.state, cancel_id(card)).1.is_none());
+
+    say(&mut rig, PROPOSE).await;
+    rig.state.input = "Don't draw that.".into();
+    assert!(rig.state.submit().is_none());
+    assert!(rig.state.input.is_empty() && rig.state.open_picture().is_none());
+    assert_eq!(last_two(&rig.state)[0], (Role::User, "Don't draw that."));
+    // Without a proposal the same words are an ordinary message.
+    rig.state.input = "no".into();
+    assert!(matches!(rig.state.submit(), Some(Action::Send(_))));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_icon_under_an_answer_draws_that_answer() {
+    let mut rig = rig().await;
+    rig.state.push(Role::User, "Tell me about foxes.");
+    rig.state
+        .push(Role::Assistant, "A red fox sleeps in the snow.");
+    rig.state.push(Role::User, "Thanks.");
+    rig.state.push(Role::Assistant, "You are welcome.");
+    let fox = rig.state.lines.len() - 3;
+    let id = crate::view_feed::draw_answer_id(fox);
+    let (ctx, at) = find(&mut rig.state, id);
+    let at = at.expect("the icon is drawn");
+    frame(&ctx, &mut rig.state, pointer(at, None));
+    frame(&ctx, &mut rig.state, pointer(at, Some(true)));
+    let mut actions = frame(&ctx, &mut rig.state, pointer(at, Some(false)));
+    let Some(Action::DrawThis(ask)) = actions.pop() else {
+        panic!("expected Draw this");
+    };
+    assert_eq!(ask.request, "A red fox sleeps in the snow.");
+    assert!(ask.conversation.starts_with("Person: Tell me about foxes."));
+    assert!(
+        ask.conversation
+            .ends_with("Assistant: A red fox sleeps in the snow.")
+    );
+    rig.backend.perform(&mut rig.state, Action::DrawThis(ask));
+    until(&mut rig.state, &mut rig.backend, |s| s.streaming.is_none()).await;
+    assert_eq!(cards(&rig.state).len(), 1);
+
+    let (mut plain, _, _) = setup(Some("mock-model")).await;
+    plain.push(Role::User, "Hello");
+    plain.push(Role::Assistant, "Hi");
+    let last = plain.lines.len() - 1;
+    let id = crate::view_feed::draw_answer_id(last);
+    assert!(find(&mut plain, id).1.is_none(), "Images is not set up");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_empty_box_draws_the_last_thing_said_by_either_side() {
+    let mut rig = rig().await;
+    rig.state.push(Role::User, "Someone or something");
+    rig.state
+        .push(Role::Assistant, "A lighthouse in a storm, then.");
+    let Some(Action::DrawThis(ask)) = rig.state.start_draw_this() else {
+        panic!("expected Draw this");
+    };
+    assert_eq!(ask.request, "A lighthouse in a storm, then.");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn yes_to_an_offer_shows_the_prompt_for_approval_and_yes_again_draws() {
+    let mut rig = rig().await;
+    rig.state.push(Role::User, "I like foxes.");
+    let offer =
+        "How about this prompt:\n\n\"A red fox asleep in deep snow\"\n\nWant me to draw it?";
+    rig.state.push(Role::Assistant, offer);
+    ask(&mut rig.state, &mut rig.backend, "Yes, please.");
+    until(&mut rig.state, &mut rig.backend, |s| s.streaming.is_none()).await;
+    assert_eq!(card_prompt(&rig.state), "A red fox asleep in deep snow");
+    assert_eq!(rig.state.tool, Tool::Chat, "nothing is drawn unasked");
+    rig.state.input = "yes".into();
+    assert!(matches!(rig.state.submit(), Some(Action::DrawPicture(p))
+        if p == "A red fox asleep in deep snow"));
+}

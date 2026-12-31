@@ -299,6 +299,7 @@ impl GuiState {
                 {
                     self.image.input = prompt;
                     self.image.start_fresh = self.image.last_fresh;
+                    self.image.picked = self.image.last_picked.take();
                 }
             }
             ImageReply::Notice(text) => self.image.notice = Some(text),
@@ -356,6 +357,7 @@ impl GuiState {
                 self.image.set_ready(ready);
                 self.image.error = error;
             }
+            ImageReply::QueueStarted(failed) => self.on_queue_reply(failed.map(|it| *it)),
             ImageReply::ImproveOk => self.image.improve_ok = true,
             ImageReply::Elsewhere(loaded) => self.image.elsewhere = loaded,
             ImageReply::Attached(path) => {

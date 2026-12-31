@@ -55,6 +55,15 @@ fn values_are_read() {
 }
 
 #[test]
+fn without_a_graphics_card_speech_runs_on_the_processor() {
+    let mut audio = AudioConfig::default();
+    assert_eq!(audio.run_on_with(true), AudioDevice::Gpu);
+    assert_eq!(audio.run_on_with(false), AudioDevice::Cpu);
+    audio.device = AudioDevice::Cpu;
+    assert_eq!(audio.run_on_with(true), AudioDevice::Cpu);
+}
+
+#[test]
 fn unknown_key_is_an_error() {
     let error = Config::from_toml("config_version = 1\n[audio]\nvoice = \"x\"\n").unwrap_err();
     assert!(error.to_string().contains("voice"), "{error}");

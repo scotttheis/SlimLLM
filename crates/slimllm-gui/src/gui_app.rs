@@ -97,10 +97,20 @@ impl GuiApp {
             actions.extend(prefs::apply_view(&view, &mut self.state, ctx));
         }
         if let Some(switch) = slimllm_core::chat_tools::take_switch_request(dir) {
+            actions.extend(self.state.switch_anonymous(switch));
             self.state.apply_switch(switch);
         }
         for request in slimllm_core::window::take_requests(dir) {
-            actions.extend(self.state.apply_window_request(request));
+            match request {
+                slimllm_core::window::Request::AvatarPicture { id } => {
+                    let file = slimllm_core::window::avatar_picture_file(dir, id);
+                    self.state.avatar_view.want_picture(file);
+                }
+                slimllm_core::window::Request::AvatarOrder { id, order } => {
+                    self.state.avatar_view.order(dir, id, order);
+                }
+                request => actions.extend(self.state.apply_window_request(request)),
+            }
         }
         for action in actions {
             self.backend.perform(&mut self.state, action);
@@ -126,7 +136,7 @@ impl GuiApp {
 
 impl eframe::App for GuiApp {
     /// Also runs while the window is hidden, so a minimized app still keeps the engine up.
-    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.backend.poll(&mut self.state);
         if let Some(after) = self.backend.engine_tick(&mut self.state) {
             ctx.request_repaint_after(after);
@@ -136,11 +146,16 @@ impl eframe::App for GuiApp {
         {
             ctx.request_repaint_after(after);
         }
+        if let Some(after) = self.backend.image_queue_tick(&mut self.state) {
+            ctx.request_repaint_after(after);
+        }
         // A screenshot run leaves them.
         if self.shot.is_none() {
             self.mcp_requests(ctx);
             self.link.publish(&self.state, &self.data_dir);
         }
+        let gl = frame.gl().map(AsRef::as_ref);
+        self.state.draw_avatar_pictures(ctx, gl);
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
@@ -198,7 +213,7 @@ impl eframe::App for GuiApp {
         // Free the video memory when the app runs the engine on this PC. A screenshot run never
         // does: the models it would unload are in use by the person's own window.
         if self.shot.is_none()
-            && self.state.can_set_load_mode
+            && self.state.own_engine
             && backend::exit::is_local(&self.state.settings.base_url)
         {
             let unloaded = self.backend.unload_loaded();
@@ -283,13 +298,13 @@ pub fn run(
             backend.free_search_off = !options.free_search;
             backend.models_folder_hook = options.change_models_folder.clone();
             backend.models_folder = options.models_folder.clone();
-            backend.load_mode_hook = options.apply_load_mode.clone();
-            state.can_set_load_mode = options.apply_load_mode.is_some();
+            state.own_engine = options.own_engine;
             backend.engine.hook = options.start_engine.clone();
             backend.engine.stop_hook = options.stop_engine.clone();
             backend.engine.engine_log = engine_log;
             backend.engine.lease_held = Arc::new(move || audio_lease::read(&lease_paths).is_some());
             backend.open_cli_hook = options.open_cli.clone();
+            backend.release_all_hook = options.release_all.clone();
             // Only the engine on this PC is the app's to install, as it is the app's to start.
             if backend::exit::is_local(&state.settings.base_url) {
                 state.setup.available = options.setup.is_some();
@@ -301,7 +316,12 @@ pub fn run(
             state.load_chat_tools(data_dir.clone(), options.work_dir.clone());
             state.can_change_models_folder = options.change_models_folder.is_some();
             state.load_presets(&presets_path);
+            let newcomer = packaged_avatars(&data_dir);
             state.avatar.open(&data_dir);
+            #[cfg(feature = "audio")]
+            if let Some(audio) = &options.audio {
+                state.avatar.background.ffmpeg = audio.config.ffmpeg.clone();
+            }
             state.load_export_prefs(&data_dir);
             state.load_favorites(&data_dir);
             state.spelling = spell_ui::Spelling::load_in_background(
@@ -328,6 +348,12 @@ pub fn run(
             // Last session's theme, model and open panels (the env override still wins).
             let saved = prefs::Prefs::load(&data_dir);
             saved.apply(&mut state, &cc.egui_ctx);
+            if let Some(name) = newcomer.filter(|_| state.avatar.chosen.is_none()) {
+                // Kiana, the one avatar in the download, is a woman.
+                let casts = &mut state.avatar_view.gestures.casts;
+                casts.entry(name.clone()).or_insert("female".into());
+                state.avatar.choose(Some(name));
+            }
             backend.refresh_image_ready(&mut state);
             theme::apply_preference(&cc.egui_ctx);
             wheel_scroll::follow_system_speed(&cc.egui_ctx);
@@ -379,8 +405,8 @@ pub fn run(
     if restart_asked.load(Ordering::SeqCst)
         && let Some(program) = program
     {
-        let mut command = std::process::Command::new(program);
-        command.args(std::env::args_os().skip(1));
+        let args = std::env::args_os().skip(1);
+        let mut command = slimllm_core::updates::restart_command(&program, args);
         slimllm_core::engine::process::hide_std(&mut command);
         command.spawn().map_err(|error| {
             Error::Message(format!(
@@ -389,4 +415,12 @@ pub fn run(
         })?;
     }
     Ok(())
+}
+
+/// Puts the download's avatars in the person's folder; the one to show to somebody new.
+fn packaged_avatars(data_dir: &std::path::Path) -> Option<String> {
+    let packaged = slimllm_core::avatars::packaged_dir()?;
+    slimllm_core::avatars::add_packaged(data_dir, &packaged)
+        .inspect_err(|error| tracing::warn!("the avatars of the download were not added: {error}"))
+        .ok()?
 }

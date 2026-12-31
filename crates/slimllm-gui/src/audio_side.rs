@@ -83,11 +83,9 @@ fn settings(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
             model_picker(ui, state, actions);
         }
         ui.add_space(theme::SP1);
-        device_row(ui, state);
         gpu::gpu_libraries(ui, state, actions);
         ui.add_space(theme::SP1);
         load_buttons(ui, state, actions);
-        crate::idle_unload::keep_loaded_row(ui, state, crate::idle_unload::Tab::Audio);
         if let Some(note) = loaded_note(state) {
             ui.label(theme::muted(ui, note));
         }
@@ -298,8 +296,8 @@ pub(crate) fn picker_id() -> egui::Id {
     egui::Id::unique("audio-model-picker-box")
 }
 
-/// GPU or CPU, on one row inside the card.
-fn device_row(ui: &mut egui::Ui, state: &mut GuiState) {
+/// GPU or CPU, on one row of the Tools menu.
+pub(crate) fn device_row(ui: &mut egui::Ui, state: &mut GuiState) {
     ui.horizontal(|ui| {
         ui.label(theme::muted(ui, "Run on"));
         ui.add_enabled_ui(
@@ -322,6 +320,13 @@ fn device_row(ui: &mut egui::Ui, state: &mut GuiState) {
             },
         );
     });
+    if !slimllm_core::cuda_libs::graphics_card_ready() {
+        ui.label(theme::muted(
+            ui,
+            "No NVIDIA card was found, so speech runs on the processor. Kokoro is the best \
+             choice for that.",
+        ));
+    }
 }
 
 /// Names the loaded model only when the dropdown shows a different one.

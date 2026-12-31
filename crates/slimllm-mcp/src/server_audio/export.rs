@@ -64,6 +64,8 @@ impl AudioRuntime {
         let held = slimllm_core::engine::lease::read_lease(paths);
         json!({
             "enabled": config.audio.enabled,
+            // Where speech runs unless a call says otherwise: the CPU without a graphics card.
+            "default_device": config.audio.run_on(),
             "book": book,
             "generation": {
                 "active": state.generation.active,

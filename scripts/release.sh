@@ -62,6 +62,7 @@ if [ "$OS" = linux ]; then install -m 755 scripts/start-slimllm.sh "$OUT/"; fi
 cp config/slimllm.example.toml "$OUT/slimllm.example.toml"
 cp README.md "$OUT/README.md"
 cp docs/AUDIO.md "$OUT/AUDIO.md"
+cp docs/AVATAR.md "$OUT/AVATAR.md"
 cp docs/VOICE.md "$OUT/VOICE.md"
 cp docs/MCP.md "$OUT/MCP.md"
 cp docs/REMOTE.md "$OUT/REMOTE.md"
@@ -80,6 +81,8 @@ cp crates/slimllm-gui/assets/fonts/Inter-LICENSE.txt "$OUT/THIRD_PARTY/fonts-Int
 cp crates/slimllm-gui/assets/fonts/JetBrainsMono-OFL.txt "$OUT/THIRD_PARTY/fonts-JetBrainsMono-OFL.txt"
 # The spelling dictionary built into slimllm (SCOWL); its notice must travel with copies.
 cp crates/slimllm-core/dict/README_en_US.txt "$OUT/THIRD_PARTY/dictionary-en_US-SCOWL-README.txt"
+# The word list behind the lip sync (CMU); BSD 2-clause, so its notice travels too.
+cp crates/slimllm-voice/assets/lips/cmudict-LICENSE.txt "$OUT/THIRD_PARTY/words-CMUdict-LICENSE.txt"
 for file in OFL.txt UFL.txt Hack-Regular.txt egui-icons.txt emoji-icon-font-mit-license.txt; do
   src=$(ls "$REGISTRY"/*/epaint_default_fonts-0.37.0/fonts/"$file" 2>/dev/null | head -1)
   [ -n "$src" ] || { echo "missing font licence $file (run cargo fetch)" >&2; exit 1; }
@@ -123,6 +126,15 @@ if [ "$OS" = windows ] || [ -n "${SLIMLLM_VOICES:-}" ]; then
   done
 fi
 
+# The one avatar people get: Kiana in her IT clothes, without a closet. The program copies her into
+# the user's data once (slimllm_core::avatars::add_packaged). Avatars/ is private like Voices/.
+if [ "$OS" = windows ] || [ -n "${SLIMLLM_AVATARS:-}" ]; then
+  avatars=${SLIMLLM_AVATARS:-Avatars}
+  [ -s "$avatars/Kiana.vrm" ] || { echo "missing $avatars/Kiana.vrm (set SLIMLLM_AVATARS)" >&2; exit 1; }
+  mkdir -p "$OUT/avatars"
+  cp "$avatars/Kiana.vrm" "$avatars/Kiana.personality.txt" "$OUT/avatars/"
+fi
+
 if [ "$OS" = macos ]; then
 cat > "$OUT/INSTALL.txt" <<NOTE
 SlimLLM ${VERSION} for macOS (Apple Silicon)
@@ -151,7 +163,9 @@ Windows: unzip ${NAME}.zip anywhere you like (for example your Documents folder)
 folder named ${NAME} holding the program. Nothing else is installed with it: the chat engine
 and models download on first run, and the picture engine and picture model from the Images tab.
 The narrators folder holds ready-made voice clips. The Audio tab adds them to its narrators by
-itself the first time it runs (they are for Qwen3-TTS Base).
+itself the first time it runs (they are for Qwen3-TTS Base). The avatars folder holds Kiana, the
+character of the Assistant tab; she is copied to your own avatars the first time, and an update
+never changes your avatars or their settings.
 
 1. Windows: double-click slimllm-app.exe (or run "${EXE} gui" or "${EXE} setup"). On first run it downloads the chat engine
    (llama.cpp b12069 for NVIDIA cards, about 0.7 GB) and a starter chat model you pick.
@@ -232,6 +246,11 @@ if [ "$OS" = windows ]; then
 else
   ARCHIVE="dist/${NAME}.tar.gz"
   tar -czf "$ARCHIVE" -C dist "$NAME"
+fi
+if [ "$OS" = linux ]; then
+  # What "Update and restart" downloads: only the program files (crates/slimllm-core/src/updates.rs).
+  rm -f "dist/${NAME}-update.zip"
+  (cd "$OUT" && zip -q -X "../${NAME}-update.zip" slimllm start-slimllm.sh)
 fi
 echo "== installed size (MB)"
 du -sm "$OUT" "$OUT/THIRD_PARTY" 2>/dev/null || true

@@ -107,7 +107,7 @@ pub fn audio_gpu_status(install_dir: &Path, parts: &Parts, platform: &str) -> Au
 
 /// A library in the folders Windows searches for a plain name: the program's folder,
 /// System32, Windows, then PATH.
-fn found_where_windows_looks(name: &str) -> bool {
+pub(crate) fn found_where_windows_looks(name: &str) -> bool {
     let mut dirs: Vec<PathBuf> = Vec::new();
     if let Some(dir) = std::env::current_exe()
         .ok()

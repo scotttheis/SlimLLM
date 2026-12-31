@@ -31,8 +31,15 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
         for tab in AudioState::tabs() {
             let response = crate::view_widgets::tab(ui, tab.label(), false);
             ui.interact(response.rect, tab_id(tab), Sense::hover());
-            egui::Popup::menu(&response).show(|ui| match tab {
-                AudioRibbonTab::Tools => tools_menu(ui, state, actions),
+            let menu = egui::Popup::menu(&response);
+            if tab == AudioRibbonTab::Tools {
+                crate::idle_unload::tools_popup(menu, state, |ui, state| {
+                    tools_menu(ui, state, actions);
+                });
+                continue;
+            }
+            menu.show(|ui| match tab {
+                AudioRibbonTab::Tools => {}
                 AudioRibbonTab::View => view_menu(ui, state),
                 AudioRibbonTab::Help => help_menu(ui, state),
             });
@@ -167,6 +174,10 @@ fn tools_menu(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>
     ) {
         state.audio.narrators.manager_open = true;
     }
+    ui.separator();
+    crate::audio_side::device_row(ui, state);
+    crate::idle_unload::keep_loaded_row(ui, state, crate::idle_unload::Tab::Audio);
+    crate::release_all::menu_item(ui, state, actions);
 }
 
 pub fn chat_reload_buttons(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {

@@ -10,14 +10,14 @@ use super::*;
 use crate::backend::Backend;
 use crate::backend::tests::{setup, until};
 
-struct Rig {
+pub(crate) struct Rig {
     _dir: tempfile::TempDir,
-    state: GuiState,
-    window: Backend,
-    image: ImageBackend,
+    pub(crate) state: GuiState,
+    pub(crate) window: Backend,
+    pub(crate) image: ImageBackend,
 }
 
-async fn rig(engine: FakeEngine) -> Rig {
+pub(crate) async fn rig(engine: FakeEngine) -> Rig {
     let dir = tempfile::tempdir().expect("temp dir");
     let paths = AppPaths::from_roots(dir.path().join("config"), dir.path().join("data"), None);
     std::fs::create_dir_all(dir.path().join("data")).expect("data dir");

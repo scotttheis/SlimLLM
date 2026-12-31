@@ -62,7 +62,7 @@ impl Backend {
         if self
             .models_task
             .as_ref()
-            .is_some_and(|task| !task.is_finished())
+            .is_some_and(|task| !task.is_finished() && state.model_list.fetching)
         {
             // A fetch someone asked for shows the one already running.
             state.model_list.background &= background;
@@ -214,48 +214,6 @@ impl Backend {
         });
     }
 
-    /// Restarts the engine for a load mode, then loads the selected model again.
-    pub(super) fn set_load_mode(&mut self, mode: crate::LoadMode, model: Option<String>) {
-        let (tx, router) = (self.tx.clone(), self.router.clone());
-        let Some(hook) = self.load_mode_hook.clone() else {
-            tx.send(
-                0,
-                Reply::ModelsFolder(Err("this app does not run the engine".into())),
-            );
-            return;
-        };
-        self.rt.spawn(async move {
-            match tokio::task::spawn_blocking(move || hook(mode)).await {
-                Ok(Ok(message)) => {
-                    tx.send(0, Reply::ModelsFolder(Ok(Some(message))));
-                    if let Some(model) = model {
-                        let result = router.load(&model).await;
-                        let failed = result.is_err();
-                        tx.send(
-                            0,
-                            Reply::ModelOp {
-                                load: true,
-                                model,
-                                result: result.map_err(|error| error.to_string()),
-                            },
-                        );
-                        if failed {
-                            return;
-                        }
-                    }
-                    let list = router.models().await.map_err(|error| error.to_string());
-                    tx.send(0, Reply::Models(list));
-                }
-                Ok(Err(error)) => {
-                    tx.send(0, Reply::ModelsFolder(Err(error)));
-                }
-                Err(error) => {
-                    tx.send(0, Reply::ModelsFolder(Err(error.to_string())));
-                }
-            }
-        });
-    }
-
     /// Opens the full-access terminal chat in its own window.
     pub(super) fn open_cli(&mut self, model: Option<String>, agents: Option<std::path::PathBuf>) {
         let tx = self.tx.clone();
@@ -264,6 +222,17 @@ impl Backend {
         };
         self.rt
             .spawn_blocking(move || tx.send(0, Reply::CliOpened(hook(model, agents))));
+    }
+
+    /// Tools > Release all models, for what this window does not hold itself.
+    pub(super) fn release_all(&mut self, state: &mut GuiState, force: bool) {
+        let tx = self.tx.clone();
+        let Some(hook) = self.release_all_hook.clone() else {
+            state.on_released(crate::Released::Failed("Not available here.".into()));
+            return;
+        };
+        self.rt
+            .spawn_blocking(move || tx.send(0, Reply::Released(hook(force))));
     }
 
     /// Loads or unloads a model, then reads the router's current list.

@@ -120,23 +120,25 @@ pub fn edge_drag_ended(ui: &egui::Ui, name: &'static str) -> bool {
         .is_some_and(|r| r.drag_stopped())
 }
 
-/// What the pane needs beside its contents: margins and the scroll bar. Opened with less, it
-/// was cut off on the left.
-const RIGHT_EDGES: f32 = 48.0;
+/// What the Images and Audio panes need beside `RIGHT_MIN`: their full-size buttons, margins
+/// and the scroll bar. Opened with less, they were cut off on the left.
+pub const RIGHT_EDGES: f32 = 48.0;
 
 /// A right pane: opens at its saved width, can be hidden, and remembers a dragged width.
 /// Only a drag of its edge counts: these panes also widen by themselves to fit their contents,
-/// and that must not become the saved width. `center` is the room that stays beside it.
+/// and that must not become the saved width. `center` is the room that stays beside it;
+/// with less than `RIGHT_MIN` and `edges` left over, the pane stays closed.
 pub fn right_pane(
     ui: &mut egui::Ui,
     name: &'static str,
     center: f32,
+    edges: f32,
     saved: &mut Option<f32>,
     open: &mut bool,
     contents: impl FnOnce(&mut egui::Ui),
 ) {
     let available = ui.available_width();
-    let show = *open && available >= theme::RIGHT_MIN + RIGHT_EDGES + center;
+    let show = *open && available >= theme::RIGHT_MIN + edges + center;
     let (lo, hi) = (
         theme::RIGHT_MIN,
         (available - center).clamp(theme::RIGHT_MIN, RIGHT_MAX),

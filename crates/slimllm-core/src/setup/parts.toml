@@ -249,6 +249,17 @@ url = "https://huggingface.co/mradermacher/Goetia-26B-A4B-v1.3-Absolute-Heretic-
 licence = "Apache-2.0"
 min_vram_mib = 23000
 
+[[model]]
+id = "hemmingway-27b-heretic"
+name = "Hemmingway 1 27B Heretic V3"
+about = "Creative writing with reduced refusals. Q4_K_M; personal, noncommercial use."
+file = "Hemmingway-1-Heretic-V3/Hemmingway-1-Heretic-MTP-V3-Final-Q4_K_M.gguf"
+bytes = 16810714272
+sha256 = "35ff3f39afa384e5781ea60aad434a6c3c2a896e12125f18ea7e1fb316b5cd65"
+url = "https://huggingface.co/brainnxdomain/Hemmingway-1-Heretic-MTP-V3-Final-GGUF/resolve/b34efe64c33ae2081b76ca1fc9dc0b45e3013829/Hemmingway-1-Heretic-MTP-V3-Final-Q4_K_M.gguf"
+licence = "CC-BY-NC-4.0"
+min_vram_mib = 23000
+
 [[pick]]
 min_vram_mib = 6000
 coding = "qwen-4b-vision"

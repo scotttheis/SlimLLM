@@ -249,7 +249,7 @@ pub async fn release(
 /// Kills the process the owner started on the GPU, if it still runs under its own name, and
 /// waits for it to be gone. Without a recorded name nothing is killed: the pid may belong to
 /// another program by now.
-async fn kill_child(lease: &Lease) {
+pub(super) async fn kill_child(lease: &Lease) {
     let (Some(pid), Some(name)) = (lease.child_pid, lease.child_name.as_deref()) else {
         return;
     };
@@ -308,11 +308,26 @@ pub struct SlimHost {
     pub exe: PathBuf,
 }
 
+impl SlimHost {
+    /// The engine at `base`, or where the settings put it.
+    fn router(&self, base: Option<String>) -> Result<RouterClient> {
+        let own = || format!("http://127.0.0.1:{}", self.config.engine.port);
+        RouterClient::new(base.unwrap_or_else(own), first_api_key(&self.paths))
+    }
+}
+
 impl EngineHost for SlimHost {
     fn loaded_models(&self) -> BoxFut<'_, Result<Vec<String>>> {
         Box::pin(async move {
             let status = control::status(&self.paths).await?;
-            Ok(status.active_models.into_iter().map(|m| m.id).collect())
+            if status.running {
+                return Ok(status.active_models.into_iter().map(|m| m.id).collect());
+            }
+            // The record of the engine can be lost while the engine lives on; then it is
+            // asked itself. No answer means there is none.
+            let mut models = self.router(None)?.models().await.unwrap_or_default();
+            models.retain(|m| m.status.as_deref().is_some_and(|s| s != "unloaded"));
+            Ok(models.into_iter().map(|m| m.id).collect())
         })
     }
 
@@ -320,14 +335,9 @@ impl EngineHost for SlimHost {
         let model = model.to_string();
         Box::pin(async move {
             let status = control::status(&self.paths).await?;
-            let Some(api) = status.api_url else {
-                return Ok(());
-            };
-            let base = api.trim_end_matches("/v1").to_string();
-            RouterClient::new(base, first_api_key(&self.paths))?
-                .unload(&model)
-                .await?;
-            Ok(())
+            let base = status.api_url;
+            let base = base.map(|api| api.trim_end_matches("/v1").to_owned());
+            self.router(base)?.unload(&model).await
         })
     }
 

@@ -30,7 +30,6 @@ pub fn voice_section(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<
         {
             actions.extend(state.voice_switch(on));
         }
-        crate::voice_transport::buttons(ui, state);
     });
     if let Some(shown) = state.voice.ui.clone() {
         running_controls(ui, state, &shown);
@@ -77,6 +76,8 @@ fn running_controls(ui: &mut egui::Ui, state: &mut GuiState, shown: &crate::voic
 }
 
 fn voice_picker(ui: &mut egui::Ui, state: &mut GuiState, enabled: bool) {
+    // An avatar's voice is chosen in one place only: with its personality.
+    let avatars = state.tool == crate::state::Tool::Assistant && state.avatar.chosen.is_some();
     let current = if state.voice.prefs.voice.is_empty() {
         DEFAULT_VOICE.to_string()
     } else {
@@ -84,26 +85,32 @@ fn voice_picker(ui: &mut egui::Ui, state: &mut GuiState, enabled: bool) {
     };
     let mut chosen: Option<String> = None;
     ui.horizontal_wrapped(|ui| {
-        ui.add_enabled_ui(enabled, |ui| {
-            ComboBox::from_id_salt("voice-picker")
-                .width((ui.available_width() - 140.0).max(80.0))
-                .truncate()
-                .selected_text(current.as_str())
-                .show_ui(ui, |ui| {
-                    if ui
-                        .selectable_label(state.voice.prefs.voice.is_empty(), DEFAULT_VOICE)
-                        .clicked()
-                    {
-                        chosen = Some(String::new());
-                    }
-                    for name in &state.voice.voices {
-                        let selected = state.voice.prefs.voice == *name;
-                        if ui.selectable_label(selected, name).clicked() {
-                            chosen = Some(name.clone());
+        if avatars {
+            let now = state.voice.speaking_voice();
+            ui.label(if now.is_empty() { DEFAULT_VOICE } else { now })
+                .on_hover_text("Choose the avatar's voice under Personality, Edit.");
+        } else {
+            ui.add_enabled_ui(enabled, |ui| {
+                ComboBox::from_id_salt("voice-picker")
+                    .width((ui.available_width() - 140.0).max(80.0))
+                    .truncate()
+                    .selected_text(current.as_str())
+                    .show_ui(ui, |ui| {
+                        if ui
+                            .selectable_label(state.voice.prefs.voice.is_empty(), DEFAULT_VOICE)
+                            .clicked()
+                        {
+                            chosen = Some(String::new());
                         }
-                    }
-                });
-        });
+                        for name in &state.voice.voices {
+                            let selected = state.voice.prefs.voice == *name;
+                            if ui.selectable_label(selected, name).clicked() {
+                                chosen = Some(name.clone());
+                            }
+                        }
+                    });
+            });
+        }
         let can_preview = enabled && state.voice.prefs.speak;
         if ui
             .add_enabled(can_preview, egui::Button::new("Preview"))
@@ -126,6 +133,10 @@ fn voice_picker(ui: &mut egui::Ui, state: &mut GuiState, enabled: bool) {
     });
     if let Some(name) = chosen {
         state.voice.set_voice(&name);
+    }
+    if avatars {
+        let own = "The avatar's voice is chosen under Personality, Edit.";
+        ui.add(egui::Label::new(theme::muted(ui, own)).wrap());
     }
     if !state.voice.folder_note.is_empty() {
         ui.add(egui::Label::new(theme::muted(ui, state.voice.folder_note.clone())).wrap());

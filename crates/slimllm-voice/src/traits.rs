@@ -58,6 +58,10 @@ pub trait AudioOut: Send + Sync {
     fn is_playing(&self) -> bool;
     /// Holds or releases the sound; nothing queued is lost.
     fn set_paused(&self, _paused: bool) {}
+    /// The device is gone and its sound waits for the next one: nothing is heard now.
+    fn is_waiting(&self) -> bool {
+        false
+    }
     /// Sound queued and not yet heard, when the output can tell.
     fn queued(&self) -> Option<std::time::Duration> {
         None

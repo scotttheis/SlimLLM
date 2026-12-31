@@ -131,6 +131,24 @@ impl SampleQueue {
         self.read.store(write, Ordering::Release);
     }
 
+    /// Everything still queued, paused or not, leaving the queue empty. Only for a queue no
+    /// stream reads any more.
+    pub(crate) fn take(&self) -> Vec<f32> {
+        let _producer = match self.producer.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let read = self.read.load(Ordering::Acquire);
+        let queued = self.len();
+        let samples = (0..queued)
+            .map(|at| &self.samples[read.wrapping_add(at) % self.samples.len()])
+            .map(|sample| f32::from_bits(sample.load(Ordering::Relaxed)))
+            .collect();
+        self.read
+            .store(read.wrapping_add(queued), Ordering::Release);
+        samples
+    }
+
     pub(crate) fn is_playing(&self) -> bool {
         self.read.load(Ordering::Acquire) != self.write.load(Ordering::Acquire)
     }

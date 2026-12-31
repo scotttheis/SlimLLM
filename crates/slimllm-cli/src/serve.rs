@@ -6,7 +6,8 @@ use std::time::Duration;
 use anyhow::bail;
 use slimllm_core::engine::process::program_name;
 use slimllm_core::engine::state::{
-    RunState, live_state, remove_file_if_present, state_file, stop_request_file, write_state,
+    RunState, live_state, read_state, remove_file_if_present, state_file, stop_request_file,
+    write_state,
 };
 use slimllm_core::engine::{
     EngineStatus, EngineSupervisor, SupervisorOptions, local_base_url, prepare_launch,
@@ -44,7 +45,10 @@ pub async fn serve(ctx: &Ctx) -> anyhow::Result<()> {
     // Written before starting so `slimllm stop` can find a server that is still starting.
     write_state(&ctx.paths, &state)?;
     let result = run(ctx, options, &mut state).await;
-    remove_file_if_present(&state_file(&ctx.paths));
+    // Another server may have written its own by now.
+    if read_state(&ctx.paths).is_none_or(|now| now.serve_pid == state.serve_pid) {
+        remove_file_if_present(&state_file(&ctx.paths));
+    }
     remove_file_if_present(&stop_file);
     result
 }
@@ -84,6 +88,10 @@ async fn run(ctx: &Ctx, options: SupervisorOptions, state: &mut RunState) -> any
             () = tokio::time::sleep(Duration::from_millis(300)) => {
                 if stop_file.exists() {
                     break;
+                }
+                // Without its record nobody finds this server, and the next start fails.
+                if state.engine_pid.is_some() && !state_file(&ctx.paths).exists() {
+                    write_state(&ctx.paths, state)?;
                 }
             }
             changed = statuses.changed() => {

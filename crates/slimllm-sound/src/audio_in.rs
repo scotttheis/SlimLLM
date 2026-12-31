@@ -1,20 +1,21 @@
 //! Microphone capture through CPAL: mono, resampled to 16 kHz, delivered as 512-sample frames.
 //!
-//! The audio callback only downmixes and queues (oldest samples dropped on overflow, counted).
-//! A worker thread resamples and cuts frames. If the device disappears the worker ends and
-//! drops the frame callback, so whoever listens notices instead of waiting forever; nothing here
-//! panics because a microphone was unplugged.
+//! The audio callback only downmixes and queues (oldest samples dropped on overflow).
+//! A worker thread resamples and cuts frames. When the microphone goes away or the system
+//! picks another one (a headset plugged in or out), the capture moves to the current one by
+//! itself; the listener only gets silence in between.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample};
 
 use crate::SoundError;
+use crate::current_device::{self, Held, Running, Side};
 use crate::input_queue::InputQueue;
 use crate::stream_resample::StreamResampler;
 
@@ -30,10 +31,7 @@ pub fn input_device_names() -> Vec<String> {
     let host = cpal::default_host();
     match host.input_devices() {
         Ok(devices) => devices
-            .map(|device| match device.description() {
-                Ok(description) => description.name().to_owned(),
-                Err(_) => device.to_string(),
-            })
+            .map(|device| current_device::name(&device))
             .collect(),
         Err(error) => {
             tracing::warn!(%error, "could not list audio input devices");
@@ -42,8 +40,12 @@ pub fn input_device_names() -> Vec<String> {
     }
 }
 
+/// How often the stream is checked, and tried again while there is no microphone.
+const CHECK: Duration = Duration::from_millis(100);
+/// How often an open stream asks whether another microphone is the current one now.
+const FOLLOW: Duration = Duration::from_secs(1);
+
 pub struct MicCapture {
-    queue: Arc<InputQueue>,
     stop: Arc<AtomicBool>,
     lost: Arc<AtomicBool>,
     control: Option<Sender<()>>,
@@ -51,44 +53,70 @@ pub struct MicCapture {
     worker: Option<JoinHandle<()>>,
 }
 
-type Opened = (Arc<InputQueue>, u32, Arc<AtomicBool>);
+/// Device samples and their rate.
+type Source = (Arc<InputQueue>, u32);
+/// Opens and starts a stream: returns what keeps it alive and where its samples go. The flag
+/// is set when the stream ends by itself.
+type Opener = fn(&str, Arc<AtomicBool>) -> Result<(Box<dyn Held>, Source), SoundError>;
 
 impl MicCapture {
-    /// Opens the default input device when `device_name` is empty, or the exactly named one, and
-    /// starts delivering frames to `on_frame`. `on_frame` returns `false` to stop the capture.
+    /// Opens the default input device when `device_name` is empty, or the exactly named one (the
+    /// default one while that is not connected), and starts delivering frames to `on_frame`.
+    /// `on_frame` returns `false` to stop the capture.
     pub fn start(
         device_name: &str,
         on_frame: impl FnMut(&[f32; CAPTURE_FRAME]) -> bool + Send + 'static,
     ) -> Result<Self, SoundError> {
+        Self::with_opener(device_name, open_stream, on_frame)
+    }
+
+    fn with_opener(
+        device_name: &str,
+        opener: Opener,
+        on_frame: impl FnMut(&[f32; CAPTURE_FRAME]) -> bool + Send + 'static,
+    ) -> Result<Self, SoundError> {
         let name = device_name.to_owned();
+        let lost = Arc::new(AtomicBool::new(false));
         let (control_tx, control_rx) = mpsc::channel();
+        let (source_tx, source_rx) = mpsc::channel();
         let (ready_tx, ready_rx) = mpsc::sync_channel(1);
+        let thread_lost = lost.clone();
         let stream_thread = thread::Builder::new()
             .name("slimllm-cpal-input".into())
-            .spawn(move || run_input_thread(&name, control_rx, ready_tx))
+            .spawn(move || {
+                run_input_thread(
+                    &name,
+                    opener,
+                    &control_rx,
+                    &source_tx,
+                    &ready_tx,
+                    &thread_lost,
+                );
+            })
             .map_err(|error| {
                 SoundError::StreamConfig(format!("Could not start audio input: {error}"))
             })?;
-        let opened: Result<Opened, SoundError> = match ready_rx.recv() {
-            Ok(result) => result,
-            Err(error) => Err(SoundError::StreamConfig(format!(
+        let opened = ready_rx.recv().unwrap_or_else(|error| {
+            Err(SoundError::StreamConfig(format!(
                 "Audio input did not finish opening: {error}"
-            ))),
-        };
-        let (queue, device_rate, lost) = match opened {
-            Ok(opened) => opened,
+            )))
+        });
+        let resampler =
+            opened.and_then(|(queue, rate)| Ok((queue, StreamResampler::new(rate, CAPTURE_RATE)?)));
+        let (queue, resampler) = match resampler {
+            Ok(ready) => ready,
             Err(error) => {
+                drop(control_tx);
                 let _ = stream_thread.join();
                 return Err(error);
             }
         };
-        let resampler = StreamResampler::new(device_rate, CAPTURE_RATE)?;
         let stop = Arc::new(AtomicBool::new(false));
         let worker = {
-            let (queue, stop, lost) = (queue.clone(), stop.clone(), lost.clone());
+            let (stop, lost) = (stop.clone(), lost.clone());
             thread::Builder::new()
                 .name("slimllm-mic-frames".into())
-                .spawn(move || run_worker(&queue, &stop, &lost, resampler, on_frame))
+                .spawn(move || run_worker(queue, &source_rx, &stop, &lost, resampler, on_frame))
                 .map_err(|error| {
                     SoundError::StreamConfig(format!(
                         "Could not start the microphone worker: {error}"
@@ -96,7 +124,6 @@ impl MicCapture {
                 })?
         };
         Ok(Self {
-            queue,
             stop,
             lost,
             control: Some(control_tx),
@@ -105,13 +132,8 @@ impl MicCapture {
         })
     }
 
-    /// Device samples dropped because the worker could not keep up.
-    #[must_use]
-    pub fn dropped_samples(&self) -> u64 {
-        self.queue.dropped_samples()
-    }
-
-    /// True once the device reported an error (unplugged, disabled, privacy switch).
+    /// True while there is no microphone (unplugged, disabled, privacy switch); the capture
+    /// carries on when there is one again.
     #[must_use]
     pub fn is_lost(&self) -> bool {
         self.lost.load(Ordering::SeqCst)
@@ -141,16 +163,33 @@ impl Drop for MicCapture {
 }
 
 fn run_worker(
-    queue: &InputQueue,
+    mut queue: Arc<InputQueue>,
+    sources: &Receiver<Source>,
     stop: &AtomicBool,
     lost: &AtomicBool,
     mut resampler: StreamResampler,
     mut on_frame: impl FnMut(&[f32; CAPTURE_FRAME]) -> bool,
 ) {
+    // One frame's worth of time.
+    const WAIT: Duration = Duration::from_millis(CAPTURE_FRAME as u64 * 1000 / CAPTURE_RATE as u64);
     let mut ready: Vec<f32> = Vec::new();
-    while !stop.load(Ordering::SeqCst) && !lost.load(Ordering::SeqCst) {
-        let raw = queue.take(Duration::from_millis(50));
+    while !stop.load(Ordering::SeqCst) {
+        while let Ok((next, rate)) = sources.try_recv() {
+            match StreamResampler::new(rate, CAPTURE_RATE) {
+                Ok(new) => (queue, resampler) = (next, new),
+                Err(error) => {
+                    tracing::error!(%error, "microphone resampling failed");
+                    return;
+                }
+            }
+            ready.clear();
+        }
+        let raw = queue.take(WAIT);
         if raw.is_empty() {
+            // Silence while there is no microphone, so a sentence cut off by it still ends.
+            if lost.load(Ordering::SeqCst) && !on_frame(&[0.0; CAPTURE_FRAME]) {
+                return;
+            }
             continue;
         }
         match resampler.process(&raw) {
@@ -172,53 +211,62 @@ fn run_worker(
 
 fn run_input_thread(
     device_name: &str,
-    control: Receiver<()>,
-    ready: mpsc::SyncSender<Result<Opened, SoundError>>,
+    opener: Opener,
+    control: &Receiver<()>,
+    sources: &Sender<Source>,
+    ready: &mpsc::SyncSender<Result<Source, SoundError>>,
+    lost: &Arc<AtomicBool>,
 ) {
-    match open_stream(device_name) {
-        Ok((stream, opened)) => {
-            if let Err(error) = stream.play() {
-                let _ = ready.send(Err(SoundError::StreamConfig(format!(
-                    "Could not start the audio input stream: {error}"
-                ))));
+    let mut stream = match opener(device_name, lost.clone()) {
+        Ok((stream, source)) => {
+            if ready.send(Ok(source)).is_err() {
                 return;
             }
-            if ready.send(Ok(opened)).is_err() {
-                return;
-            }
-            let _ = control.recv();
-            drop(stream);
+            Some(stream)
         }
         Err(error) => {
             let _ = ready.send(Err(error));
+            return;
         }
-    }
-}
-
-fn select_device(host: &cpal::Host, device_name: &str) -> Result<cpal::Device, SoundError> {
-    if device_name.is_empty() {
-        return host
-            .default_input_device()
-            .ok_or_else(|| SoundError::NoInputDevice("connect a microphone and try again".into()));
-    }
-    let devices = host.input_devices().map_err(|error| {
-        SoundError::StreamConfig(format!("Could not list input devices: {error}"))
-    })?;
-    for device in devices {
-        if let Ok(description) = device.description()
-            && description.name() == device_name
+    };
+    let mut followed = Instant::now();
+    while let Err(RecvTimeoutError::Timeout) = control.recv_timeout(CHECK) {
+        if let Some(open) = &stream
+            && !lost.load(Ordering::SeqCst)
         {
-            return Ok(device);
+            if followed.elapsed() < FOLLOW {
+                continue;
+            }
+            followed = Instant::now();
+            if !open.moved() {
+                continue;
+            }
+        }
+        if stream.take().is_some() {
+            tracing::warn!("the microphone changed; moving to the current one");
+        }
+        // The system may still be busy changing devices, or have no microphone for now.
+        lost.store(false, Ordering::SeqCst);
+        match opener(device_name, lost.clone()) {
+            Ok((opened, source)) => {
+                if sources.send(source).is_err() {
+                    return;
+                }
+                stream = Some(opened);
+            }
+            Err(_) => lost.store(true, Ordering::SeqCst),
         }
     }
-    Err(SoundError::NoInputDevice(format!(
-        "no input device is named '{device_name}'"
-    )))
 }
 
-fn open_stream(device_name: &str) -> Result<(cpal::Stream, Opened), SoundError> {
+/// The real [`Opener`].
+fn open_stream(
+    device_name: &str,
+    lost: Arc<AtomicBool>,
+) -> Result<(Box<dyn Held>, Source), SoundError> {
     let host = cpal::default_host();
-    let device = select_device(&host, device_name)?;
+    let device = current_device::select(&host, Side::Input, device_name)
+        .ok_or_else(|| SoundError::NoInputDevice("connect a microphone and try again".into()))?;
     let supported = device.default_input_config().map_err(|error| {
         SoundError::StreamConfig(format!(
             "Could not read the input device configuration: {error}"
@@ -232,11 +280,10 @@ fn open_stream(device_name: &str) -> Result<(cpal::Stream, Opened), SoundError> 
         ));
     }
     let queue = Arc::new(InputQueue::new(rate as usize * QUEUE_SECONDS));
-    let lost = Arc::new(AtomicBool::new(false));
     let config = supported.config();
     macro_rules! build {
         ($t:ty) => {
-            build_stream::<$t>(&device, config, channels, queue.clone(), lost.clone())
+            build_stream::<$t>(&device, config, channels, queue.clone(), lost)
         };
     }
     let stream = match supported.sample_format() {
@@ -259,7 +306,11 @@ fn open_stream(device_name: &str) -> Result<(cpal::Stream, Opened), SoundError> 
     .map_err(|error| {
         SoundError::StreamConfig(format!("Could not open the microphone stream: {error}"))
     })?;
-    Ok((stream, (queue, rate, lost)))
+    stream.play().map_err(|error| {
+        SoundError::StreamConfig(format!("Could not start the audio input stream: {error}"))
+    })?;
+    let running = Running::new(stream, Side::Input, device_name, &device);
+    Ok((Box::new(running), (queue, rate)))
 }
 
 fn build_stream<T>(
@@ -287,9 +338,15 @@ where
             queue.push(&mono);
         },
         move |error| {
-            tracing::error!(%error, "audio input stream failed");
-            lost.store(true, Ordering::SeqCst);
+            if crate::ends_stream(error.kind()) {
+                tracing::warn!(%error, "audio input stream ended");
+                lost.store(true, Ordering::SeqCst);
+            }
         },
         None,
     )
 }
+
+#[cfg(test)]
+#[path = "audio_in_tests.rs"]
+mod tests;

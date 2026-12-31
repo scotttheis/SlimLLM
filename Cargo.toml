@@ -9,6 +9,7 @@ members = [
     "crates/slimllm-image",
     "crates/slimllm-sound",
     "crates/slimllm-voice",
+    "crates/slimllm-avatar",
     "crates/mock-engine",
 ]
 # Upstream code kept verbatim (17.3 design, the project plan Section 8); our lint and test rules do not run over it.
@@ -22,7 +23,7 @@ resolver = "3"
 debug-assertions = false
 
 [workspace.package]
-version = "1.0.8"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.99.1"
 
@@ -76,8 +77,10 @@ quick-xml = "0.42"
 html5ever = "0.40"
 markup5ever_rcdom = "=0.40.1"
 # Images (19.B): read and write pictures; both already in Cargo.lock through eframe/any-tts.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 base64 = "0.22"
+# The Assistant tab's character (24.2): 3D maths, no dependencies of its own.
+glam = { version = "0.34", default-features = false, features = ["std"] }
 
 # any-tts 0.2.0 vendored with a small hook patch for voice cloning (the design notes 7.1, 7.3).
 [patch.crates-io]

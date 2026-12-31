@@ -20,6 +20,8 @@ use crate::config::Config;
 use crate::download::{self, Cancel, DownloadError, DownloadFile, Progress};
 use crate::paths::AppPaths;
 
+#[cfg(windows)]
+pub(crate) use cuda::found_where_windows_looks;
 pub use cuda::{
     AudioGpuStatus, CudaSource, audio_gpu_status, cuda_dir, install_cuda, installed_cuda,
     unpack_cuda,

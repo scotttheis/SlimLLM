@@ -7,6 +7,7 @@ pub mod lease;
 pub mod log;
 pub mod models;
 pub mod process;
+pub mod release_all;
 pub mod state;
 pub mod supervisor;
 

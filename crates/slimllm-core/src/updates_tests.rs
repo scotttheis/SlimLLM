@@ -54,13 +54,13 @@ fn a_beta_tag_parses_and_sorts_below_its_release() {
 }
 
 #[test]
-fn an_offer_needs_a_newer_release_with_this_computers_file() {
+fn an_offer_needs_a_newer_finished_release() {
     let offer = offer_from(&release("v0.2.0", &asset("0.2.0")), "0.1.0").unwrap();
     assert_eq!(offer.version, "0.2.0");
     assert_eq!(offer.sha256, "abcd");
     assert_eq!(offer.notes, "Fixed things.");
     assert!(offer_from(&release("v0.1.0", &asset("0.1.0")), "0.1.0").is_none());
-    assert!(offer_from(&release("v0.2.0", "something-else.zip"), "0.1.0").is_none());
+    assert!(offer.can_install());
     let mut draft = release("v0.2.0", &asset("0.2.0"));
     draft["prerelease"] = json!(true);
     assert!(offer_from(&draft, "0.1.0").is_none());
@@ -72,14 +72,69 @@ async fn an_empty_feed_asks_nobody() {
     assert_eq!(check(&client, "", "0.1.0").await, Ok(None));
 }
 
-#[cfg(target_os = "macos")]
 #[tokio::test]
-async fn macos_update_check_is_disabled() {
-    assert!(UpdatesConfig::default().feed.is_empty());
-    assert_eq!(
-        check(&reqwest::Client::new(), "invalid-url", "0.1.0").await,
-        Ok(None)
-    );
+async fn a_release_without_a_file_for_this_computer_is_told_but_not_installed() {
+    let offer = offer_from(&release("v0.2.0", "something-else.zip"), "0.1.0").unwrap();
+    assert_eq!(offer.page, "https://example.invalid/release");
+    assert!(!offer.can_install());
+    let tmp = tempfile::tempdir().unwrap();
+    let client = crate::setup::download_client().unwrap();
+    let staging = tmp.path().join("staging");
+    let done = install(
+        &client,
+        &offer,
+        tmp.path(),
+        &staging,
+        &Cancel::new(),
+        &|_| {},
+    )
+    .await;
+    assert!(done.unwrap_err().contains("no update file"));
+    assert!(!staging.exists());
+    // A file GitHub gives no checksum for counts as none.
+    let mut unchecked = release("v0.2.0", &asset("0.2.0"));
+    unchecked["assets"][0]["digest"] = Value::Null;
+    assert!(!offer_from(&unchecked, "0.1.0").unwrap().can_install());
+}
+
+#[test]
+fn the_program_starts_again_with_what_it_was_started_with() {
+    let tmp = tempfile::tempdir().unwrap();
+    let program = tmp.path().join("slimllm");
+    let args = || ["gui".into(), "--url".into(), "x".into()];
+    let command = restart_command(&program, args());
+    assert_eq!(command.get_program(), program.as_os_str());
+    assert_eq!(command.get_args().count(), 3);
+    let script = tmp.path().join(START_SCRIPT);
+    std::fs::write(&script, "").unwrap();
+    let command = restart_command(&program, args());
+    let expected = if cfg!(target_os = "linux") {
+        &script
+    } else {
+        &program
+    };
+    assert_eq!(command.get_program(), expected.as_os_str());
+}
+
+#[cfg(unix)]
+#[test]
+fn new_programs_can_be_run() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let (files, zip) = (tmp.path().join("files"), tmp.path().join("u.zip"));
+    let program = tmp.path().join("app");
+    std::fs::create_dir_all(&files).unwrap();
+    std::fs::create_dir_all(&program).unwrap();
+    std::fs::write(program.join("slimllm"), "old").unwrap();
+    archive(&zip, &[("slimllm", "new"), (START_SCRIPT, "new")]);
+    let names = unpack(&zip, &files, "slimllm").unwrap();
+    swap(&files, &program, &names).unwrap();
+    for name in names {
+        let file = program.join(name);
+        assert_eq!(text(&file), "new");
+        let mode = file.metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o111, 0o111);
+    }
 }
 
 fn archive(path: &Path, files: &[(&str, &str)]) {

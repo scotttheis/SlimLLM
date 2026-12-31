@@ -87,17 +87,22 @@ impl GuiState {
         match event {
             LoopEvent::Content(text) => {
                 self.model_status = Some("loaded".into());
+                let text = self.feel(&text, false);
+                if text.is_empty() {
+                    return;
+                }
                 #[cfg(feature = "voice")]
                 self.voice_speak_delta(&text);
                 match self.lines.last_mut() {
                     Some(line) if line.role == Role::Assistant => line.text.push_str(&text),
                     _ => self.push(Role::Assistant, text),
                 }
+                self.avatar_hears(false);
             }
             // The desktop app uses the ordinary tool loop; only the TUI can send this.
             LoopEvent::Interjected { .. } => {}
-            // Only sent when a context size is given, which the app does not do.
-            LoopEvent::Notice(_) | LoopEvent::Tokens(_) => {}
+            LoopEvent::Notice(text) => self.push(Role::Info, text),
+            LoopEvent::Tokens(used) => self.on_tokens(used),
             LoopEvent::CallStarted(call) => self.push_tool(ToolBlock {
                 call_id: call.id,
                 name: call.name,
@@ -172,15 +177,28 @@ impl GuiState {
     /// The turn is over: replace its live lines with the messages the loop sent, so the
     /// chat shows and saves exactly that conversation.
     pub(crate) fn finish_loop(&mut self, outcome: LoopOutcome, approvals: ChatApprovals) {
-        self.tools.approvals = approvals;
         let keep = self.answer_start;
         // Keep the measured call times; the messages do not carry them.
         let times: Vec<(String, Option<Duration>)> = self.lines[keep..]
             .iter()
             .filter_map(|l| l.tool.as_ref().map(|t| (t.call_id.clone(), t.elapsed)))
             .collect();
-        self.lines.truncate(keep);
-        let mut replayed = lines_from_messages(&outcome.messages);
+        // Summarized on the way: the shorter conversation goes on as a chat of its own, and
+        // the one saved so far stays in the list.
+        let messages = match outcome.compacted {
+            Some(all) => {
+                self.start_shorter_chat();
+                all
+            }
+            None => {
+                self.lines.truncate(keep);
+                outcome.messages
+            }
+        };
+        // After the above, which starts them over.
+        self.tools.approvals = approvals;
+        let mut replayed = lines_from_messages(&messages);
+        self.without_tags(&mut replayed);
         for block in replayed.iter_mut().filter_map(|l| l.tool.as_mut()) {
             if let Some((_, elapsed)) = times.iter().find(|(id, _)| *id == block.call_id) {
                 block.elapsed = *elapsed;

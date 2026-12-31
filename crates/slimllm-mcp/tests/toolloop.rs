@@ -98,6 +98,7 @@ async fn run(
         enabled: None,
         web: None,
         computer: None,
+        avatar: None,
         picture: false,
         disabled: None,
     };
@@ -290,6 +291,7 @@ async fn a_tool_switched_off_for_the_chat_is_refused() {
         enabled: Some(&enabled),
         web: None,
         computer: None,
+        avatar: None,
         picture: false,
         disabled: None,
     };
@@ -327,6 +329,7 @@ async fn cancelling_stops_the_running_tool() {
         enabled: None,
         web: None,
         computer: None,
+        avatar: None,
         picture: false,
         disabled: None,
     };
@@ -381,6 +384,7 @@ async fn full_access_tools_run_without_asking_and_only_when_switched_on() {
             enabled: None,
             web: None,
             computer: on.then_some(&computer),
+            avatar: None,
             picture: false,
             disabled: None,
         };
@@ -424,6 +428,7 @@ async fn a_nearly_full_context_is_summarized_and_the_work_goes_on() {
             enabled: None,
             web: None,
             computer: None,
+            avatar: None,
             picture: false,
             disabled: None,
         };
@@ -473,6 +478,7 @@ async fn an_unknown_context_size_is_read_during_the_turn() {
             enabled: None,
             web: None,
             computer: None,
+            avatar: None,
             picture: false,
             disabled: None,
         };

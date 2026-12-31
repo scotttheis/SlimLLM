@@ -144,3 +144,22 @@ async fn continue_saved_chat_appends_to_the_edited_answer() {
     assert_eq!(params["continue_final_message"], "content");
     assert_eq!(params["add_generation_prompt"], false);
 }
+
+#[tokio::test]
+async fn continue_saved_chat_answers_an_unanswered_question() {
+    let setup = setup(Config::default()).await;
+    let question = json!({"role":"user","content":"hello","time":"2026-11-18T00:00:00Z"});
+    // The second chat was stopped before the answer's first word.
+    let stopped = json!({"role":"assistant","content":"","time":"2026-11-18T00:00:01Z"});
+    for messages in [json!([question]), json!([question, stopped])] {
+        let id = saved_chat(&setup, messages).await;
+        let continued = call(&setup, "continue_saved_chat", json!({"id":id})).await;
+        assert_eq!(continued.is_error, Some(false), "{continued:?}");
+        let chat = call(&setup, "get_saved_chat", json!({"id":id}))
+            .await
+            .structured_content
+            .unwrap();
+        assert_eq!(chat["messages"].as_array().unwrap().len(), 2);
+        assert_eq!(chat["messages"][1]["content"], "Hello from mock engine.");
+    }
+}

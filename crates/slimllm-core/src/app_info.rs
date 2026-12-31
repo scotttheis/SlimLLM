@@ -27,6 +27,9 @@ pub const KEYS: &[(&str, &str, &str)] = &[
         "move between buttons and fields",
     ),
     ("Enter, Space", "on a button", "press it"),
+    ("Drag", "on the avatar", "turn it"),
+    ("Mouse wheel", "on the avatar", "closer or further"),
+    ("Double-click", "on the avatar", "front view again"),
 ];
 
 /// Audio's Help page: (step, what to do).

@@ -23,6 +23,8 @@ hex.workspace = true
 serde_json.workspace = true
 ptts = { version = "=0.7.1", default-features = false, features = ["hf"] }
 xn = "0.2.14"
+rustfft = "6"
+flate2 = "1"
 tract-onnx = "0.23.10"
 tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
 

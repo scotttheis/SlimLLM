@@ -111,10 +111,7 @@ impl AudioRuntime {
                 return Err(error);
             }
         };
-        let device = device_override.unwrap_or(match config.audio.device {
-            AudioDevice::Gpu => Device::Gpu,
-            AudioDevice::Cpu => Device::Cpu,
-        });
+        let device = device_override.unwrap_or_else(|| config.audio.run_on());
         let taken = if device == Device::Gpu {
             match gpu::take_gpu(
                 self.options.host.as_ref(),

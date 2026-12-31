@@ -188,7 +188,7 @@ impl SlimServer {
     }
 
     #[tool(
-        description = "Continue writing the final assistant answer in a saved chat, including text changed by edit_saved_chat_message. The model appends to the existing answer. Ask the user to approve changing the saved chat and running the model first.",
+        description = "Carry on a saved chat, like the Continue button. When it ends with an answer, the model writes on from the end of that answer, including text changed by edit_saved_chat_message. When it ends with an unanswered question or tool results, the model answers that. To say something new, use send_saved_chat. Ask the user to approve changing the saved chat and running the model first.",
         annotations(
             title = "Continue saved chat answer",
             read_only_hint = false,
@@ -206,15 +206,25 @@ impl SlimServer {
             Ok(chat) => chat,
             Err(error) => return failure(error),
         };
-        if !chat.messages.last().is_some_and(|message| {
+        // An answer that was stopped before its first word is asked for again.
+        while chat.messages.last().is_some_and(|message| {
             message.role == "assistant"
-                && !message.content.is_empty()
+                && message.content.is_empty()
                 && message.tool_calls.is_empty()
-        }) || !chat.messages.iter().any(|message| message.role == "user")
-        {
-            return failure("saved chat must end with an assistant answer containing text");
+        }) {
+            chat.messages.pop();
         }
-        self.generate_saved_reply(&store, &mut chat, &context, true)
+        if !chat.messages.iter().any(|message| message.role == "user") {
+            return failure("nothing to continue yet: the saved chat has no user message");
+        }
+        let Some(last) = chat.messages.last() else {
+            return failure("nothing to continue yet: the saved chat is empty");
+        };
+        if !last.tool_calls.is_empty() {
+            return failure("the saved chat ends with a tool call that has no result");
+        }
+        let write_on = last.role == "assistant";
+        self.generate_saved_reply(&store, &mut chat, &context, write_on)
             .await
     }
 

@@ -76,10 +76,10 @@ pub struct Backend {
     pub presets_path: Option<PathBuf>,
     /// Saves a new models folder and restarts the engine (see `GuiOptions`).
     pub models_folder_hook: Option<crate::ModelsFolderHook>,
-    pub load_mode_hook: Option<crate::LoadModeHook>,
     /// Starts the engine when the app opens and when it stops.
     pub engine: keeper::Keeper,
     pub open_cli_hook: Option<crate::OpenCliHook>,
+    pub release_all_hook: Option<crate::ReleaseAllHook>,
     /// Where the folder dialog starts.
     pub models_folder: Option<PathBuf>,
     /// MCP servers once started (task 8.7); `mcp_ready` delivers them.
@@ -129,9 +129,9 @@ impl Backend {
             store,
             presets_path: None,
             models_folder_hook: None,
-            load_mode_hook: None,
             engine: keeper::Keeper::default(),
             open_cli_hook: None,
+            release_all_hook: None,
             models_folder: None,
             manager: None,
             mcp_ready: None,
@@ -179,17 +179,18 @@ impl Backend {
             Action::InstallUpdate(offer) => self.install_update(offer),
             Action::PickModelsFolder => self.pick_models_folder(),
             Action::RefreshModels => self.refresh_models(state),
-            Action::SetLoadMode(mode, model) => self.set_load_mode(mode, model),
             Action::ImportChats => self.pick_import_files(state),
             Action::RetryEngine => self.retry_engine(state),
             Action::Setup(action) => self.setup_action(state, action),
             Action::Hub(action) => self.hub_action(state, action),
             Action::OpenCli(model, agents) => self.open_cli(model, agents),
             Action::PickAgentsFile => self.pick_agents_file(state),
+            Action::ReleaseAll { force } => self.release_all(state, force),
             Action::LoadModel(model) => self.load_model(state, model),
             Action::UnloadModel(model) => self.model_op(false, model),
             Action::Chats(action) => self.chats_action(state, action),
             Action::ShowAvatarsFolder => state.avatar.show_folder(),
+            Action::ShowClosetFolder => state.avatar.show_closet(),
             Action::SavePresets => {
                 let result = match &self.presets_path {
                     Some(path) => state.presets.save(path).map_err(|e| e.to_string()),

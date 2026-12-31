@@ -58,6 +58,7 @@ async fn run(picture: bool, script: &str) -> (LoopOutcome, Vec<LoopEvent>, u64) 
         enabled: None,
         web: None,
         computer: None,
+        avatar: None,
         picture,
         disabled: None,
     };

@@ -51,6 +51,8 @@ pub struct ChatLine {
     pub tool_calls: Vec<ToolCall>,
     /// For `Role::Tool` lines.
     pub tool: Option<ToolBlock>,
+    /// The first feeling an answer was written with (see `avatar_feel`).
+    pub feel: Option<&'static str>,
 }
 
 impl ChatLine {
@@ -61,6 +63,7 @@ impl ChatLine {
             time: now(),
             tool_calls: Vec::new(),
             tool: None,
+            feel: None,
         }
     }
 }
@@ -95,9 +98,13 @@ pub struct GuiState {
     pub input: String,
     /// Id of the request being answered.
     pub streaming: Option<u64>,
+    /// How the last answer ended, for the avatar's face.
+    pub(crate) answer_end: slimllm_avatar::Mood,
     /// Lines before this offset were already present when the current answer started.
     pub(crate) answer_start: usize,
     pub(crate) continuing_answer: bool,
+    /// Reads the feelings out of the reply (see `avatar_feel`).
+    pub(crate) reply_tags: Option<crate::avatar_feel::Tags>,
     /// Generation speed of the last answer, when the server reported it.
     pub tokens_per_sec: Option<f64>,
     /// Router status of the chosen model (`loading`, `loaded`, ...).
@@ -110,8 +117,8 @@ pub struct GuiState {
     pub hf_dialog: bool,
     /// The app can change the models folder (it owns the engine).
     pub can_change_models_folder: bool,
-    /// The engine is ours, so Length / Smart can restart it.
-    pub can_set_load_mode: bool,
+    /// The engine is ours: the app may unload its models and stop it.
+    pub own_engine: bool,
     /// Starting the engine, and why that failed.
     pub engine: EngineState,
     /// First-run setup: what is missing and a running download (task 18.1).
@@ -132,6 +139,10 @@ pub struct GuiState {
     pub chat: Chat,
     /// The chat changed and should be saved.
     pub dirty: bool,
+    /// This chat is never saved (`anonymous`).
+    pub anonymous: bool,
+    /// The message box still has to forget what was typed, for its undo.
+    pub(crate) forget_typing: bool,
     /// The saved chats side panel.
     pub chats: ChatsPanel,
     /// Personalities (`chat_presets.json`).
@@ -151,6 +162,7 @@ pub struct GuiState {
     pub preset_window: Option<PresetWindow>,
     /// The Assistant tab's character.
     pub avatar: crate::avatar_pick::AvatarPick,
+    pub avatar_view: crate::avatar_state::AvatarView,
     /// The ribbon: open tab, Help window, folders it shows (task 8.12).
     pub ribbon: crate::ribbon::Ribbon,
     /// Side panels shown (View tab, task 8.12).
@@ -188,15 +200,17 @@ impl GuiState {
             lines: vec![ChatLine::new(Role::Info, WELCOME)],
             input: String::new(),
             streaming: None,
+            answer_end: Default::default(),
             answer_start: 0,
             continuing_answer: false,
+            reply_tags: None,
             tokens_per_sec: None,
             model_status: None,
             model_list: ModelList::default(),
             hub: crate::hub_state::HubState::default(),
             hf_dialog: false,
             can_change_models_folder: false,
-            can_set_load_mode: false,
+            own_engine: false,
             engine: EngineState::default(),
             setup: Default::default(),
             vram: Default::default(),
@@ -207,6 +221,8 @@ impl GuiState {
             server_requests: ServerRequests::default(),
             chat: Chat::new(),
             dirty: false,
+            anonymous: false,
+            forget_typing: false,
             chats: ChatsPanel::default(),
             presets: PresetFile::default(),
             editing: None,
@@ -217,6 +233,7 @@ impl GuiState {
             import_message: None,
             preset_window: None,
             avatar: Default::default(),
+            avatar_view: Default::default(),
             ribbon: Default::default(),
             show_chats: true,
             show_side: true,
@@ -244,6 +261,12 @@ impl GuiState {
             return None;
         }
         if let Some(action) = self.typed_yes(&text) {
+            return Some(action);
+        }
+        if self.typed_no(&text) {
+            return None;
+        }
+        if let Some(action) = self.accept_offer(&text) {
             return Some(action);
         }
         // The text stays in the box until the graphics card is released.
@@ -283,6 +306,7 @@ impl GuiState {
         if let Some(instructions) = self.switch_instructions() {
             crate::chat_switches::prepend(&mut messages, &instructions);
         }
+        self.feels_begin();
         self.next_id += 1;
         self.streaming = Some(self.next_id);
         self.continuing_answer = continue_last;
@@ -300,9 +324,11 @@ impl GuiState {
             request,
             approvals: self.tools.approvals.clone(),
             continue_last,
-            internet: self.internet,
+            internet: self.internet && !self.anonymous,
             assistant: self.full_access().then(|| self.switches.work_dir.clone()),
+            avatar: self.avatar_moves(),
             picture: self.picture_ready(),
+            context: self.context.measured,
         })
     }
 
@@ -316,16 +342,15 @@ impl GuiState {
     /// The conversation as the model sees it: the chat's system prompt, then user, answer
     /// and tool lines, never info lines.
     pub fn history(&self) -> Vec<WireMessage> {
-        let system = self
-            .chat
-            .system_prompt
-            .as_deref()
-            .filter(|p| !p.trim().is_empty())
-            .map(|p| WireMessage::new("system", p));
+        let system = self.system_words().map(|p| WireMessage::new("system", p));
+        let tags = self.avatar_moves().is_some();
         let turns = self.lines.iter().filter_map(|line| match line.role {
             Role::User => Some(WireMessage::new("user", &line.text)),
             Role::Assistant if !line.text.is_empty() || !line.tool_calls.is_empty() => {
-                let mut message = WireMessage::new("assistant", &line.text);
+                // A model that sees its answers without their tags stops writing them.
+                let feel = line.feel.filter(|_| tags);
+                let feel = feel.map_or_else(String::new, |feel| format!("[{feel}] "));
+                let mut message = WireMessage::new("assistant", format!("{feel}{}", line.text));
                 message.tool_calls = line.tool_calls.clone();
                 Some(message)
             }

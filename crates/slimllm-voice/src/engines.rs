@@ -74,6 +74,9 @@ impl AudioOut for Speakers {
     fn set_paused(&self, paused: bool) {
         self.0.set_paused(paused);
     }
+    fn is_waiting(&self) -> bool {
+        self.0.is_waiting()
+    }
     fn queued(&self) -> Option<std::time::Duration> {
         slimllm_sound::AudioOut::queued(&self.0)
     }

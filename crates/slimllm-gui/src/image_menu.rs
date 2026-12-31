@@ -1,9 +1,9 @@
-//! The Images top bar's Tools tab (the Output folder) and where the status word goes.
+//! The Images top bar's Tools tab (the Output folder, Keep loaded) and where the status word goes.
 
 use eframe::egui::{self, Button, Rect, Sense, TextStyle, TextWrapMode, pos2, vec2};
 
-use crate::image_state::{ImageAction, ImageState};
-use crate::state::Action;
+use crate::image_state::ImageAction;
+use crate::state::{Action, GuiState};
 use crate::theme;
 
 const DOT: f32 = 10.0;
@@ -44,17 +44,19 @@ pub(crate) fn just_shown(ctx: &egui::Context) -> bool {
     before.is_none_or(|b| b + 1 < now)
 }
 
-pub(crate) fn tools_tab(ui: &mut egui::Ui, image: &mut ImageState, actions: &mut Vec<Action>) {
+pub(crate) fn tools_tab(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
     let response = crate::view_widgets::tab(ui, "Tools", false);
     ui.interact(response.rect, tools_id(), Sense::hover());
     // A screenshot run asks for the menu to be open.
-    if std::mem::take(&mut image.open_tools) {
+    if std::mem::take(&mut state.image.open_tools) {
         egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&response));
     }
-    egui::Popup::menu(&response).show(|ui| tools_menu(ui, image, actions));
+    let menu = egui::Popup::menu(&response);
+    crate::idle_unload::tools_popup(menu, state, |ui, state| tools_menu(ui, state, actions));
 }
 
-fn tools_menu(ui: &mut egui::Ui, image: &ImageState, actions: &mut Vec<Action>) {
+fn tools_menu(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
+    let image = &state.image;
     let current = match &image.output {
         Some(folder) => format!("Output: {}", folder.display()),
         None => "Output: not picked yet".to_owned(),
@@ -81,6 +83,9 @@ fn tools_menu(ui: &mut egui::Ui, image: &ImageState, actions: &mut Vec<Action>) 
             ui.close();
         }
     }
+    ui.separator();
+    crate::idle_unload::keep_loaded_row(ui, state, crate::idle_unload::Tab::Images);
+    crate::release_all::menu_item(ui, state, actions);
 }
 
 /// Draws the dot and word so they end where the center pane ends, but left of the buttons

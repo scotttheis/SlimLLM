@@ -36,7 +36,7 @@ Fix: restart the engine, count with the engine's numbers, compact only at 90%, a
 
 ## Change the context length
 
-File: `%APPDATA%\slimllm\slimllm.toml`. A `[[profile]]` named exactly like the model id wins over the `default` profile and over the desktop app's Length, Default and Smart buttons.
+File: `%APPDATA%\slimllm\slimllm.toml`. A `[[profile]]` named exactly like the model id wins over the `default` profile (the desktop app always uses Default for the rest).
 
 ```toml
 [[profile]]
@@ -55,7 +55,7 @@ ctx_size = 131072
 
 4. Check: `%LOCALAPPDATA%\slimllm\presets.ini` shows the value under the model's name, and after the model loads the log (`%LOCALAPPDATA%\slimllm\logs\llama-server.log`) says `n_ctx_slot = <value>`. The CLI status bar shows it too.
 
-Do not edit `presets.ini`; it is rewritten at every start. Clicking Length, Default or Smart rewrites the config file and drops its comments.
+Do not edit `presets.ini`; it is rewritten at every start. The desktop app rewrites the config file, dropping its comments, when it still holds the old Length or Smart mode (the buttons are gone); the first rewrite keeps the original as `slimllm.toml.orig`.
 
 ### Video memory (RTX 3090, 24 GB, measured 2026-11-28)
 

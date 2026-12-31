@@ -58,8 +58,14 @@ impl GuiState {
             pid: std::process::id(),
             tab: self.tool.preference_name().to_owned(),
             answering: self.streaming.is_some(),
+            anonymous: self.anonymous,
+            pictures_waiting: self.image.queue.len(),
             voice: self.voice_now(),
             popup: self.popup(),
+            avatar: self.avatar_view.report(
+                self.avatar.chosen.as_deref(),
+                self.avatar.source().is_some(),
+            ),
         }
     }
 
@@ -139,7 +145,21 @@ impl GuiState {
                 self.answer_popup(id, reply, &values);
                 Vec::new()
             }
+            Request::QueuePicture { prompt } => {
+                vec![Action::Image(crate::image_state::ImageAction::Queue {
+                    prompt,
+                })]
+            }
             Request::Stop { what } => self.apply_stop(what).into_iter().collect(),
+            Request::Avatar(change) => {
+                self.avatar_view.change(&change);
+                if let Some(mood) = change.mood {
+                    self.try_mood(mood);
+                }
+                Vec::new()
+            }
+            // `gui_app` knows the folder.
+            Request::AvatarPicture { .. } | Request::AvatarOrder { .. } => Vec::new(),
         }
     }
 

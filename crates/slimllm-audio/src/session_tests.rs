@@ -284,14 +284,62 @@ fn generated_and_failed_line_state_is_saved_in_the_book() {
     let target = root.path().join("Generated");
     session.save_to(&target).unwrap();
 
+    // The open book has the sound; the saved one does not.
+    assert_eq!(session.book().lines[0].status, LineStatus::Done);
+    assert_eq!(
+        session.book().lines[0].audio.as_deref(),
+        Some("audio/1.wav")
+    );
     let loaded = crate::book::load_book(&target).unwrap();
-    assert_eq!(loaded.lines[0].status, LineStatus::Done);
-    assert_eq!(loaded.lines[0].audio.as_deref(), Some("audio/1.wav"));
-    assert_eq!(loaded.lines[0].audio_narrator.as_deref(), Some("Reader"));
-    assert_eq!(loaded.lines[0].audio_engine.as_deref(), Some("FakeEngine"));
-    assert_eq!(loaded.lines[0].duration, Some(1.5));
+    assert_eq!(loaded.lines[0].status, LineStatus::None);
+    assert_eq!(loaded.lines[0].audio, None);
+    assert_eq!(loaded.lines[0].duration, None);
+    assert_eq!(fs::read_dir(target.join("audio")).unwrap().count(), 0);
     assert_eq!(loaded.lines[1].status, LineStatus::Failed);
     assert_eq!(loaded.lines[1].failure.as_deref(), Some("synthesis failed"));
+}
+
+#[test]
+fn saving_keeps_the_sound_an_older_version_saved_and_adds_none() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = saved_book(
+        root.path().join("book").as_path(),
+        vec![done_line("line-1", "One."), done_line("line-2", "Two.")],
+    );
+    let old = fs::read(folder.join("audio/line-1.wav")).unwrap();
+    let mut session = Session::open(&folder).unwrap();
+    fs::write(session.audio_path("line-1").unwrap(), b"made again").unwrap();
+    session
+        .record_line_done("line-1", None, "New".into(), 9.0)
+        .unwrap();
+    session.save_to(&folder).unwrap();
+
+    assert_eq!(fs::read(folder.join("audio/line-1.wav")).unwrap(), old);
+    let loaded = crate::book::load_book(&folder).unwrap();
+    assert_eq!(loaded.lines[0].status, LineStatus::Stale);
+    assert_ne!(loaded.lines[0].duration, Some(9.0));
+    assert_eq!(loaded.lines[1].status, LineStatus::Done);
+}
+
+#[test]
+fn working_folders_of_ended_programs_are_swept() {
+    let temp = tempfile::tempdir().unwrap();
+    let make = |name: &str, sound: bool| {
+        let folder = temp.path().join(name);
+        fs::create_dir(&folder).unwrap();
+        if sound {
+            fs::write(folder.join("1.wav"), b"sound").unwrap();
+        }
+        folder
+    };
+    let ended = make("slimllm-audio-session-7-abc", true);
+    let running = make("slimllm-audio-session-8-abc", true);
+    let old_empty = make("slimllm-audio-session-Abc", false);
+    let old_full = make("slimllm-audio-session-Xyz", true);
+    let other = make("someone-else", true);
+    crate::session::sweep(temp.path(), &|pid| pid == 8);
+    assert!(!ended.exists() && !old_empty.exists());
+    assert!(running.exists() && old_full.exists() && other.exists());
 }
 
 #[test]

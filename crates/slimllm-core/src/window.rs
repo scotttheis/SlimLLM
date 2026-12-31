@@ -17,6 +17,10 @@ const STATE: &str = "window_state.json";
 const REQUESTS: &str = "window_requests";
 const SETTINGS: &str = "gui_settings.json";
 
+#[path = "window_avatar.rs"]
+mod avatar;
+pub use avatar::{AvatarChange, AvatarNow, AvatarOrder, AvatarReply, LIGHTINGS, MotionOrder};
+
 /// What an open window shows right now.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -27,10 +31,16 @@ pub struct WindowState {
     pub tab: String,
     /// An answer is being written in Chat.
     pub answering: bool,
+    /// The open chat is anonymous: it is never saved.
+    pub anonymous: bool,
+    /// Pictures waiting for their turn in Images.
+    pub pictures_waiting: usize,
     /// The Voice section; `None` when this window has none.
     pub voice: Option<VoiceNow>,
     /// The pop-up from an outside app that is waiting for an answer.
     pub popup: Option<Popup>,
+    /// The Assistant tab's character.
+    pub avatar: AvatarNow,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -159,6 +169,20 @@ pub enum Request {
     Stop {
         what: StopWhat,
     },
+    /// A new picture conversation, made when the ones before it are done.
+    QueuePicture {
+        prompt: String,
+    },
+    Avatar(AvatarChange),
+    /// Save the character as it is seen now: see [`avatar_picture_file`].
+    AvatarPicture {
+        id: u64,
+    },
+    /// Answered in [`avatar_reply_file`].
+    AvatarOrder {
+        id: u64,
+        order: AvatarOrder,
+    },
 }
 
 /// Written by the window.
@@ -182,6 +206,19 @@ pub fn read_state(data_dir: &Path) -> Option<WindowState> {
 
 fn request_dir(data_dir: &Path) -> PathBuf {
     data_dir.join(REQUESTS)
+}
+
+/// Where the window puts the picture asked for with `id`: a PNG, or the reason there is none
+/// in the same place ending in `.txt`.
+#[must_use]
+pub fn avatar_picture_file(data_dir: &Path, id: u64) -> PathBuf {
+    request_dir(data_dir).join(format!("avatar-{id}.png"))
+}
+
+/// Where the window answers the [`AvatarOrder`] with `id`, as an [`AvatarReply`].
+#[must_use]
+pub fn avatar_reply_file(data_dir: &Path, id: u64) -> PathBuf {
+    request_dir(data_dir).join(format!("avatar-{id}.reply"))
 }
 
 /// Leaves a request for the open window. Check [`read_state`] first: with no window open a
@@ -232,8 +269,10 @@ pub fn take_requests(data_dir: &Path) -> Vec<Request> {
 /// Drops requests left for a window that is gone: an old "turn the microphone on" must never
 /// reach a new one.
 pub fn clear_requests(data_dir: &Path) {
-    for path in request_files(data_dir) {
-        let _ = std::fs::remove_file(path);
+    // Pictures nobody came for are in the same folder.
+    let entries = std::fs::read_dir(request_dir(data_dir));
+    for entry in entries.into_iter().flatten().flatten() {
+        let _ = std::fs::remove_file(entry.path());
     }
 }
 

@@ -6,10 +6,14 @@ use std::sync::Arc;
 
 use slimllm_core::chat::ChatClient;
 use slimllm_core::client::ClientSettings;
+use slimllm_core::engine::RouterClient;
 use slimllm_core::mcp_config::McpServerEntry;
 use slimllm_mcp::client::{ClientHooks, McpEvent, McpManager, ServerRequest};
 use slimllm_mcp::computer::ComputerTools;
-use slimllm_mcp::toolloop::{Approval, Approver, DEFAULT_MAX_TOOL_ROUNDS, PendingCall, ToolLoop};
+use slimllm_mcp::server_avatar_tools::AvatarTools;
+use slimllm_mcp::toolloop::{
+    Approval, Approver, DEFAULT_MAX_TOOL_ROUNDS, PendingCall, ToolLoop, Window,
+};
 use slimllm_mcp::web::WebTools;
 use tokio::sync::{mpsc, oneshot};
 
@@ -151,6 +155,10 @@ impl Approver for ChannelApprover {
 
 /// One question through the tool loop. Runs as its own task; aborting it cancels the HTTP
 /// request and any running tool call.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one task takes all it needs by value"
+)]
 pub(crate) async fn answer_with_tools(
     client: Arc<ChatClient>,
     manager: Option<McpManager>,
@@ -159,6 +167,7 @@ pub(crate) async fn answer_with_tools(
     outgoing: Outgoing,
     tx: ReplySender,
     max_tool_rounds: usize,
+    router: Arc<RouterClient>,
 ) {
     let id = outgoing.id;
     let send = |reply| {
@@ -186,6 +195,9 @@ pub(crate) async fn answer_with_tools(
         }
     };
     let computer = outgoing.assistant.as_deref().map(ComputerTools::new);
+    let avatar = outgoing
+        .avatar
+        .map(|dir| AvatarTools::new(dir, computer.is_some()));
     // Real work takes many rounds, unless the person set their own limit.
     let max_tool_rounds = if computer.is_some() && max_tool_rounds == DEFAULT_MAX_TOOL_ROUNDS {
         ASSISTANT_TOOL_ROUNDS
@@ -193,13 +205,18 @@ pub(crate) async fn answer_with_tools(
         max_tool_rounds
     };
     let tool_loop = ToolLoop {
-        window: None,
+        // Unknown until the model is loaded; then the loop asks the engine itself.
+        window: outgoing.context.map(|c| Window {
+            size: c.size,
+            used: Some(c.used),
+        }),
         client: &client,
         manager: &manager,
         max_tool_rounds,
         enabled: None,
         web: web.as_deref(),
         computer: computer.as_ref(),
+        avatar: avatar.as_ref(),
         picture: outgoing.picture,
         disabled: None,
     };
@@ -214,7 +231,13 @@ pub(crate) async fn answer_with_tools(
         events_tx.send(id, Reply::Loop(event));
     };
     match tool_loop
-        .run(request, &mut approvals, &mut approver, &mut events)
+        .run_measuring(
+            Some(router.as_ref()),
+            request,
+            &mut approvals,
+            &mut approver,
+            &mut events,
+        )
         .await
     {
         Ok(outcome) => send(Reply::LoopDone(outcome, approvals)),

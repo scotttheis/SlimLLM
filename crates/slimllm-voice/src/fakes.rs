@@ -60,6 +60,7 @@ pub struct FakeOut {
     stops: Mutex<usize>,
     queued: Mutex<std::time::Duration>,
     paused: Mutex<bool>,
+    broken: Mutex<bool>,
 }
 
 impl FakeOut {
@@ -78,6 +79,10 @@ impl FakeOut {
     pub fn is_paused(&self) -> bool {
         *lock(&self.paused)
     }
+    /// While set there is no device, and `play` fails.
+    pub fn set_broken(&self, broken: bool) {
+        *lock(&self.broken) = broken;
+    }
     /// Pretends this much sound is still waiting to be heard.
     pub fn set_queued(&self, queued: std::time::Duration) {
         *lock(&self.queued) = queued;
@@ -85,7 +90,13 @@ impl FakeOut {
 }
 
 impl AudioOut for FakeOut {
+    fn is_waiting(&self) -> bool {
+        *lock(&self.broken)
+    }
     fn play(&self, chunk: &[f32], sample_rate: u32) -> Result<()> {
+        if self.is_waiting() {
+            return Err(VoiceError::Device("no output".into()));
+        }
         lock(&self.played).push((chunk.len(), sample_rate));
         *lock(&self.playing) = true;
         Ok(())

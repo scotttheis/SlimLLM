@@ -32,6 +32,13 @@ fn failed(text: String) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(text)])
 }
 
+fn by_hand(offer: &Offer) -> String {
+    format!(
+        "It has no update file for this computer; download it from {}.",
+        offer.page
+    )
+}
+
 impl SlimServer {
     async fn newest(&self) -> Result<Option<Offer>, String> {
         let client = download_client().map_err(|e| e.to_string())?;
@@ -54,13 +61,24 @@ impl SlimServer {
             return said(OFF.to_owned(), json!({ "current": CURRENT, "offer": null }));
         }
         match self.newest().await {
-            Ok(Some(offer)) => said(
-                format!(
-                    "SlimLLM {} is available (this is {CURRENT}).\n{}",
-                    offer.version, offer.notes
-                ),
-                json!({ "current": CURRENT, "offer": offer }),
-            ),
+            Ok(Some(offer)) => {
+                let how = if offer.can_install() {
+                    String::new()
+                } else {
+                    format!(" {}", by_hand(&offer))
+                };
+                said(
+                    format!(
+                        "SlimLLM {} is available (this is {CURRENT}).{how}\n{}",
+                        offer.version, offer.notes
+                    ),
+                    json!({
+                        "current": CURRENT,
+                        "offer": offer,
+                        "can_install": offer.can_install(),
+                    }),
+                )
+            }
             Ok(None) => said(
                 format!("SlimLLM {CURRENT} is up to date."),
                 json!({ "current": CURRENT, "offer": null }),
@@ -97,6 +115,9 @@ impl SlimServer {
             Ok(None) => return failed(format!("SlimLLM {CURRENT} is up to date.")),
             Err(error) => return failed(format!("Could not check: {error}")),
         };
+        if !offer.can_install() {
+            return failed(by_hand(&offer));
+        }
         let staging = self.ctx.paths.data_dir().join("update-mcp");
         let result = async {
             let client = download_client().map_err(|e| e.to_string())?;

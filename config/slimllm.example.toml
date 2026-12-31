@@ -149,7 +149,8 @@ reasoning_budget = 512
 # models_dir = 'C:\Models\Audio'
 # # voices_dir = 'C:\Audio\voices'
 # # books_dir = 'C:\Audio\books'
-# # "gpu" takes the whole GPU (Chat pauses); "cpu" never does.
+# # "gpu" takes the whole GPU (Chat pauses); "cpu" never does. A computer without an NVIDIA
+# # card uses the CPU by itself.
 # device = "gpu"
 # # Ask before loading an Audio model unloads Chat's model.
 # confirm_unload = true

@@ -24,6 +24,11 @@ mod resources;
 pub mod server;
 #[cfg(feature = "audio")]
 mod server_audio;
+mod server_avatar;
+mod server_avatar_now;
+mod server_avatar_params;
+pub mod server_avatar_tools;
+mod server_background;
 #[cfg(feature = "audio")]
 pub use server_audio::AudioRuntimeOptions;
 mod server_catalog;
@@ -39,6 +44,7 @@ mod server_names;
 mod server_operations;
 mod server_panes;
 mod server_params;
+mod server_personality;
 mod server_profiles;
 mod server_saved_chat;
 mod server_setup;

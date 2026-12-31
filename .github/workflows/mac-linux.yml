@@ -48,7 +48,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: slimllm-mac
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/*-update.zip
           if-no-files-found: ignore
 
   linux:
@@ -102,5 +104,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: slimllm-linux
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/*-update.zip
           if-no-files-found: ignore

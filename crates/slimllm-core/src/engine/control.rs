@@ -21,6 +21,9 @@ use crate::engine::{ModelEntry, RouterClient, first_api_key, prepare_launch};
 use crate::paths::AppPaths;
 use crate::{Error, Result};
 
+#[path = "adopt.rs"]
+mod adopt;
+
 const SERVE_LOG: &str = "slimllm-serve.log";
 
 /// Models from the running router (with file sizes from the folder), else the files.
@@ -166,6 +169,7 @@ pub async fn start(
     exe: &Path,
 ) -> Result<StartReport> {
     crate::engine::lease::ensure_free(paths)?;
+    adopt::adopt(config, paths).await;
     if let Some(state) = live_state(paths) {
         return Ok(StartReport {
             already_running: true,

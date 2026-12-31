@@ -109,7 +109,10 @@ async fn part_e_extras_answer_correctly() {
             "open_cli" => Some("does not exist"),
             "open_link" => Some("No web page"),
             "set_install_folder" => Some("full path"),
-            "answer_popup" | "stop_window" => Some("No SlimLLM window"),
+            "answer_popup" | "stop_window" | "queue_picture" | "avatar_picture" | "avatar_list"
+            | "avatar_pose" | "avatar_motion" | "avatar_look" | "avatar_outfit" => {
+                Some("No SlimLLM window")
+            }
             _ => None,
         };
         if let Some(refusal) = refusal {

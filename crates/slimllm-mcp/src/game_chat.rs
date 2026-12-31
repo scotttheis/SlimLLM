@@ -293,6 +293,7 @@ async fn run_with_tools(
         enabled: Some(&allowed),
         web: None,
         computer: None,
+        avatar: None,
         picture: false,
         disabled: None,
     };

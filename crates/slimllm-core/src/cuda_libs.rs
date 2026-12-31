@@ -10,6 +10,37 @@ use std::path::Path;
 /// library, `cudart64_12.dll`, is loaded at start and ships beside the program.
 pub const DELAY_LOADED: [&str; 3] = ["nvcuda.dll", "cublas64_12.dll", "curand64_10.dll"];
 
+/// Whether this computer has a graphics card driver SlimLLM can use: NVIDIA's, or Metal on a
+/// Mac. Only looks for the driver, once; nothing is loaded. `SLIMLLM_GRAPHICS_CARD=0` or `1`
+/// answers instead, for trying the other kind of computer (the tests run with `1`).
+#[must_use]
+pub fn graphics_card_ready() -> bool {
+    static READY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *READY.get_or_init(|| match std::env::var("SLIMLLM_GRAPHICS_CARD").as_deref() {
+        Ok("0") => false,
+        Ok("1") => true,
+        _ => driver_found(),
+    })
+}
+
+fn driver_found() -> bool {
+    #[cfg(windows)]
+    {
+        crate::setup::found_where_windows_looks("nvcuda.dll")
+    }
+    #[cfg(target_os = "macos")]
+    {
+        true
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        // The driver's own file, or the card Windows lends to WSL.
+        ["/proc/driver/nvidia/version", "/dev/dxg"]
+            .iter()
+            .any(|path| Path::new(path).exists())
+    }
+}
+
 /// The libraries Windows cannot load. `install_dir` is the folder for engines and models: its installed copy
 /// (`setup::installed_cuda`) wins over the usual places (the program's folder, System32,
 /// PATH). Each one found stays loaded, so the later delay-load uses the same file.

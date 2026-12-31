@@ -1,6 +1,8 @@
 use slimllm_core::chat_tools::{self, ChatTools, Switch};
 use slimllm_core::chats::Chat;
 
+use crate::avatar_state::closet::tests::home;
+use crate::avatar_state::tests::settle;
 use crate::context::ContextUse;
 use crate::state::{Action, GuiState, Outgoing, Role};
 use crate::view::tests::state;
@@ -121,6 +123,27 @@ fn assistant_asks_for_computer_tools_and_says_where_it_works() {
 }
 
 #[test]
+fn the_clothes_switch_nothing_in_the_instructions() {
+    let (dir, kora, _) = home();
+    let mut state = state();
+    state.load_chat_tools(dir.path().to_path_buf(), dir.path().to_path_buf());
+    state.select_tool(crate::state::Tool::Assistant);
+    state.avatar.show_once(&kora.to_string_lossy());
+    settle(&mut state.avatar_view, &kora);
+    let before = state.switch_instructions().unwrap();
+    assert!(before.contains("Outfits: Everyday"), "{before}");
+    state.avatar_view.wear("Yoga").unwrap();
+    assert_eq!(state.switch_instructions().unwrap(), before);
+
+    let bare = dir.path().join("Bare.vrm");
+    std::fs::copy(&kora, &bare).unwrap();
+    state.avatar.show_once(&bare.to_string_lossy());
+    settle(&mut state.avatar_view, &bare);
+    let none = state.switch_instructions().unwrap();
+    assert!(!none.contains("avatar_outfit"), "{none}");
+}
+
+#[test]
 fn forgetting_and_renaming_are_saved() {
     let (dir, mut state) = with_file("x");
     state.md_clicked();
@@ -139,12 +162,14 @@ fn a_switch_asked_for_over_mcp_is_applied_but_an_old_one_is_not() {
     state.apply_switch(Switch {
         md: Some(true),
         assistant: Some(true),
+        anonymous: None,
     });
     assert!(state.switches.md && state.switches.assistant);
 
     let request = Switch {
         md: None,
         assistant: Some(true),
+        anonymous: None,
     };
     chat_tools::request_switch(dir.path(), request).unwrap();
     state.load_chat_tools(dir.path().to_path_buf(), dir.path().to_path_buf());

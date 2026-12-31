@@ -1,7 +1,7 @@
 use eframe::egui::{self, containers::panel::PanelState};
 use slimllm_core::panes::PaneTab;
 
-use super::{PaneWidths, right_pane};
+use super::{PaneWidths, RIGHT_EDGES, right_pane};
 use crate::state::GuiState;
 use crate::theme::{self, LEFT_WIDTH, RIGHT_WIDTH};
 use crate::tool::Tool;
@@ -163,6 +163,7 @@ fn a_right_pane_returns_after_a_narrow_frame() {
             ui,
             "narrow-then-wide",
             theme::CENTER_MIN,
+            0.0,
             &mut saved,
             &mut open,
             |_| {},
@@ -179,6 +180,7 @@ fn a_right_pane_returns_after_a_narrow_frame() {
             ui,
             "narrow-then-wide",
             theme::CENTER_MIN,
+            0.0,
             &mut saved,
             &mut open,
             |_| {},
@@ -190,4 +192,29 @@ fn a_right_pane_returns_after_a_narrow_frame() {
         "the pane should still be open after the window gets wider"
     );
     assert!((width_of(&ctx, "narrow-then-wide") - RIGHT_WIDTH).abs() < 1.0);
+}
+
+#[test]
+fn a_pane_that_needs_more_stays_closed_until_it_fits() {
+    let shown = |edges: f32, spare: f32| {
+        let ctx = egui::Context::default();
+        let size = egui::vec2(theme::CENTER_MIN + theme::RIGHT_MIN + spare, 600.0);
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            ..Default::default()
+        };
+        let mut drawn = false;
+        ctx.run_ui(input, |ui| {
+            let (center, contents) = (theme::CENTER_MIN, |_: &mut egui::Ui| drawn = true);
+            right_pane(ui, "edges", center, edges, &mut None, &mut true, contents);
+        })
+        .drop_without_applying_deltas();
+        drawn
+    };
+    assert!(shown(0.0, 1.0));
+    assert!(
+        !shown(RIGHT_EDGES, RIGHT_EDGES - 1.0),
+        "it would be cut off"
+    );
+    assert!(shown(RIGHT_EDGES, RIGHT_EDGES + 1.0));
 }

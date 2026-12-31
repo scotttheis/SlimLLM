@@ -10,6 +10,7 @@ use crate::theme;
 pub(crate) enum Choice {
     Yes,
     Change,
+    Cancel,
 }
 
 pub(crate) fn yes_id(index: usize) -> egui::Id {
@@ -18,6 +19,10 @@ pub(crate) fn yes_id(index: usize) -> egui::Id {
 
 pub(crate) fn change_id(index: usize) -> egui::Id {
     egui::Id::unique(("slimllm-picture-change", index))
+}
+
+pub(crate) fn cancel_id(index: usize) -> egui::Id {
+    egui::Id::unique(("slimllm-picture-cancel", index))
 }
 
 /// Draws the card inside a chat bubble. Only the newest unanswered one has `buttons`.
@@ -51,6 +56,11 @@ pub(crate) fn card(ui: &mut egui::Ui, index: usize, prompt: &str, buttons: bool)
         if change.clicked() {
             choice = Some(Choice::Change);
         }
+        let cancel = ui.button("Cancel").on_hover_text("Do not draw this");
+        ui.interact(cancel.rect, cancel_id(index), Sense::hover());
+        if cancel.clicked() {
+            choice = Some(Choice::Cancel);
+        }
     });
     choice
 }
@@ -66,6 +76,7 @@ pub(crate) fn apply(
 ) {
     match choice {
         Choice::Yes => actions.push(Action::DrawPicture(prompt)),
+        Choice::Cancel => state.cancel_picture(),
         Choice::Change => {
             state.picture_change = state.lines[at].tool.as_ref().map(|t| t.call_id.clone());
             ui.memory_mut(|m| m.request_focus(crate::view_input::input_id()));

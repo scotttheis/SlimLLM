@@ -1,5 +1,5 @@
-//! The `.MD` button ("Background" in the Assistant tab), the Assistant button with its Rename link, and the title of a tool call
-//! that touches the computer or an app.
+//! The `.MD` button ("Agents.md" in the Assistant tab), the "Access" button, the name, and the title of a
+//! tool call that touches the computer or an app.
 
 use eframe::egui::{self, Button, RichText, Sense};
 use serde_json::Value;
@@ -10,8 +10,6 @@ use crate::theme;
 
 /// Longest command or path in a tool call's title.
 const TITLE_CHARS: usize = 60;
-/// Width of the field while the Assistant is being renamed.
-const RENAME_WIDTH: f32 = 160.0;
 
 pub(crate) fn md_button_id() -> egui::Id {
     egui::Id::unique("slimllm-md-button")
@@ -21,8 +19,8 @@ pub(crate) fn assistant_button_id() -> egui::Id {
     egui::Id::unique("slimllm-assistant-button")
 }
 
-pub(crate) fn rename_id() -> egui::Id {
-    egui::Id::unique("slimllm-assistant-rename")
+pub(crate) fn name_id() -> egui::Id {
+    egui::Id::unique("slimllm-assistant-name")
 }
 
 fn lit_button(ui: &mut egui::Ui, label: &str, lit: bool) -> egui::Response {
@@ -53,46 +51,53 @@ pub fn md_button(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Acti
     }
 }
 
-/// The full-access button, renamable with the link under it.
+/// The full-access button, "Access"; blue while on, like Internet and Agents.md.
 pub fn assistant_button(ui: &mut egui::Ui, state: &mut GuiState) {
-    let name = state.switches.tools.assistant_label().to_owned();
+    if state.anonymous {
+        let off = ui.add_enabled(false, Button::new("Access"));
+        off.on_disabled_hover_text(crate::anonymous::NO_ACCESS);
+        return;
+    }
     let lit = state.switches.assistant;
     let hover = if lit {
-        format!(
-            "{name} is ON for messages sent from this tab: the AI reads, changes and \
+        "Access is ON for messages sent from this tab: the AI reads, changes and \
              deletes files, runs any command and uses your apps without asking. Click to turn off."
-        )
+            .to_owned()
     } else {
         format!(
-            "Give the AI FULL ACCESS to this computer: files, commands and apps, without asking. \
-             Only messages sent from this tab have it. \
+            "Off. Click to give the AI FULL ACCESS to this computer: files, commands and apps, \
+             without asking. Only messages sent from this tab have it. \
              It works in {}.",
             state.switches.work_dir.display()
         )
     };
-    let button = lit_button(ui, &name, lit).on_hover_text(hover);
+    let button = lit_button(ui, "Access", lit).on_hover_text(hover);
     ui.interact(button.rect, assistant_button_id(), Sense::hover());
     if button.clicked() {
         state.switches.assistant = !lit;
     }
-    if let Some(text) = state.switches.renaming.as_mut() {
-        let field = ui.add(
-            egui::TextEdit::singleline(text)
+}
+
+/// The Assistant's name. Saved when the field is left.
+pub fn assistant_name(ui: &mut egui::Ui, state: &mut GuiState) {
+    ui.label("Name");
+    let saved = state.switches.tools.assistant_label().to_owned();
+    let mut text = state.switches.renaming.clone().unwrap_or(saved);
+    let field = ui
+        .add(
+            egui::TextEdit::singleline(&mut text)
                 .char_limit(MAX_NAME_CHARS)
-                .desired_width(RENAME_WIDTH),
-        );
-        if field.lost_focus() {
-            let keep = !ui.input(|i| i.key_pressed(egui::Key::Escape));
-            state.finish_rename_assistant(keep);
-        } else {
-            field.request_focus();
-        }
-    } else {
-        let link = ui.link(RichText::new("Rename").size(theme::TEXT_SMALL));
-        ui.interact(link.rect, rename_id(), Sense::hover());
-        if link.clicked() {
-            state.switches.renaming = Some(name.clone());
-        }
+                .hint_text("Assistant")
+                .desired_width(f32::INFINITY),
+        )
+        .on_hover_text("What the assistant is called.");
+    ui.interact(field.rect, name_id(), Sense::hover());
+    if field.changed() {
+        state.switches.renaming = Some(text);
+    }
+    if field.lost_focus() {
+        let keep = !ui.input(|i| i.key_pressed(egui::Key::Escape));
+        state.finish_rename_assistant(keep);
     }
 }
 
@@ -106,6 +111,17 @@ pub(crate) fn call_title(name: &str, arguments: &str) -> String {
         "computer__edit_file" => text("path").map(|p| format!("Edited file: {p}")),
         "computer__read_file" => text("path").map(|p| format!("Read file: {p}")),
         "computer__list_dir" => text("path").map(|p| format!("Listed folder: {p}")),
+        "avatar_list" => Some("Looked at what the avatar can do".to_owned()),
+        "avatar_pose" => Some("Posed the avatar".to_owned()),
+        "avatar_motion" => Some(match text("play") {
+            Some(motion) => format!("Moved the avatar: {motion}"),
+            None => "Moved the avatar".to_owned(),
+        }),
+        "avatar_look" => Some("Changed the avatar's look".to_owned()),
+        "avatar_outfit" => Some(match text("outfit") {
+            Some(outfit) => format!("Changed into: {outfit}"),
+            None => "Looked in the closet".to_owned(),
+        }),
         "apps__list" => Some("Looked at your apps".to_owned()),
         "apps__find_tools" => text("app").map(|a| format!("Looked for tools in {a}")),
         "apps__describe_tool" => text("app")

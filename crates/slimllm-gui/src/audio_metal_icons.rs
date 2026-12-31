@@ -21,6 +21,8 @@ pub(super) fn icon_width(icon: Icon, height: f32) -> f32 {
         Icon::Regenerate => s * 1.1,
         Icon::Export => s * 2.1,
         Icon::Live => s * 2.0,
+        Icon::Mouse => s,
+        Icon::Hanger => height * 0.4 * 1.5,
     }
 }
 
@@ -55,8 +57,12 @@ pub(super) fn paint_icon(painter: &Painter, icon: Icon, area: Rect, pen: Pen) {
 /// The shapes of `icon` centered in `area` (kept apart from painting so tests can measure them).
 pub(super) fn icon_shapes(icon: Icon, area: Rect, pen: Pen) -> Vec<Shape> {
     let c = area.center();
-    let s = icon_scale(area.height());
-    let line = pen.line(weight(s));
+    // The hanger's key is a big one, and its picture grows with it.
+    let (s, heavy) = match icon {
+        Icon::Hanger => (area.height() * 0.4, area.height() * 0.05),
+        _ => (icon_scale(area.height()), 0.0),
+    };
+    let line = pen.line(weight(s).max(heavy));
     let mut out = Vec::new();
     match icon {
         Icon::None => {}
@@ -75,6 +81,40 @@ pub(super) fn icon_shapes(icon: Icon, area: Rect, pen: Pen) -> Vec<Shape> {
             let lines = if icon == Icon::GenerateAll { 3 } else { 1 };
             let sheet = Rect::from_center_size(c, vec2(s * 0.78, s));
             page(&mut out, sheet, lines, line);
+        }
+        Icon::Mouse => {
+            // Two buttons over a rounded body, and the start of the cord. Solid: at this size
+            // an outline would fill up.
+            let body = Rect::from_center_size(c + vec2(0.0, s * 0.14), vec2(s, s * 1.26));
+            let (gap, soft) = (s * 0.08, s * 0.44);
+            let seam = body.top() + s * 0.5;
+            let mut part = |min: Pos2, max: Pos2, radii: [f32; 4]| {
+                let corners = [min, pos2(max.x, min.y), max, pos2(min.x, max.y)];
+                let outline = rounded(&corners, &radii);
+                out.push(Shape::convex_polygon(outline, pen.color, pen.edge()));
+            };
+            let (left, right) = (body.left_top(), pos2(c.x + gap, body.top()));
+            part(left, pos2(c.x - gap, seam - gap), [soft, 0.0, 0.0, 0.0]);
+            part(right, pos2(body.right(), seam - gap), [0.0, soft, 0.0, 0.0]);
+            let lower = pos2(body.left(), seam + gap);
+            part(lower, body.right_bottom(), [0.0, 0.0, soft, soft]);
+            let top = body.top() - gap;
+            out.push(Shape::line_segment(
+                [pos2(c.x, top - s * 0.24), pos2(c.x, top)],
+                line,
+            ));
+        }
+        Icon::Hanger => {
+            // A hook over two sloping shoulders and the bar that joins them.
+            let hook = pos2(c.x, c.y - s * 0.31);
+            let neck = pos2(c.x, c.y - s * 0.02);
+            let mut curl = arc(hook, s * 0.16, 180.0, 450.0);
+            curl.push(neck);
+            out.push(Shape::line(curl, line));
+            let low = c.y + s * 0.44;
+            let corners = [neck, pos2(c.x + s * 0.72, low), pos2(c.x - s * 0.72, low)];
+            let soft = [0.0, s * 0.14, s * 0.14];
+            out.push(Shape::closed_line(rounded(&corners, &soft), line));
         }
         Icon::Regenerate => {
             // One clockwise sweep with a gap at the top; the shared arrowhead carries the

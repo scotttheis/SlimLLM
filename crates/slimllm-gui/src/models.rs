@@ -247,17 +247,6 @@ impl GuiState {
         Some(Action::PickModelsFolder)
     }
 
-    /// The Length / Smart buttons.
-    pub fn request_load_mode(&mut self, mode: slimllm_core::config::LoadMode) -> Option<Action> {
-        if !self.can_set_load_mode || self.engine_busy() {
-            return None;
-        }
-        self.model_list.folder_busy = true;
-        self.model_list.op_error = None;
-        self.model_list.folder_note = None;
-        Some(Action::SetLoadMode(mode, self.settings.model.clone()))
-    }
-
     pub(crate) fn on_models_folder(&mut self, result: std::result::Result<Option<String>, String>) {
         self.model_list.folder_busy = false;
         match result {

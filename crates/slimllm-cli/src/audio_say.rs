@@ -10,9 +10,7 @@ use slimllm_audio::engines::RealFactory;
 use slimllm_audio::lease::{self as gpu, GpuProbe as _};
 use slimllm_audio::manifest::Manifest;
 use slimllm_audio::wavio::write_wav;
-use slimllm_audio::{
-    AudioDevice, AudioError, Cancel, Device, EngineFactory as _, SpeakRequest, VoiceRef,
-};
+use slimllm_audio::{AudioError, Cancel, Device, EngineFactory as _, SpeakRequest, VoiceRef};
 
 use crate::Ctx;
 
@@ -50,7 +48,7 @@ pub struct SayArgs {
     /// A style or voice description, for models that take one.
     #[arg(long)]
     pub style: Option<String>,
-    /// Where to run: gpu (takes the GPU from Chat while it runs) or cpu. Default: `[audio] device`.
+    /// Where to run: gpu (takes the GPU from Chat while it runs) or cpu. Default: `[audio] device`, or cpu without an NVIDIA card.
     #[arg(long, value_enum)]
     pub device: Option<DeviceArg>,
 }
@@ -79,10 +77,7 @@ pub fn say(ctx: &Ctx, args: SayArgs) -> anyhow::Result<()> {
     let device = match args.device {
         Some(DeviceArg::Gpu) => Device::Gpu,
         Some(DeviceArg::Cpu) => Device::Cpu,
-        None => match ctx.config.audio.device {
-            AudioDevice::Gpu => Device::Gpu,
-            AudioDevice::Cpu => Device::Cpu,
-        },
+        None => ctx.config.audio.run_on(),
     };
     let factory = RealFactory::new_with_install_dir(ctx.paths.data_dir(), ctx.paths.install_dir());
     let installed = factory.installed(&ctx.config.audio);

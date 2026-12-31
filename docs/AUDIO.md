@@ -28,7 +28,10 @@ the book and narration tools. Audio appears when the build has the `audio` featu
 - `[audio] voices_dir` defaults to `<data dir>/audio/voices`. Narrator settings are in
   `<data dir>/audio/narrators.json`.
 - `[audio] books_dir` defaults to `<data dir>/audio/books`. Each saved book is a folder with
-  its text, line state and generated WAV files.
+  its text, narrators and line state. **Only Export keeps generated speech** (user decision,
+  2026-12-30): Save writes no new sound. Sound that an earlier version saved in a book stays
+  there. Sound in progress is in a temporary folder, removed when the book or the program
+  closes, or at the next start after a crash.
 - `<data dir>/gpu_lease.json` records Audio's temporary GPU ownership.
 - `<data dir>/gui_settings.json` remembers the last tool and the Audio GPU confirmation choice.
 
@@ -97,7 +100,7 @@ CPU runs never take the GPU lease, so Chat and API clients can keep using the GP
 4. Use **Generate** to make speech for all lines or the selection.
 5. Play a completed line, the selection, or the book. While lines are being generated, Play starts with the finished ones and goes on in book order as the others finish.
 6. Use **Word Replacer** to apply ordered find-and-replace rules to the working book.
-7. **Save** the book. Changes to an opened saved book are kept only on Save.
+7. **Save Without Audio** keeps the book's text, narrators and settings. Changes to an opened saved book are kept only on Save. The generated speech is kept only by **Export**: export before you close the book.
 8. **Export** completed lines as an MP3 or M4B audiobook. Export uses `ffmpeg`.
 
 ## CLI and doctor
@@ -147,3 +150,7 @@ terms when sharing weights.
   `slimllm audio release`. Add `--force` only if its owner is still running and stuck.
 - **Out of memory:** close other GPU workloads or choose Kokoro. CPU mode avoids taking the GPU
   but runs slowly; set `[audio] device = "cpu"`.
+- **No NVIDIA card (for example Intel graphics):** Audio picks the CPU by itself on Windows.
+  Use Kokoro: about 0.9 GB of memory. On an i7-14700K that was busy with other work it took
+  1.1 to 2.9 times as long as the speech lasts (2026-12-22); a slower processor needs longer. The other models are too heavy for a CPU.
+  Chat and Images still need an NVIDIA card.

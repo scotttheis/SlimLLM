@@ -254,9 +254,41 @@ impl Session {
     }
 }
 
+const WORKING_PREFIX: &str = "slimllm-audio-session-";
+
+/// Removes the working folders, and the sound in them, of programs that ended without
+/// cleaning up. Those of a running program stay.
+pub fn sweep_left_over() {
+    sweep(
+        &std::env::temp_dir(),
+        &slimllm_core::engine::process::is_alive,
+    );
+}
+
+pub(crate) fn sweep(temp: &Path, alive: &dyn Fn(u32) -> bool) {
+    for entry in std::fs::read_dir(temp).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(rest) = name.strip_prefix(WORKING_PREFIX) else {
+            continue;
+        };
+        if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        let owner = rest
+            .split_once('-')
+            .and_then(|(pid, _)| pid.parse::<u32>().ok());
+        let _ = match owner {
+            Some(pid) if alive(pid) => Ok(()),
+            Some(_) => std::fs::remove_dir_all(entry.path()),
+            // From an older version, whose owner is not known: only when it is empty.
+            None => std::fs::remove_dir(entry.path()),
+        };
+    }
+}
+
 fn new_working_folder() -> Result<TempDir> {
     Builder::new()
-        .prefix("slimllm-audio-session-")
+        .prefix(&format!("{WORKING_PREFIX}{}-", std::process::id()))
         .tempdir()
         .map_err(|error| session_error(&std::env::temp_dir(), error))
 }

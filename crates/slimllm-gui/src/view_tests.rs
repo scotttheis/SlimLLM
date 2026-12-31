@@ -55,7 +55,7 @@ fn resume_in_the_feed_handles_an_answer_a_question_and_tool_results() {
         }
         let at = ctx
             .read_response(crate::view_feed::resume_button_id())
-            .expect("the feed offers Resume")
+            .expect("the feed offers Continue")
             .rect
             .center();
         frame(&ctx, &mut state, pointer(at, None));

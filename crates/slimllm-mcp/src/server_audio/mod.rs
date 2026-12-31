@@ -23,9 +23,7 @@ use slimllm_audio::session::Session;
 use slimllm_audio::traits::VoiceRef;
 use slimllm_audio::words::{self, WordRule};
 use slimllm_audio::worker::{GenState, Job, WorkerCmd, WorkerEvent, WorkerHandle, spawn_worker};
-use slimllm_audio::{
-    AudioDevice, Cancel, Device, EngineFactory, ExportFormat, ModelEntry, SpeakRequest,
-};
+use slimllm_audio::{Cancel, Device, EngineFactory, ExportFormat, ModelEntry, SpeakRequest};
 use slimllm_core::config::Config;
 use slimllm_core::paths::AppPaths;
 use slimllm_sound::{AudioOut, LivePlayer, PlayEvent, PlayItem, Player};

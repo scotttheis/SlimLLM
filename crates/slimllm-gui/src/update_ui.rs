@@ -44,7 +44,7 @@ impl UpdateReply {
             version: "9.9.9".to_owned(),
             notes: "An example of what a release says it changed.".to_owned(),
             page: String::new(),
-            url: String::new(),
+            url: "https://example.invalid/update.zip".to_owned(),
             bytes: 0,
             sha256: String::new(),
         })
@@ -83,6 +83,12 @@ impl UpdateState {
     }
 }
 
+fn download_page(ui: &mut egui::Ui, offer: &Offer) {
+    if !offer.page.is_empty() {
+        ui.hyperlink_to("Get it from the download page", &offer.page);
+    }
+}
+
 /// Draws the card while there is an offer. "Later" drops it until the next start.
 pub(crate) fn dialog(ctx: &egui::Context, state: &mut GuiState, actions: &mut Vec<Action>) {
     let Some(offer) = state.update.offer.clone() else {
@@ -108,6 +114,13 @@ pub(crate) fn dialog(ctx: &egui::Context, state: &mut GuiState, actions: &mut Ve
         }
         ui.add_space(theme::SP4);
         match &state.update.phase {
+            Phase::Offered if !offer.can_install() => {
+                ui.label("It cannot be installed from here on this computer.");
+                download_page(ui, &offer);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    later = ui.button("Close").clicked();
+                });
+            }
             Phase::Offered => {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     install = ui.button("Update and restart").clicked();
@@ -120,9 +133,7 @@ pub(crate) fn dialog(ctx: &egui::Context, state: &mut GuiState, actions: &mut Ve
             }
             Phase::Failed(why) => {
                 ui.label(why.as_str());
-                if !offer.page.is_empty() {
-                    ui.hyperlink_to("Get it from the download page", &offer.page);
-                }
+                download_page(ui, &offer);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     later = ui.button("Close").clicked();
                 });

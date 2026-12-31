@@ -114,6 +114,15 @@ pub(super) fn line_context_menu(
         *edit.redo = Some(index);
         ui.close();
     }
+    if edit.can_resume_answer {
+        let resume = ui
+            .button("Continue this answer")
+            .on_hover_text("Write on from where it stopped");
+        if resume.clicked() {
+            *edit.resume = true;
+            ui.close();
+        }
+    }
     if ui.button("Remove").clicked() {
         *edit.remove = Some(index);
         ui.close();

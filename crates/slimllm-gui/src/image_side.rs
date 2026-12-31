@@ -56,7 +56,6 @@ fn settings(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
         ui.set_width(ui.available_width());
         models::picker(ui, state, actions);
         load::load_buttons(ui, state, actions);
-        crate::idle_unload::keep_loaded_row(ui, state, crate::idle_unload::Tab::Images);
         missing_parts(ui, state, actions);
     });
     ui.add_space(theme::SP2);

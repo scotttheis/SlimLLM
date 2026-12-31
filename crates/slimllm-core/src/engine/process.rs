@@ -82,89 +82,8 @@ pub(crate) fn run_quiet(program: &str, args: &[&str]) -> Option<std::process::Ou
 }
 
 #[cfg(windows)]
-mod windows_process {
-    use std::ffi::c_void;
-
-    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x0000_1000;
-    const PROCESS_TERMINATE: u32 = 0x0000_0001;
-    const SYNCHRONIZE: u32 = 0x0010_0000;
-    const WAIT_TIMEOUT: u32 = 0x0000_0102;
-    const IMAGE_PATH_CAPACITY: usize = 32_768;
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        #[link_name = "OpenProcess"]
-        fn open_process(access: u32, inherit: i32, process_id: u32) -> *mut c_void;
-        #[link_name = "WaitForSingleObject"]
-        fn wait_for_single_object(handle: *mut c_void, milliseconds: u32) -> u32;
-        #[link_name = "QueryFullProcessImageNameW"]
-        fn query_full_process_image_name(
-            handle: *mut c_void,
-            flags: u32,
-            image_path: *mut u16,
-            size: *mut u32,
-        ) -> i32;
-        #[link_name = "CloseHandle"]
-        fn close_handle(handle: *mut c_void) -> i32;
-        #[link_name = "TerminateProcess"]
-        fn terminate_process(handle: *mut c_void, exit_code: u32) -> i32;
-    }
-
-    pub(super) fn is_alive(pid: u32) -> bool {
-        // SAFETY: OpenProcess takes integer arguments and returns a handle or null.
-        let handle = unsafe { open_process(SYNCHRONIZE, 0, pid) };
-        if handle.is_null() {
-            return false;
-        }
-
-        // SAFETY: The non-null process handle was opened with SYNCHRONIZE access.
-        let result = unsafe { wait_for_single_object(handle, 0) };
-        // SAFETY: This function owns the handle and has not closed it yet.
-        let _ = unsafe { close_handle(handle) };
-        result == WAIT_TIMEOUT
-    }
-
-    pub(super) fn terminate(pid: u32) -> bool {
-        // SAFETY: OpenProcess takes integer arguments and returns a handle or null.
-        let handle = unsafe { open_process(PROCESS_TERMINATE, 0, pid) };
-        if handle.is_null() {
-            return false;
-        }
-
-        // SAFETY: `handle` was opened with PROCESS_TERMINATE access.
-        let terminated = unsafe { terminate_process(handle, 1) } != 0;
-        // SAFETY: This function owns the handle and has not closed it yet.
-        let _ = unsafe { close_handle(handle) };
-        terminated
-    }
-
-    pub(super) fn process_name(pid: u32) -> Option<String> {
-        // SAFETY: OpenProcess takes integer arguments and returns a handle or null.
-        let handle = unsafe { open_process(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
-        if handle.is_null() {
-            return None;
-        }
-
-        let mut image_path = vec![0_u16; IMAGE_PATH_CAPACITY];
-        let mut size = image_path.len() as u32;
-        // SAFETY: image_path is writable for `size` UTF-16 characters, and the handle has
-        // PROCESS_QUERY_LIMITED_INFORMATION access as required by this function.
-        let succeeded =
-            unsafe { query_full_process_image_name(handle, 0, image_path.as_mut_ptr(), &mut size) }
-                != 0;
-        // SAFETY: This function owns the handle and has not closed it yet.
-        let _ = unsafe { close_handle(handle) };
-        if !succeeded {
-            return None;
-        }
-
-        let length = usize::try_from(size).ok()?;
-        let image_path = String::from_utf16_lossy(image_path.get(..length)?);
-        std::path::Path::new(&image_path)
-            .file_name()
-            .map(|name| super::normalize_name(&name.to_string_lossy()))
-    }
-}
+#[path = "process_windows.rs"]
+mod windows_process;
 
 /// True if a process with this PID exists.
 #[must_use]
@@ -370,8 +289,11 @@ pub fn is_running_as(pid: u32, expected: Option<&str>) -> bool {
 }
 
 /// Linux truncates `/proc/<pid>/comm` to 15 bytes, so a 15-byte name matches by prefix.
+/// An update renames the program that is running to `<name>.old...`; it is still the same one.
 fn names_match(actual: &str, expected: &str) -> bool {
+    let renamed = || actual.strip_prefix(expected)?.strip_prefix(".old");
     actual == expected
+        || renamed().is_some()
         || (!cfg!(target_os = "macos") && actual.len() == 15 && expected.starts_with(actual))
 }
 
@@ -396,6 +318,8 @@ mod tests {
             !cfg!(target_os = "macos")
         );
         assert!(!names_match("notepad", "llama-server"));
+        assert!(names_match("slimllm.old050237", "slimllm"));
+        assert!(!names_match("slimllm-app", "slimllm"));
         assert_eq!(
             program_name(std::path::Path::new("dir with space/Llama-Server.EXE")).as_deref(),
             Some("llama-server")

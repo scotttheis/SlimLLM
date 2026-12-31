@@ -12,6 +12,12 @@ In the desktop app, the switch at the top (**Chat | Audio | Images | Assistant**
 Open Images, type a description and press Send. The picture appears in the conversation while it
 is made, with progress and a **Stop** button. Each finished picture is kept as its own result.
 
+**Several at once.** While a picture is made, **Send** is **Queue**: the message waits and starts
+by itself. Press **New** first to queue a separate history; without it, the message goes on in the
+open one. The waiting pictures are listed above **Pictures**, where **×** takes one out. **Stop**
+stops only the picture being made. When the queue cannot go on (the model was unloaded, or a
+picture could not start) it waits for **Continue**. The queue is lost when the window closes.
+
 ## What you need
 
 - On Apple Silicon with macOS 26, Images uses Metal and the 5.3 GB FLUX.2 Klein 4B model bundle.
@@ -37,6 +43,11 @@ is made, with progress and a **Stop** button. Each finished picture is kept as i
   only in an older picture is not remembered. The earlier prompts (the last 6, about 1500
   characters) are saved with each result but not repeated to the model: it draws whatever the
   words name, so an old "a red apple" turned a green apple red again two messages later.
+- **Change an older picture:** press **Edit this** under it. The prompt box shows that picture, and
+  your next message changes it instead of the newest one. The one after that goes on from the new
+  result. Press the button again, or the × in the box, to let it go.
+- **Look closer:** click a picture to see it large. A click puts it away, a drag does not. The wheel
+  or a double-click zooms in; a click then goes back to fitted.
 - **Start over:** tick **Start from scratch** under the prompt box to ignore the memory for one
   message, or press **New** for an empty chat that remembers nothing.
 - **Start from your own picture:** attach up to three picture files (PNG, JPEG or WebP).
@@ -77,9 +88,16 @@ this?** with the description it would give the picture model. Nothing is drawn y
   window switches to Images, starts a new picture chat and makes the picture.
 - **Change:** say what to change in your own words; the model writes a new card. Only the
   newest card has buttons.
-- **Draw this** (the button next to Send): for chat models that do not offer a picture by
-  themselves. It turns the text in the box (or, when the box is empty, your last message) into
-  the same card. If the model cannot answer, your own words are put on the card.
+- **Cancel** (or say "no", "never mind", "don't draw that"): nothing is drawn, and the chat goes on.
+- **"Want me to draw it?"**: when an answer ends with an offer like that, a typed or spoken "yes"
+  shows the card at once, whether or not the chat model knows how to ask for a picture.
+- **The picture icon under an answer** turns that answer into the same card.
+- **Draw this** (the button next to Send): the same for the text in the box, or, when the box is
+  empty, for the last thing either of you said.
+
+The prompt is written from the message and the few before it, so "draw him in the rain" knows who
+he is. A prompt the model already wrote out in quotes is taken word for word. If the model cannot
+answer, the message itself is put on the card.
 
 Each picture asked for this way starts a new picture chat.
 

@@ -50,7 +50,7 @@ impl GuiState {
             } => return self.on_model_op(load, &model, result),
             Reply::ModelsFolder(result) => return self.on_models_folder(result),
             Reply::Context(result) => return self.on_context(result),
-            Reply::Compacted(result) => return self.on_compacted(result),
+            Reply::Compacted(result) => return self.on_compacted(id, result),
             Reply::Engine(event) => return self.on_engine(&event),
             Reply::Hub(reply) => {
                 self.hub.on_reply(reply);
@@ -61,6 +61,7 @@ impl GuiState {
                 self.cli_note = Some(result);
                 return;
             }
+            Reply::Released(released) => return self.on_released(released),
             Reply::AgentsFile(picked) => return self.on_agents_file(picked),
             Reply::Image(reply) => return self.on_image_reply(reply),
             Reply::Update(reply) => return self.update.on_reply(reply),
@@ -100,6 +101,7 @@ impl GuiState {
             | Reply::Setup(_)
             | Reply::Hub(_)
             | Reply::CliOpened(_)
+            | Reply::Released(_)
             | Reply::AgentsFile(_)
             | Reply::ImportPicked { .. }
             | Reply::Mcp(_)
@@ -107,7 +109,8 @@ impl GuiState {
             | Reply::ChatActivity(..)
             | Reply::Update(_)
             | Reply::ServerRequest(_)
-            | Reply::Event(StreamEvent::ToolCallDelta { .. } | StreamEvent::Tokens(_)) => {}
+            | Reply::Event(StreamEvent::ToolCallDelta { .. }) => {}
+            Reply::Event(StreamEvent::Tokens(used)) => self.on_tokens(used),
             Reply::Image(_) => {}
             #[cfg(feature = "audio")]
             Reply::Audio(_) => {}
@@ -117,15 +120,20 @@ impl GuiState {
             Reply::Event(StreamEvent::Content(text)) => {
                 // Text arrives only from a loaded model.
                 self.model_status = Some("loaded".into());
+                let text = self.feel(&text, false);
                 #[cfg(feature = "voice")]
                 self.voice_speak_delta(&text);
                 if let Some(line) = self.lines.last_mut() {
                     line.text.push_str(&text);
                 }
+                self.avatar_hears(false);
             }
             Reply::Event(StreamEvent::Done(finish)) => {
+                self.feel_end();
                 #[cfg(feature = "voice")]
                 self.voice_end_answer(self.streaming);
+                self.avatar_hears(true);
+                self.answer_end = slimllm_avatar::Mood::Finished;
                 self.streaming = None;
                 self.continuing_answer = false;
                 self.dirty = true;
@@ -142,8 +150,11 @@ impl GuiState {
                 });
             }
             Reply::LoopDone(outcome, approvals) => {
+                self.feel_end();
                 #[cfg(feature = "voice")]
                 self.voice_end_answer(self.streaming);
+                self.avatar_hears(true);
+                self.answer_end = slimllm_avatar::Mood::Finished;
                 self.streaming = None;
                 self.dirty = true;
                 self.tokens_per_sec = outcome.finish.tokens_per_sec;
@@ -155,6 +166,7 @@ impl GuiState {
             }
             Reply::Failed(error) => {
                 self.end_without_answer();
+                self.answer_end = slimllm_avatar::Mood::Error;
                 self.push(Role::Info, format!("Error: {error}"));
                 if self.switches.md && error.contains("exceeds the available context size") {
                     self.switches.md = false;
@@ -181,6 +193,7 @@ impl GuiState {
     /// the input box, so the history keeps alternating user and assistant turns (some chat
     /// templates reject two user turns in a row).
     pub(crate) fn end_without_answer(&mut self) {
+        self.answer_end = Default::default();
         self.streaming = None;
         // Dropping the sender answers a waiting approval with "deny".
         self.tools.approval = None;

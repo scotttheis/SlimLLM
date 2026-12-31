@@ -6,3 +6,6 @@
 CUDA_PATH = "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v12.6"
 NVCC_CCBIN = "C:/Program Files (x86)/Microsoft Visual Studio/2019/BuildTools/VC/Tools/MSVC/14.29.30133/bin/Hostx64/x64/cl.exe"
 
+# Tests expect a graphics card, also on build machines without one (docs/AUDIO.md).
+SLIMLLM_GRAPHICS_CARD = "1"
+

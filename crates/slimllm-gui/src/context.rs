@@ -33,6 +33,10 @@ pub struct ContextGauge {
     stamp: Option<u64>,
     /// A count is on its way.
     busy: bool,
+    /// The engine's latest figure for the answer being written.
+    live: Option<u64>,
+    /// The model's size has been asked for during this answer.
+    asked_live: bool,
     /// Id of the summary being written.
     pub compacting: Option<u64>,
 }
@@ -49,7 +53,7 @@ impl GuiState {
             }
         }
         self.settings.model.hash(&mut hasher);
-        self.chat.system_prompt.hash(&mut hasher);
+        self.system_words().hash(&mut hasher);
         (self.switches.md, self.full_access()).hash(&mut hasher);
         (self.model_status.as_deref() == Some("loaded")).hash(&mut hasher);
         hasher.finish()
@@ -96,22 +100,17 @@ impl GuiState {
     }
 
     /// The summary arrived: it becomes the whole of a new chat (the old one stays saved).
-    pub(crate) fn on_compacted(&mut self, result: Result<String, String>) {
+    pub(crate) fn on_compacted(&mut self, id: u64, result: Result<String, String>) {
+        if self.context.compacting != Some(id) {
+            // Its chat was left meanwhile.
+            return;
+        }
         self.context.compacting = None;
         match result {
             Ok(summary) if !summary.trim().is_empty() => {
-                let system = self.chat.system_prompt.clone();
-                self.start_new_chat();
-                self.chat.system_prompt = system;
-                self.lines.clear();
-                self.push(
-                    Role::Info,
-                    "Context compacted. The full chat is still saved in the Chats list.",
-                );
+                self.start_shorter_chat();
                 self.push(Role::User, slimllm_core::compact::summary_message(&summary));
                 self.push(Role::Assistant, UNDERSTOOD);
-                self.dirty = true;
-                self.context.measured = None;
             }
             Ok(_) => self.push(
                 Role::Info,
@@ -121,24 +120,76 @@ impl GuiState {
         }
     }
 
+    /// A new, empty chat that carries the same conversation on after it was summarized,
+    /// with the same buttons on.
+    pub(crate) fn start_shorter_chat(&mut self) {
+        let system = self.chat.system_prompt.clone();
+        let title = self.chat.title.clone();
+        let lit = (self.switches.md, self.switches.assistant);
+        // The same conversation: an anonymous one goes on as one.
+        let anonymous = std::mem::take(&mut self.anonymous);
+        self.start_new_chat();
+        self.anonymous = anonymous;
+        (self.switches.md, self.switches.assistant) = lit;
+        self.chat.system_prompt = system;
+        self.chat.title = title;
+        self.lines.clear();
+        self.push(
+            Role::Info,
+            if anonymous {
+                "Context compacted. This chat is still anonymous."
+            } else {
+                "Context compacted. The full chat is still saved in the Chats list."
+            },
+        );
+        self.dirty = true;
+        self.context.measured = None;
+    }
+
     pub(crate) fn on_context(&mut self, result: Result<ContextUse, String>) {
         self.context.busy = false;
         // An error (model not loaded yet) leaves the gauge empty until something changes.
         self.context.measured = result.ok();
+        if self.streaming.is_some()
+            && let (Some(used), Some(count)) = (self.context.live, self.context.measured.as_mut())
+        {
+            count.used = used;
+        }
+    }
+
+    /// The engine said how full the context is, part way through an answer: a long task
+    /// with tools is one answer, so the gauge follows its steps.
+    pub(crate) fn on_tokens(&mut self, used: u64) {
+        self.model_status = Some("loaded".into());
+        self.context.live = Some(used);
+        if let Some(count) = self.context.measured.as_mut() {
+            count.used = used;
+        }
     }
 }
 
 impl Backend {
     /// Called every frame: counts the chat's tokens when it changed and no answer is running.
     pub fn measure_context(&mut self, state: &mut GuiState) {
-        if state.context.busy || state.streaming.is_some() || state.context.compacting.is_some() {
+        if state.context.busy || state.context.compacting.is_some() {
             return;
         }
-        let stamp = state.context_stamp();
-        if state.context.stamp == Some(stamp) {
-            return;
+        if state.streaming.is_some() {
+            // Only if the size is still unknown (the model was loaded by this message).
+            if state.context.measured.is_some()
+                || state.context.live.is_none()
+                || std::mem::replace(&mut state.context.asked_live, true)
+            {
+                return;
+            }
+        } else {
+            (state.context.live, state.context.asked_live) = (None, false);
+            let stamp = state.context_stamp();
+            if state.context.stamp == Some(stamp) {
+                return;
+            }
+            state.context.stamp = Some(stamp);
         }
-        state.context.stamp = Some(stamp);
         if state.model_status.as_deref() != Some("loaded") {
             state.context.measured = None;
             return;
@@ -190,5 +241,57 @@ impl Backend {
             .await;
             tx.send(id, Reply::Compacted(result.map_err(|e| e.to_string())));
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_task_that_summarized_goes_on_as_a_shorter_chat() {
+        let mut state = GuiState::new(slimllm_core::client::ClientSettings {
+            base_url: "http://127.0.0.1:8080".into(),
+            api_key: None,
+            model: None,
+        });
+        state.push(Role::User, "a very long task");
+        state.answer_start = state.lines.len();
+        state.chat.title = "Long task".into();
+        let old = state.chat.id.clone();
+        let outcome = slimllm_mcp::toolloop::LoopOutcome {
+            compacted: Some(vec![
+                slimllm_core::chat::WireMessage::new("user", "summary"),
+                slimllm_core::chat::WireMessage::new("assistant", "done"),
+            ]),
+            ..Default::default()
+        };
+        state.finish_loop(outcome, Default::default());
+        assert_ne!(state.chat.id, old);
+        assert_eq!(state.chat.title, "Long task");
+        let said: Vec<String> = state.history().into_iter().map(|m| m.content).collect();
+        assert_eq!(said, ["summary", "done"]);
+    }
+
+    #[test]
+    fn the_gauge_follows_the_steps_of_an_answer() {
+        let mut state = GuiState::new(slimllm_core::client::ClientSettings {
+            base_url: "http://127.0.0.1:8080".into(),
+            api_key: None,
+            model: None,
+        });
+        state.streaming = Some(1);
+        state.on_context(Ok(ContextUse {
+            used: 10,
+            size: 1000,
+        }));
+        state.on_tokens(400);
+        assert_eq!(state.context.measured.unwrap().percent(), 40);
+        // A count that arrives late does not undo the newer figure.
+        state.on_context(Ok(ContextUse {
+            used: 10,
+            size: 1000,
+        }));
+        assert_eq!(state.context.measured.unwrap().used, 400);
     }
 }

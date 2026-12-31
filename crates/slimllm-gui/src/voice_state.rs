@@ -52,6 +52,8 @@ pub struct VoiceGui {
     pub prefs: VoicePrefs,
     /// Voice names for the picker (prepared voices, then stock voices).
     pub voices: Vec<String>,
+    /// The avatar's own voice while the Assistant tab shows; goes before `prefs.voice`.
+    pub(crate) avatar_voice: Option<String>,
     /// Voices are being made from the samples folder.
     pub adding: bool,
     /// What the last Folder choice did, in plain words.
@@ -70,6 +72,8 @@ pub struct VoiceGui {
     pub output_devices: Vec<String>,
     pub(crate) commands: Vec<VoiceCommand>,
     paused: [bool; 3],
+    /// A sentence that was being heard when an anonymous chat ended: it is not for the next one.
+    drop_heard: bool,
     /// The input box as voice last left it (auto-send off). Only text that differs from this
     /// counts as typing, so dictating a second sentence does not pause the microphone.
     dictated: String,
@@ -89,7 +93,7 @@ impl VoiceGui {
         self.ui.is_some()
     }
 
-    fn running(&self) -> bool {
+    pub(crate) fn running(&self) -> bool {
         self.ui
             .as_ref()
             .is_some_and(|u| !matches!(u.state, VoiceState::Off | VoiceState::Error(_)))
@@ -149,7 +153,8 @@ impl VoiceGui {
     pub fn set_voice(&mut self, name: &str) {
         self.prefs.voice = name.to_string();
         if self.running() {
-            self.commands.push(VoiceCommand::SetVoice(name.to_string()));
+            let now = self.speaking_voice().to_string();
+            self.commands.push(VoiceCommand::SetVoice(now));
         }
     }
 
@@ -158,8 +163,8 @@ impl VoiceGui {
         if !self.running() || !self.prefs.speak {
             return;
         }
-        self.commands
-            .push(VoiceCommand::SetVoice(self.prefs.voice.clone()));
+        let voice = self.speaking_voice().to_string();
+        self.commands.push(VoiceCommand::SetVoice(voice));
         self.commands.push(VoiceCommand::Delta {
             request,
             text: PREVIEW_TEXT.to_string(),
@@ -169,6 +174,23 @@ impl VoiceGui {
 
     pub fn take_commands(&mut self) -> Vec<VoiceCommand> {
         std::mem::take(&mut self.commands)
+    }
+
+    /// An anonymous chat ended: words that wait to be spoken, or were heard, are dropped.
+    pub(crate) fn forget(&mut self) {
+        self.commands
+            .retain(|c| !matches!(c, VoiceCommand::Delta { .. } | VoiceCommand::EndAnswer(_)));
+        self.dictated.clear();
+        self.drop_heard = self
+            .ui
+            .as_ref()
+            .is_some_and(|ui| matches!(ui.state, VoiceState::Hearing | VoiceState::Transcribing));
+    }
+
+    /// Something is being said now, as far as the window knows.
+    pub(crate) fn is_speaking(&self) -> bool {
+        let ui = self.ui.as_ref();
+        ui.is_some_and(|ui| ui.state == VoiceState::Speaking)
     }
 
     fn speaking_enabled(&self) -> bool {
@@ -215,11 +237,7 @@ impl GuiState {
     /// Esc, Stop, a new chat or another model: silence at once, even after the answer ended.
     /// Returns whether the window believes something was being spoken.
     pub(crate) fn voice_stop_speaking(&mut self) -> bool {
-        let speaking = self
-            .voice
-            .ui
-            .as_ref()
-            .is_some_and(|u| u.state == VoiceState::Speaking);
+        let speaking = self.voice.is_speaking();
         self.voice.speech_paused = None;
         if self.voice.running() {
             self.voice.commands.push(VoiceCommand::StopSpeaking);
@@ -259,6 +277,9 @@ impl GuiState {
     pub fn on_voice_event(&mut self, event: VoiceEvent) -> Option<Action> {
         match event {
             VoiceEvent::State(state) => {
+                if matches!(state, VoiceState::Hearing) {
+                    self.voice.drop_heard = false;
+                }
                 if self.voice.ui.is_some() {
                     if matches!(state, VoiceState::Off) {
                         let failed = self
@@ -292,13 +313,12 @@ impl GuiState {
     }
 
     fn on_transcript(&mut self, text: &str) -> Option<Action> {
+        if std::mem::take(&mut self.voice.drop_heard) {
+            return None;
+        }
         let text = text.trim();
         let dialog = self.voice_dialog_open();
-        let speaking = self
-            .voice
-            .ui
-            .as_ref()
-            .is_some_and(|u| u.state == VoiceState::Speaking);
+        let speaking = self.voice.is_speaking();
         if text.is_empty() || dialog || speaking || !self.voice.is_on() {
             return None;
         }

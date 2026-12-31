@@ -59,7 +59,7 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
         crate::tool_switch::tool_selector(ui, state);
         // Where Audio's tabs start: over the center pane.
         ui.add_space((indent - (ui.cursor().left() - start)).max(theme::SP4));
-        image_menu::tools_tab(ui, &mut state.image, actions);
+        image_menu::tools_tab(ui, state, actions);
         let tabs_end = ui.min_rect().right();
         ui.spacing_mut().item_spacing.x = theme::SP2;
         let p = theme::colors(ui);
@@ -181,6 +181,7 @@ fn prompt_box(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>
                 ui.interact(note.rect, warning_id(), Sense::hover());
             }
             crate::image_incoming::drop_hint(ui);
+            crate::image_pick::picked_note(ui, image);
             attachments(ui, image);
             let response =
                 crate::spell_ui::text_edit(ui, &mut image.input, &state.spelling, |edit| {
@@ -219,6 +220,9 @@ fn fresh_tick(ui: &mut egui::Ui, image: &mut crate::image_state::ImageState) {
     let tick = ui
         .checkbox(&mut image.start_fresh, "Start from scratch")
         .on_hover_text("Make a new picture for this one message, not a change of the last one");
+    if tick.changed() && image.start_fresh {
+        image.picked = None;
+    }
     ui.interact(tick.rect, fresh_id(), Sense::hover());
 }
 
@@ -287,6 +291,11 @@ fn send_or_stop(
         if button(ui, theme::danger_button(ui, "Stop"), send_id(), true).clicked() {
             actions.push(Action::Image(ImageAction::Stop));
         }
+        crate::image_queue::queue_button(ui, image, actions, enter);
+        return;
+    }
+    if image.status.state != ImageStatusState::Idle {
+        crate::image_queue::queue_button(ui, image, actions, enter);
         return;
     }
     let blocked = image.send_blocked().or(gpu_blocked);

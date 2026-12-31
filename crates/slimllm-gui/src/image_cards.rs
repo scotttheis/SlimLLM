@@ -26,7 +26,7 @@ pub(crate) fn card_button_id(label: &str, turn: &str) -> egui::Id {
 /// A button whose response is also findable under `id`; disabled when `enabled` is false.
 pub(crate) fn button(
     ui: &mut egui::Ui,
-    widget: Button<'_>,
+    widget: impl egui::Widget,
     id: egui::Id,
     enabled: bool,
 ) -> Response {
@@ -197,6 +197,7 @@ fn done(ui: &mut egui::Ui, state: &mut ImageState, turn: &Turn, actions: &mut Ve
                 // A greyed button sits in its own box, which would squeeze its word onto
                 // two lines under a narrow picture.
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                crate::image_pick::pick_button(ui, state, turn);
                 let id = |label| card_button_id(label, &turn.id);
                 let turn_id = turn.id.clone();
                 if button(ui, Button::new("Copy"), id("Copy"), path.is_some()).clicked()

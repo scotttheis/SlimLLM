@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
 
-/// Where the speech engine runs. `Gpu` takes the GPU lease; `Cpu` never does.
+/// Where the speech engine runs. `Gpu` takes the GPU lease; `Cpu` never does. As a setting,
+/// `Gpu` means the graphics card where there is one: see [`AudioConfig::run_on`].
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum AudioDevice {
@@ -96,6 +97,21 @@ impl AudioConfig {
             ));
         }
         Ok(())
+    }
+
+    /// Where to run unless the person chose for this run: the processor on a computer without
+    /// a graphics card SlimLLM can use, so that Kokoro speaks there without any setting.
+    #[must_use]
+    pub fn run_on(&self) -> AudioDevice {
+        self.run_on_with(crate::cuda_libs::graphics_card_ready())
+    }
+
+    fn run_on_with(&self, graphics_card: bool) -> AudioDevice {
+        if graphics_card {
+            self.device
+        } else {
+            AudioDevice::Cpu
+        }
     }
 
     /// Models folder: the config value, else `<install_dir>/audio/models`.

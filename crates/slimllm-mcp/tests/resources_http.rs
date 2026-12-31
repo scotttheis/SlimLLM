@@ -177,8 +177,10 @@ async fn http_mode_on_loopback_and_with_keys() {
     assert_eq!(
         tools.len(),
         // Over HTTP also without the window tools only the person here may use: open_link,
-        // window_voice, answer_popup and set_install_folder.
-        offered_without_voice() - slimllm_mcp::server::ENGINE_CONTROL_TOOLS.len() - 4
+        // window_voice, answer_popup, set_install_folder, avatar_set, avatar_picture,
+        // avatar_list, avatar_pose, avatar_motion, avatar_look, avatar_outfit,
+        // save_personality and delete_personality.
+        offered_without_voice() - slimllm_mcp::server::ENGINE_CONTROL_TOOLS.len() - 13
     );
     client.cancel().await.unwrap();
 

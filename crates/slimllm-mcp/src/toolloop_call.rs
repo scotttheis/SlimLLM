@@ -56,6 +56,16 @@ impl ToolLoop<'_> {
                 Err(error) => (format!("Error: {error}"), true, started.elapsed()),
             };
         }
+        if let Some(avatar) = self.avatar
+            && AvatarTools::handles(&call.name)
+        {
+            events(LoopEvent::CallStarted(call.clone()));
+            let started = Instant::now();
+            return match avatar.call(&call.name, &arguments).await {
+                Ok(text) => (text, false, started.elapsed()),
+                Err(error) => (format!("Error: {error}"), true, started.elapsed()),
+            };
+        }
         if self.manager.is_lazy() && apps::is_lookup(&call.name) {
             events(LoopEvent::CallStarted(call.clone()));
             let started = Instant::now();

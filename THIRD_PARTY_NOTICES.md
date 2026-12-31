@@ -16,7 +16,13 @@ Fonts: Inter and JetBrains Mono (SIL Open Font License); the fonts bundled with 
 
 Spelling dictionary: SCOWL (en_US).
 
-The licence texts for the fonts, the dictionary and libloading are in the THIRD_PARTY folder of the download.
+How words sound (for the avatar's mouth): CMU Pronouncing Dictionary, Copyright (C) 1993-2015 Carnegie Mellon University, BSD 2-Clause License.
+
+What the sounds sound like (for the avatar's mouth): made by us from speech of Pocket TTS by Kyutai (CC BY 4.0), https://huggingface.co/kyutai/pocket-tts
+
+The 3D character: SlimLLM reads character files by the published VRM and MToon specifications (VRM Consortium). Settings of older (0.x) files are translated the way three-vrm (MIT, pixiv Inc.) does. Its gestures, moods and motions are our own. The Windows download comes with one character, Kiana, made by the author of SlimLLM; she is not under the MIT licence. A character file keeps its own licence, stored in the file.
+
+The licence texts for the fonts, both dictionaries and libloading are in the THIRD_PARTY folder of the download.
 
 SHIPPED BESIDE THE PROGRAM (Windows)
 

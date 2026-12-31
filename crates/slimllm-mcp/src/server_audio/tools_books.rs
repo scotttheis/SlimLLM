@@ -265,7 +265,7 @@ impl SlimServer {
     }
 
     #[tool(
-        description = "Save the active Audio working copy atomically into [audio] books_dir/<book name>. Ask the user before writing to saved book data.",
+        description = "Save the active Audio book's text, narrators and settings atomically into [audio] books_dir/<book name>. Newly generated speech is NOT saved: only audio_export keeps it. Ask the user before writing to saved book data.",
         annotations(
             title = "Save Audio book",
             read_only_hint = false,
@@ -279,7 +279,7 @@ impl SlimServer {
         };
         match runtime.save_book(&self.ctx.config, &self.ctx.paths).await {
             Ok(path) => tool_success(
-                format!("Saved Audio book to {path}.").as_str(),
+                format!("Saved Audio book to {path}, without its generated speech: audio_export keeps that.").as_str(),
                 json!({"path": path}),
             ),
             Err(error) => tool_error(error),

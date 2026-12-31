@@ -4,11 +4,13 @@
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::schemars::{self, JsonSchema};
-use rmcp::{tool, tool_router};
+use rmcp::service::RequestContext;
+use rmcp::{RoleServer, tool, tool_router};
 use serde::Deserialize;
 use serde_json::json;
 use slimllm_core::panes::{self, PaneTab, ViewChange};
 
+use crate::http::over_http;
 use crate::server::SlimServer;
 
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema)]
@@ -90,6 +92,7 @@ impl SlimServer {
     async fn view_settings(
         &self,
         Parameters(params): Parameters<ViewSettingsParams>,
+        context: RequestContext<RoleServer>,
     ) -> CallToolResult {
         let change = ViewChange {
             theme: params.theme.map(|theme| {
@@ -114,6 +117,11 @@ impl SlimServer {
             internet: params.internet,
             ask_before_unloading: params.ask_before_unloading,
             avatar: params.avatar.map(|name| name.trim().to_owned()),
+            gestures_off: None,
+            gesture_casts: None,
+            gestures_by: None,
+            personalities_changed: None,
+            background_changed: None,
             tool_calls_open: params.tool_calls.map(|c| matches!(c, ToolCalls::Expand)),
             open_chat: params.open_chat,
         };
@@ -126,16 +134,9 @@ impl SlimServer {
         }
         let avatars = slimllm_core::avatars::list(dir);
         if let Some(name) = change.avatar.as_ref().filter(|name| !name.is_empty())
-            && !avatars.contains(name)
+            && let Err(error) = crate::server_avatar::known(dir, name)
         {
-            return CallToolResult::error(vec![ContentBlock::text(format!(
-                "Nothing was changed: no avatar named '{name}'; known: {}",
-                if avatars.is_empty() {
-                    "none".to_owned()
-                } else {
-                    avatars.join(", ")
-                }
-            ))]);
+            return CallToolResult::error(vec![ContentBlock::text(error)]);
         }
         let now = if change == ViewChange::default() {
             panes::view(dir)
@@ -162,7 +163,10 @@ impl SlimServer {
                 let mut data = json!(now);
                 data["window_open"] = json!(open.is_some());
                 data["avatars"] = json!(avatars);
-                data["avatars_folder"] = json!(slimllm_core::avatars::folder(dir));
+                // Its path holds the user's name, so a network caller is not told it.
+                if !over_http(&context.extensions) {
+                    data["avatars_folder"] = json!(slimllm_core::avatars::folder(dir));
+                }
                 data["answering"] = json!(open.is_some_and(|w| w.answering));
                 result.structured_content = Some(data);
                 result

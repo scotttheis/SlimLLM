@@ -12,21 +12,21 @@ https://github.com/user-attachments/assets/57ca7f7c-3f02-4b28-b613-875c4ebfe393
 </tr>
 </table>
 
-**[Download SlimLLM 1.0.8](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.8)**
+**[Download SlimLLM 1.1.0 for Windows](https://github.com/scotttheis/SlimLLM/releases/tag/v1.1.0)** or [1.0.8 for Mac and Linux](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.8)
 
-- **Windows:** `slimllm-1.0.8-windows.zip`. One zip, no installer. Unpack it and double-click `slimllm-app.exe`.
+- **Windows:** `slimllm-1.1.0-windows.zip`. One zip, no installer. Unpack it and double-click `slimllm-app.exe`.
 - **Mac (beta, Apple Silicon):** `slimllm-1.0.8-macos.dmg`. Open it and read `READ ME FIRST.txt`.
 - **Linux (beta, NVIDIA card and driver needed):** `slimllm-1.0.8-linux.tar.gz`. Unpack it and run `./start-slimllm.sh`; the first time it offers to download the NVIDIA files it needs (about 600 MB).
 
 **Will it run on my PC?**
 - On Windows and Linux you need an NVIDIA graphics card. AMD and Intel cards are not supported yet. On a Mac you need Apple Silicon.
 - Chat, pictures and audio on Linux have not been tried with a real graphics card yet, so expect rough edges.
-- Version 1.0.8 was built on Windows 10 (22H2) with an RTX 3090; other setups are untested, so tell us how it goes.
-- SlimLLM 1.0.8 is not code-signed, so Windows may show a "protected your PC" warning the first time.
+- Version 1.1.0 was built on Windows 10 (22H2) with an RTX 3090; other setups are untested, so tell us how it goes.
+- SlimLLM 1.1.0 is not code-signed, so Windows may show a "protected your PC" warning the first time.
 
 ## Quickstart
 
-1. Download the zip from the [releases page](../../releases) and unpack it into a folder of your own (about 166 MB unpacked).
+1. Download the zip from the [releases page](../../releases) and unpack it into a folder of your own (about 260 MB unpacked).
 2. Double-click `slimllm-app.exe`.
 3. On first run the app offers to fetch the chat engine and a starter chat model that fits your card. Say yes and wait for the download (about 3.7 GB for the starter model).
 4. Type a message in **Chat**.
@@ -38,6 +38,7 @@ https://github.com/user-attachments/assets/57ca7f7c-3f02-4b28-b613-875c4ebfe393
 ## What you can do
 
 - **Chat**: talk to language models that run on your own graphics card, in the desktop app or in a terminal.
+- **Assistant**: talk with Kiana, a 3D character who comes with SlimLLM, or bring your own (`.vrm`).
 - **Voice**: speak to the model and hear it answer out loud, sentence by sentence.
 - **Audiobooks**: turn text into narrated audio with your choice of voices, and export it.
 - **Images**: describe a picture and have it made on your graphics card, then edit it.
@@ -121,7 +122,7 @@ SlimLLM only connects to the internet for the jobs below. Nothing else leaves th
 | Model downloads (chat, picture, voice and audio models) | Only when you ask for a model | `huggingface.co` (an optional Hugging Face token is sent only there, and is never logged) | Yes: nothing downloads unless you start it; models you already have work offline |
 | Chat engine download (llama.cpp) and its NVIDIA runtime files | During setup, or when you ask for it | `github.com`, `developer.download.nvidia.com` | Yes: only on request; you can place the files yourself |
 | Picture engine download (stable-diffusion.cpp) and the picture upscaler model | When you set up pictures or upscaling | `github.com` | Yes: only on request |
-| Update check | **On by default** (Windows). Once each time the window opens, and when an assistant uses the update tools | `api.github.com` (this project's releases). Only the version information is fetched; the new program files come from `github.com` and are downloaded only if you accept | Yes: set `feed = ""` under `[updates]` in `slimllm.toml` to turn it off (no check, no update); delete that line to turn it back on. The Mac build has it off |
+| Update check | **On by default** (Mac and Linux: from 1.1.0). Once each time the window opens, and when an assistant uses the update tools | `api.github.com` (this project's releases). Only the version information is fetched; the new program files come from `github.com` and are downloaded only if you accept | Yes: set `feed = ""` under `[updates]` in `slimllm.toml` to turn it off (no check, no update); delete that line to turn it back on |
 | Internet search tool | Only while the **Internet** button is on | Your own SearXNG server if set, `api.tavily.com` (only with your key), `html.duckduckgo.com`, `en.wikipedia.org` | Yes: leave the Internet button off |
 | Internet fetch tool | Only while the **Internet** button is on and the model asks for a page | Whatever web address the model is asked to read | Yes: leave the Internet button off |
 | MCP servers you add | When you configure one and it is used | The address you gave (plain `http://` only) | Yes: remove it from the configuration |
@@ -140,7 +141,7 @@ Not yet. SlimLLM needs an NVIDIA graphics card.
 Chat, pictures, Voice and Audio run on your computer once their files are downloaded. The downloads, and the optional Internet search and remote access features, use the network; see [Privacy and network](#privacy-and-network).
 
 **Windows says "unknown publisher" or SmartScreen blocks the file.**
-SlimLLM 1.0.8 is not code-signed, so Windows may warn. To check you have the right file, compare its SHA-256 with the one in the [1.0.8 release notes](https://github.com/scotttheis/SlimLLM/releases/tag/v1.0.8): run `Get-FileHash .\slimllm-1.0.8-windows.zip` in PowerShell.
+SlimLLM 1.1.0 is not code-signed, so Windows may warn. To check you have the right file, compare its SHA-256 with the one in the [1.1.0 release notes](https://github.com/scotttheis/SlimLLM/releases/tag/v1.1.0): run `Get-FileHash .\slimllm-1.1.0-windows.zip` in PowerShell.
 
 **Where are my chats and models? How do I uninstall?**
 Chats, pictures, logs and other user data stay in `C:\Users\<you>\AppData\Local\slimllm\`. Since version 1.0.1, a fresh Windows app start asks where to keep downloaded engines and models; the program folder is suggested, and you can browse or type another folder. Set `[paths] install_dir` in `slimllm.toml` to change it later. To uninstall, close SlimLLM and delete the program folder; also delete the AppData folder and chosen install folder if you want all downloaded files gone.

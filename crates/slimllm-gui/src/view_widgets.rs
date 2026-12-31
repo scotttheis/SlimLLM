@@ -28,6 +28,7 @@ pub(crate) fn side_toggle(ui: &mut egui::Ui, shown: &mut bool) -> Response {
     if response.hovered() {
         painter.rect_filled(rect, theme::RADIUS_CONTROL, colors.hover);
     }
+    theme::hover_outline(ui, &response, rect, None);
     let ink = if response.hovered() {
         colors.text
     } else {
@@ -53,7 +54,12 @@ pub(crate) fn side_toggle(ui: &mut egui::Ui, shown: &mut bool) -> Response {
 /// A segmented control: one rounded track with the chosen segment raised on it. Returns one
 /// response per option, in order.
 pub fn segmented(ui: &mut egui::Ui, options: &[(&str, bool)]) -> Vec<Response> {
-    segmented_padded(ui, options, theme::SP4)
+    let responses = segmented_padded(ui, options, theme::SP4);
+    let accent = theme::colors(ui).accent;
+    for (response, (_, chosen)) in responses.iter().zip(options) {
+        theme::hover_outline(ui, response, response.rect, chosen.then_some(accent));
+    }
+    responses
 }
 
 /// [`segmented`] with `side` points left and right of each label.
@@ -217,62 +223,11 @@ impl egui::Widget for Toggle<'_> {
     }
 }
 
-/// The bottom line of every right pane: the Light | Dark switch and, at the far right, the
-/// "Default" button. True when that button was clicked. In a narrow pane both get less
-/// padding, so they stay on one line.
-pub fn theme_row(ui: &mut egui::Ui) -> bool {
-    let text_width = |ui: &egui::Ui, text: &str| {
-        let font = theme::medium(theme::TEXT_BODY);
-        let color = ui.visuals().text_color();
-        let galley = ui.painter().layout_no_wrap(text.to_owned(), font, color);
-        galley.size().x
-    };
-    let text: f32 = ["Light", "Dark", DEFAULT_LABEL]
-        .iter()
-        .map(|label| text_width(ui, label))
-        .sum();
-    // Six sides of padding share what the text, the switch's track and the gap leave.
-    let gap = theme::SP1;
-    let side = ((ui.available_width() - text - 6.0 - gap) / 6.0).clamp(2.0, theme::SP3);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = gap;
-        // The switch keeps its roomier look while there is space for it.
-        theme_switch(ui, if side < theme::SP3 { side } else { theme::SP4 });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().button_padding.x = side;
-            default_button(ui).clicked()
-        })
-        .inner
-    })
-    .inner
-}
-
-const DEFAULT_LABEL: &str = "Default";
-
-pub(crate) fn default_button_id() -> egui::Id {
-    egui::Id::unique("pane-default")
-}
-
-/// Puts the open tab's panes back to their default widths.
-pub fn default_button(ui: &mut egui::Ui) -> Response {
-    let response = ui
-        .add(egui::Button::new(DEFAULT_LABEL).min_size(vec2(0.0, SEGMENT_HEIGHT)))
-        .on_hover_text("Put this tab's panes back to their default widths");
-    ui.interact(response.rect, default_button_id(), Sense::hover());
-    response
-}
-
-/// The Light | Dark switch.
-fn theme_switch(ui: &mut egui::Ui, side: f32) {
-    let dark = ui.visuals().dark_mode;
-    let clicked = segmented_padded(ui, &[("Light", !dark), ("Dark", dark)], side);
-    if clicked[0].clicked() {
-        ui.ctx().set_theme(egui::ThemePreference::Light);
-    }
-    if clicked[1].clicked() {
-        ui.ctx().set_theme(egui::ThemePreference::Dark);
-    }
-}
+#[path = "view_theme_row.rs"]
+mod theme_row;
+#[cfg(test)]
+pub(crate) use theme_row::default_button_id;
+pub use theme_row::theme_row;
 
 /// A top-bar tab: medium-weight text, the open tab in the accent on a faint accent pill.
 pub fn tab(ui: &mut egui::Ui, label: &str, open: bool) -> Response {
@@ -321,6 +276,7 @@ pub fn tab(ui: &mut egui::Ui, label: &str, open: bool) -> Response {
         colors.text.lerp_to_gamma(colors.muted, 0.35)
     };
     painter.text(rect.center(), Align2::CENTER_CENTER, label, font, ink);
+    theme::hover_outline(ui, &response, rect, None);
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -406,6 +362,7 @@ pub fn next_step_button(
         let radius = ui.visuals().widgets.inactive.corner_radius;
         ui.painter()
             .set(glow, shadow.as_shape(response.rect, radius));
+        theme::hover_outline(ui, &response, response.rect, Some(colors.accent));
     }
     response
 }

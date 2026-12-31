@@ -123,6 +123,12 @@ port = 8181
     assert_eq!(config.profiles.len(), 1);
     assert_eq!(config.profiles[0].ctx_size, Some(8192));
     assert_eq!(config.profiles[0].cache_type.as_deref(), Some("f16"));
+    // The app's window goes back to the default, once, and leaves other settings alone.
+    assert!(super::return_to_default_mode(&path).unwrap());
+    let config = Config::from_file(&path).unwrap();
+    assert_eq!(config.profiles, [super::LoadMode::Balanced.profile()]);
+    assert_eq!(config.engine.port, 8181);
+    assert!(!super::return_to_default_mode(&path).unwrap());
     // The first rewrite kept the original file, comments and all.
     let original = fs::read_to_string(dir.join("slimllm.toml.orig")).unwrap();
     assert!(original.contains("port = 8181") && !original.contains("profile"));

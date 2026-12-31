@@ -83,6 +83,8 @@ async fn redo_and_remove_handle_tool_turns_and_the_saved_chat_still_works() {
     backend.perform(&mut state, new);
     let open = state.open(&id).unwrap();
     backend.perform(&mut state, open);
+    // The Assistant tab would add its instructions.
+    state.select_tool(crate::state::Tool::Chat);
     ask(&mut state, &mut backend, "COUNT");
     answer_all(&mut state, &mut backend, &[]).await;
     assert_eq!(state.lines.last().unwrap().text, "messages: 3");
@@ -133,8 +135,8 @@ async fn edited_answer_is_sent_and_edit_and_resend_replaces_the_turn() {
     let (mut state, mut backend, _logs) = setup(vec![entry("mock", &[])], store).await;
     ask(&mut state, &mut backend, "first");
     answer_all(&mut state, &mut backend, &[]).await;
-    // Without the Assistant: its instructions would be one more message in the request.
-    state.switches.assistant = false;
+    // Not in the Assistant tab: its instructions would be one more message in the request.
+    state.select_tool(crate::state::Tool::Chat);
 
     // Edit the answer in place: the next request carries the edited text.
     state.begin_edit_line(state.lines.len() - 1);

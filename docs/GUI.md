@@ -13,6 +13,12 @@ against the size and SHA-256 GitHub reports before it replaces anything, and the
 put back if the swap fails. Offline, nothing happens. To turn the check off, set
 `[updates] feed = ""` in `slimllm.toml`.
 
+From 1.1.0 this works on Windows, Mac and Linux. A Mac or Linux copy of 1.0.8 or older has to be
+replaced by hand once. On a Mac the whole app is replaced, so it must stand in Applications (or
+another folder you may change), not in the opened `.dmg`. On Linux the program starts again
+through `start-slimllm.sh`. A newer version without an update file for your system is shown with
+a link to its download page instead. Details: [UPDATE_PLAN_1.0.9.md](UPDATE_PLAN_1.0.9.md).
+
 ## Starting it
 
 ```text
@@ -40,14 +46,14 @@ Three columns: saved chats on the left, the conversation in the middle (the inpu
 |---|---|
 | Tabs (top) | **Chat**, **View**, **Help**. Click a tab to open its ribbon under it; click it again (or press **Esc**) to close it. One tab is open at a time. **Chat**: New, Rename, Delete, and the open chat's details (model, personality, message count, file). **View**: show or hide the chat history and the right bar, and expand or collapse all tool calls. **Help**: Keyboard shortcuts, About (version, server, data folder). Engine errors show at the right of the tab row. |
 | Left panel | Saved chats, newest first. Click to open; **+ New chat**. The **⋯** button on a row (or right-click) opens Open, Rename and Delete (delete asks first). Switching is refused while an answer streams. At the bottom: **Clear history** (asks first, then deletes every saved chat; off while an answer streams), **Export...** (the open chat to your Downloads folder, as a story, with "AI:"/name labels, or as JSON) and **Import...** (`.txt` exports or `.json` chats become saved chats). |
-| Right bar | Top to bottom. **Model**: the router's list, the model's state (unloaded / loading / loaded / sleeping), **Load** and **Unload**, **Folder...** (pick the models folder; subfolders are searched too; the engine restarts) and **Refresh** (rescan the folder; the engine restarts, so models that are gone disappear). **Tools**: the **Internet**, **CLI** (Chat only) and **.MD** buttons. **Voice** is available in Voice builds even when `[voice] enabled` is false; its switch starts or stops the runtime, which opens the microphone only when started. Play, Pause and Stop keys beside the switch, Listen and Speak, a voice picker with Preview and Folder (your own voice files or recordings), a state line with a microphone level bar, and collapsible Voice settings are below it; a small dot by the message box shows the microphone. The `[voice] enabled` setting still gates Voice CLI and MCP tools. See [VOICE.md](VOICE.md).
+| Right bar | Top to bottom. **Model**: the router's list, the model's state (unloaded / loading / loaded / sleeping), **Load** and **Unload**, **Folder...** (pick the models folder; subfolders are searched too; the engine restarts) and **Refresh** (rescan the folder; the engine restarts, so models that are gone disappear). **Tools**: the **Internet**, **CLI** (Chat only) and **.MD** buttons. **Voice** is available in Voice builds even when `[voice] enabled` is false; its switch starts or stops the runtime, which opens the microphone only when started. Listen and Speak, a voice picker with Preview and Folder (your own voice files or recordings), a state line with a microphone level bar, and collapsible Voice settings are below it; a small dot by the message box shows the microphone. The `[voice] enabled` setting still gates Voice CLI and MCP tools. See [VOICE.md](VOICE.md).
 | Chat | A phone-style feed: your messages on the right in blue, answers on the left in gray with the model's name under them; code in monospace frames; tool calls as collapsible blocks (name, status, time; open one for the arguments, progress and result); SlimLLM notes as small gray text. The **…** under a message opens **Edit** (change the text in place; the model sees the edited text from the next message on), **Redo** (last answer only: drop it, with its tool calls, and ask again) and **Remove** (an answer alone, or a question with its whole answer; a removed question goes back into the input box so you can change it and send it again). |
 | Input | **Enter** sends, and **Shift+Enter** starts a new line. **Stop** (or **Esc**) cancels generation. A partial answer stays in the conversation. If generation stopped before any answer text arrived, the question goes back into the box. |
 | Status bar | Server, model, loading state, tokens per second of the last answer, MCP summary. At the right end, **VRAM**: the video memory Chat's engine (llama-server and the model processes it starts) and Audio's loaded model hold right now, such as `VRAM  Chat 5.2 GB · Audio 640 MB`, read every 3 seconds; a side with nothing loaded is left out. The numbers are the ones Task Manager shows (Windows "GPU Process Memory" counters; `nvidia-smi` per-process figures elsewhere). Audio's figure is what the app holds beyond its own window drawing. Code: `crates/slimllm-core/src/gpu_memory.rs`, `crates/slimllm-gui/src/vram_watch.rs`. |
 
 A chat is saved as JSON in `<data dir>/chats/` after every answer (also failed or cancelled ones), after every edit, and when the window closes; its title is the first question until you rename it. Closing the window during an answer counts as Stop. When the window closes and the engine runs on this computer, the loaded models are unloaded so the video memory is free again (a server on another machine keeps its models). Theme, the last model, which panels are open and the Internet button are remembered in `<data dir>/gui_settings.json`.
 
-The icons under an answer are **Edit** (pencil), **Redo** (circular arrow), **Remove** (trash), and **Resume** (play). Hover over an icon for one second to see its title. Resume appends to the latest answer, including a saved edit. When the conversation ends with an unanswered question or tool results, Resume appears at the bottom of the conversation and generates an answer from there. Redo applies to the latest turn. Message actions are unavailable while an answer streams or an edit is open.
+The icons under an answer are **Edit** (pencil), **Redo** (circular arrow), **Remove** (trash) and, under the latest answer, **Continue**. Hover over an icon for one second to see its title. While Voice and Speak are on, **Play**, **Pause** and **Stop** stand under the right end of the bubble of the newest answer, the one being read aloud; they stay there while the answer arrives. To let the model write on from the end of the latest answer (also after a saved edit), press **Continue** under it, in Chat or the Assistant tab (also in its right-click menu as **Continue this answer**). When the conversation ends with an unanswered question or tool results, **Continue** appears at the bottom of the conversation and generates an answer from there. Redo applies to the latest turn. Message actions are unavailable while an answer streams or an edit is open.
 
 **Spelling (2026-12-01).** The message box, the Edit box and the picture description box underline misspelled words with a red wave. Right-click an underlined word for up to six suggestions (click one to swap it in) or **Add to dictionary**, which keeps the word in `<data dir>/spelling_words.txt` (one word per line; you can edit the file, lines starting with `#` are ignored). The checking is done by Windows' own spelling checker, in your Windows language (US English if Windows has none for it), so words you added to Windows are accepted too. Where Windows has no checker, the built-in dictionary is used: US English (SCOWL, built in; see `crates/slimllm-core/dict/README_en_US.txt`), and accented spellings such as "café" are accepted. Not checked: anything in backticks, links, paths, emails, file names, words with digits, and words with a capital after the first letter (GPU, SlimLLM). The same checker is the MCP tool `spell_check`, and `add_spelling_word` adds to the same list.
 
@@ -69,7 +75,7 @@ For model setup, CLI commands, GPU leases, file locations and troubleshooting, s
 
 **Button icons (2026-12-04).** The left bar's icons are one family, drawn in code in `crates/slimllm-gui/src/audio_metal.rs` (no image files): every icon sits on the same grid (its unit is 40% of the button height, at most 15 px), every line has the same weight, corners are softly rounded, and every arrow ends in the same small solid arrowhead. Shapes are solid only where the solid shape is the symbol (Play, Pause, Stop). **Generate All** is a page with a folded corner and three lines, **Generate Selected Line** the same page with one line; **Regenerate All** is one clockwise sweep with the arrowhead; **Export Audiobook** is level bars with an arrow; **Live Stream** is a play shape between broadcast arcs. Icons are carved deep: a bright lip along the lower edges, a dark shade along the upper edges, then the cut (Export and Live Stream keep a shallow cut, a fine lip only). A test (`every_icon_stays_in_its_slot_at_one_shared_height`) keeps any new icon inside its slot and about one unit tall.
 
-**Narrators, Word Replacer and saved books.** Add narrators from a loaded engine's presets, a WAV clip of at least 3 seconds, (needs a cloning model: Qwen3-TTS Base or VibeVoice or IndexTTS-2; a neighbouring .reference.txt is used when present) or a converted voice prompt; rename, recolour, tune speed and pitch, and filter by accent, gender or voice kind. The user's 41 clips in `Voices\` (private, never committed) are registered twice (2026-12-05): on Qwen Base (engine `qwen3-tts-clone`, shown for either Qwen Clone model) under the clip name (`Man01`), and on VibeVoice as `Man01 (VibeVoice)`, because narrator names are unique across all engines. Man/Boy are tagged M, Woman/Girl F; the three `*English*` clips are tagged UK (a guess; the user may change it). Word Replacer applies ordered rules and reports how many lines changed. Save (Ctrl+S) stores the working book under `audio/books/`; Open Saved Book opens a working copy, and changes reach the saved book only on the next Save. Imports never modify saved books.
+**Narrators, Word Replacer and saved books.** Add narrators from a loaded engine's presets, a WAV clip of at least 3 seconds, (needs a cloning model: Qwen3-TTS Base or VibeVoice or IndexTTS-2; a neighbouring .reference.txt is used when present) or a converted voice prompt; rename, recolour, tune speed and pitch, and filter by accent, gender or voice kind. The user's 41 clips in `Voices\` (private, never committed) are registered twice (2026-12-05): on Qwen Base (engine `qwen3-tts-clone`, shown for either Qwen Clone model) under the clip name (`Man01`), and on VibeVoice as `Man01 (VibeVoice)`, because narrator names are unique across all engines. Man/Boy are tagged M, Woman/Girl F; the three `*English*` clips are tagged UK (a guess; the user may change it). Word Replacer applies ordered rules and reports how many lines changed. Save Without Audio (Ctrl+S) stores the working book under `audio/books/`; Open Saved Book opens a working copy, and changes reach the saved book only on the next Save. Imports never modify saved books.
 
 Loading an Audio model on the GPU may unload Chat's model and pause Chat and API clients while Audio holds the GPU lease. The confirmation preference and the last selected tool are saved in `gui_settings.json`. When another tool holds the GPU, a notice at the top of Chat, the Assistant tab, Audio and Images names the tool and its model and offers **Release Audio model** or **Release Images model**. A Chat model in memory gives the same notice in Audio (when it runs on the GPU) and Images, with **Release Chat model**. Chat models unloaded for Audio are offered as **Reload** buttons. Images asks (**Release and continue**) before it unloads a loaded Chat model.
 
@@ -87,6 +93,19 @@ Before generating, Audio checks that every line it is about to speak has a narra
 
 
 
+## Anonymous chat
+
+**Anonymous**, under **Compact** beside the message box, starts a chat that is never saved; it is
+solid blue while one is open. Press it again, start or open another chat, or close SlimLLM, and
+everything in it is gone. While it is on:
+
+- nothing goes to History, and the chat cannot be exported;
+- drawing, Internet and Access are off, because each would leave a trace or send words elsewhere;
+- Voice works as usual. It never writes sound to disk, and ending the chat silences it.
+
+The words go to the server in the status bar, as always: with a server on another computer, that
+computer sees them.
+
 ## Images tool
 
 The **Assistant | Chat | Audio | Images** switch at the left of the top row opens Images, where you describe a picture in words and the app draws it on your graphics card. A conversation is a list of turns: your description on the right, and under it a card that shows progress ("Step 5 of 8") with a **Stop** button while it works, and then the finished picture. A new description after a finished picture changes that picture; a new conversation (**New**) starts from nothing. The list on the left holds your earlier pictures; click one to open it, and rename or delete it from its menu.
@@ -97,15 +116,9 @@ The **Assistant | Chat | Audio | Images** switch at the left of the top row open
 
 
 
-## Length, Default and Smart
+## How models load
 
-Every model loads in **Default** mode. The buttons rewrite the `default` `[[profile]]` in the config file and restart the engine (the first rewrite keeps the original file as `slimllm.toml.orig`, because rewriting drops its comments); the choice stays until you click another one. They only appear when this app runs the engine.
-
-| Mode | Context | Attention memory | Thinking (reasoning models such as Qwen3.x) |
-|---|---|---|---|
-| **Default** | 32768 tokens | 8-bit | at most 512 tokens, then it must answer |
-| **Length** | the longest that fits in video memory | 8-bit | at most 512 tokens |
-| **Smart** | 8192 tokens | full quality | no limit (can take minutes) |
+Every model loads the same way: 32768 tokens of context, an 8-bit attention memory, and at most 512 tokens of thinking for reasoning models such as Qwen3.x. The **Length**, **Default** and **Smart** buttons were removed on 2026-12-22. A config file still holding Length or Smart goes back to Default when the window opens (`config::return_to_default_mode`; the first rewrite keeps the original as `slimllm.toml.orig`). A `default` `[[profile]]` with other values, and profiles for single models, stay as written. The MCP tool `set_load_mode` still switches, until the window opens again.
 
 While a model thinks, the answer bubble shows only the spinner; the thinking itself is not shown.
 
@@ -113,7 +126,7 @@ While a model thinks, the answer bubble shows only the spinner; the thinking its
 
 The editor (**Edit personalities** in Chat's right bar) changes `<data dir>/chat_presets.json`, the same file as the TUI's Ctrl-P screen. Pick a personality (system prompt) for this chat, or "(none)". **Add**, **Edit** and **Delete** change the file (it is only written when you edit). A chat stores the personality as its text, so editing a saved one later does not change old chats ("(custom)"). Sampler presets were removed on 2026-12-21: the model's own sampling defaults always apply, and old lists of them are ignored.
 
-In the **Assistant** tab the Personality box chooses the **avatar** instead: the `.vrm` files in `<data dir>/avatars`, by file name. **Folder** opens that folder. The choice is remembered. The conversation is the same as Chat's, so a personality picked in Chat still applies.
+In the **Assistant** tab the Personality box chooses the **avatar** instead: the `.vrm` files in `<data dir>/avatars`, by file name. **Folder** opens that folder. The choice is remembered. **Personality** under it is this avatar's personality; each avatar remembers its own, and any personality can go on any avatar. **New** writes one and **Edit** opens a second pane beside the right bar with its **Name**, **Personality in words** and gesture switches (**Delete** is there too). The words and name are told to the model in this tab only. **Default**, always on top, acts as before: the conversation is the same as Chat's, so a personality picked in Chat applies; its pane holds the assistant's **Name**. Saved in `<data dir>/personalities.json`.
 
 ## Internet
 
@@ -137,9 +150,9 @@ If every engine fails, search is switched off for the rest of that answer, so th
 
 ## .MD, Assistant and apps
 
-- **.MD** (under TOOLS; called **Background** in the Assistant tab): the first click asks for your agents file and remembers it; later clicks switch it on and off. While lit, the file is read fresh from disk before each message you send. Its text is not copied into saved chats (a reply may quote it). **Tools > Change file** and **Forget file** manage it. A missing file, or one too big for the model, is reported and switches .MD off; your typed message stays.
-- **Assistant tab** (the first tab at the top; it carries the assistant's name): the same conversation as Chat, on the left, with the 3D character in the center. Drag the edge between them to share the room. The chat history stays in the Chat tab. Choose the avatar under Personality in the right bar; it is not drawn yet. The CLI button is only in Chat.
-- **Assistant button** (in that tab, under the character; **Rename** below it, for example "Jarvis"): while lit, messages **sent from the Assistant tab** can read, write and edit any file and run any command **without asking**, and configured app tools run without asking too. Each command and file change shows in the chat. If Internet is also on, text on a web page could talk the model into running a command.
+- **.MD** (under TOOLS; called **Agents.md** in the Assistant tab): the first click asks for your agents file and remembers it; later clicks switch it on and off. While lit, the file is read fresh from disk before each message you send. Its text is not copied into saved chats (a reply may quote it). **Tools > Change file** and **Forget file** manage it. A missing file, or one too big for the model, is reported and switches .MD off; your typed message stays.
+- **Assistant tab** (the first tab at the top): the same conversation as Chat, on the left, with a 3D character in the center and the message box under it. Drag the edge between them to share the room. The chat history stays in the Chat tab. The character, its personality, gestures, moods and background are described in [AVATAR.md](AVATAR.md). The CLI button is only in Chat.
+- **Assistant button** (in that tab, under TOOLS between **Internet** and **Agents.md**; a blue outline while on; its name, for example "Jarvis", is set in the Default personality's pane): while lit, messages **sent from the Assistant tab** can read, write and edit any file and run any command **without asking**, and configured app tools run without asking too. Each command and file change shows in the chat. If Internet is also on, text on a web page could talk the model into running a command.
 - Messages sent from Chat never have this access, even while the button is lit. Changing tabs does not stop an answer that is already running.
 - Both buttons are off on every new chat, reopened chat and app restart.
 - **CLI** follows .MD: lit, the terminal reads the chosen file in every folder; unlit, it reads no agents file. A terminal you start yourself with `slimllm tui --full-access` still reads AGENTS.md (`--agents-file`, `--no-agents-file` override).
@@ -148,12 +161,15 @@ If every engine fails, search is switched off for the rest of that answer, so th
 
 ### Staying inside the context
 
+- The percent left of the message box follows each step while an answer with tools is running.
+- When the model repeats a call and gets the same long text back (reading a file again, say), it is sent a short note instead of a second copy.
+
 How it works, its limits and how to change it: [CONTEXT.md](CONTEXT.md).
 
 - The status bar shows the engine's own token count, updated while it answers (until the first answer of a chat, a count of the chat's text).
 - With tools (the CLI): nothing is touched below 90% full. Then the older work is summarized, the newest messages (up to 30% of the context) stay word for word, and the model carries on. The chat on screen becomes that shorter one; the earlier messages stay in `/chats`.
 - Without tools: at 90% a new message first compacts the whole chat, then is sent.
-- A longer context for one model: add a `[[profile]]` with that model's id as `name` and a `ctx_size`, then restart the engine (`slimllm stop`; the open app starts it again within about a minute, or run `slimllm start`; closing the app does not restart it). It wins over the Length, Default and Smart buttons for that model.
+- A longer context for one model: add a `[[profile]]` with that model's id as `name` and a `ctx_size`, then restart the engine (`slimllm stop`; the open app starts it again within about a minute, or run `slimllm start`; closing the app does not restart it). It wins over the `default` profile for that model.
 
 ### Editing and selecting (terminal chat)
 
@@ -216,6 +232,13 @@ SLIMLLM_GUI_SHOT=C:\tmp\shot.png       # turns it on; PNG or BMP is written
 SLIMLLM_GUI_SHOT_RIBBON=view           # optional: open chat, view or help first
 SLIMLLM_GUI_SHOT_CHAT=<chat id>        # optional: open this saved chat first
 SLIMLLM_GUI_SHOT_TOOL=audio            # optional: select audio, chat, images or assistant
+SLIMLLM_GUI_SHOT_AVATAR=Kyle           # optional: this character (a name, or any .vrm file)
+SLIMLLM_GUI_SHOT_FACE=happy            # optional: with this face; sound:M is the mouth of a sound (CMU names)
+SLIMLLM_GUI_SHOT_OUTFIT=Yoga           # optional: wearing this outfit from its closet
+SLIMLLM_GUI_SHOT_CLOSET=1              # optional: its closet open in the left pane
+SLIMLLM_GUI_SHOT_PERSONALITY=1         # optional: the pane its personality is written in
+SLIMLLM_GUI_SHOT_VIEW=30,0,4           # optional: turn, tilt (degrees) and zoom
+SLIMLLM_GUI_SHOT_LOOK=1,0.5            # optional: where it looks; 0,0 is you, 1,1 the top right corner
 SLIMLLM_GUI_SHOT_AUDIO_TAB=help        # optional: open Audio's Help > Quick start window (Tools and View are dropdowns)
 SLIMLLM_GUI_SHOT_AUDIO_MODAL=true      # optional: show the GPU confirmation modal
 SLIMLLM_GUI_SHOT_AUDIO_BOOK_SAMPLE=true # optional: show a 12-line sample book
@@ -231,7 +254,7 @@ A screenshot run never writes `gui_settings.json`, so the theme and tool it forc
 
 ## Keep loaded
 
-Under **Load** and **Unload** on each tab, **Keep loaded** takes a number of minutes. After
+**Tools > Keep loaded** on each tab takes a number of minutes. After
 that long without use, that tab's model is unloaded. **0**, the default, keeps it loaded until
 you press **Unload**. Use from other programs (AI tools, the CLI) counts for Chat too. The
 timers run while the app is open; `keep_loaded` over MCP reads and sets the same values.

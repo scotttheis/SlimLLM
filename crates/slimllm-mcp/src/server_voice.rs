@@ -59,6 +59,18 @@ impl SlimServer {
         Some((options, config, models, voices))
     }
 
+    /// Prepared and stock voices; `None` when this build or server has no Voice.
+    pub(crate) fn voice_names(&self) -> Option<Vec<String>> {
+        let (_, _, models, voices) = self.voice_parts()?;
+        let places = slimllm_core::models::places::Places::load(self.ctx.paths.data_dir());
+        let mut names = prepare::list_prepared(&voices);
+        names.extend(prepare::list_prepared(
+            &slimllm_voice::manifest::model_folder("pocket-tts", &models, &places)
+                .join("embeddings"),
+        ));
+        Some(names)
+    }
+
     /// Checks an optional `.wav` output path: a full path ending in `.wav`, never one of
     /// SlimLLM's secret files, and an existing file only with `overwrite` (14.3).
     fn wav_output(

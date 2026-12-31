@@ -113,7 +113,13 @@ pub(crate) fn save_folder_atomic(
         validate_tree(&target)?;
         copy_tree_contents(&target, staging.path())?;
     }
-    copy_tree_contents(&working_folder, staging.path())?;
+    // Sound is written to disk for good by Export only.
+    let book = &without_new_audio(book, &working_folder, &target)?;
+    copy_tree_except(
+        &working_folder,
+        staging.path(),
+        Some(&working_folder.join("audio")),
+    )?;
 
     let audio_dir = staging.path().join("audio");
     fs::create_dir_all(&audio_dir).map_err(|error| book_error(&audio_dir, error))?;
@@ -231,11 +237,65 @@ fn validate_tree(folder: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The book as Save writes it. A line made since then has no sound in the saved book; a sound
+/// that an earlier version of the program saved there stays, marked stale once it was made again.
+fn without_new_audio(book: &Book, working_folder: &Path, target: &Path) -> Result<Book> {
+    let old = if exists(target)? {
+        Some(load_book_unrecovered(target)?.0)
+    } else {
+        None
+    };
+    let mut saved = book.clone();
+    for line in &mut saved.lines {
+        let Some(audio) = line.audio.clone() else {
+            continue;
+        };
+        let kept = old
+            .iter()
+            .flat_map(|old| &old.lines)
+            .find(|old| old.id == line.id && old.audio.is_some())
+            .filter(|_| target.join(&audio).is_file());
+        match kept {
+            Some(_) if same_bytes(&working_folder.join(&audio), &target.join(&audio)) => {}
+            Some(kept) => {
+                line.status = LineStatus::Stale;
+                line.audio_narrator.clone_from(&kept.audio_narrator);
+                line.audio_engine.clone_from(&kept.audio_engine);
+                line.duration = kept.duration;
+            }
+            None => {
+                if line.status != LineStatus::Failed {
+                    line.status = LineStatus::None;
+                }
+                line.audio = None;
+                line.audio_narrator = None;
+                line.audio_engine = None;
+                line.duration = None;
+            }
+        }
+    }
+    Ok(saved)
+}
+
+fn same_bytes(left: &Path, right: &Path) -> bool {
+    let size = |path: &Path| fs::metadata(path).map(|m| m.len()).ok();
+    size(left).is_some()
+        && size(left) == size(right)
+        && matches!((fs::read(left), fs::read(right)), (Ok(l), Ok(r)) if l == r)
+}
+
 fn copy_tree_contents(source: &Path, destination: &Path) -> Result<()> {
+    copy_tree_except(source, destination, None)
+}
+
+fn copy_tree_except(source: &Path, destination: &Path, except: Option<&Path>) -> Result<()> {
     let entries = fs::read_dir(source).map_err(|error| book_error(source, error))?;
     for entry in entries {
         let entry = entry.map_err(|error| book_error(source, error))?;
         let from = entry.path();
+        if except == Some(from.as_path()) {
+            continue;
+        }
         let to = destination.join(entry.file_name());
         let metadata = fs::symlink_metadata(&from).map_err(|error| book_error(&from, error))?;
         if metadata.file_type().is_dir() {

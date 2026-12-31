@@ -56,25 +56,77 @@ pub fn strong(text: impl Into<String>) -> egui::RichText {
 }
 
 /// The filled accent button for the one main action of a place (Send, Load, Save...).
-pub fn primary_button(ui: &egui::Ui, text: impl Into<String>) -> egui::Button<'static> {
+pub fn primary_button(ui: &egui::Ui, text: impl Into<String>) -> Filled {
     let p = colors(ui);
-    egui::Button::new(
-        egui::RichText::new(text.into())
-            .font(medium(TEXT_BODY))
-            .color(p.accent_text),
-    )
-    .fill(p.accent)
-    .stroke(Stroke::NONE)
+    filled(text.into(), p.accent_text, p.accent)
 }
 
 /// A button whose action removes or discards something.
-pub fn danger_button(ui: &egui::Ui, text: impl Into<String>) -> egui::Button<'static> {
+pub fn danger_button(ui: &egui::Ui, text: impl Into<String>) -> Filled {
     let p = colors(ui);
-    egui::Button::new(
-        egui::RichText::new(text.into())
-            .font(medium(TEXT_BODY))
-            .color(Color32::WHITE),
-    )
-    .fill(p.danger)
-    .stroke(Stroke::NONE)
+    filled(text.into(), Color32::WHITE, p.danger)
+}
+
+fn filled(text: String, ink: Color32, fill: Color32) -> Filled {
+    let text = egui::RichText::new(text).font(medium(TEXT_BODY)).color(ink);
+    let button = egui::Button::new(text).fill(fill).stroke(Stroke::NONE);
+    Filled { button, fill }
+}
+
+/// A button with a color of its own, which egui would otherwise leave without the outline
+/// under the pointer.
+pub struct Filled {
+    button: egui::Button<'static>,
+    fill: Color32,
+}
+
+impl Filled {
+    /// A button the theme leaves plain, so that a list of choices has one type.
+    pub fn plain(button: egui::Button<'static>) -> Self {
+        let fill = Color32::TRANSPARENT;
+        Filled { button, fill }
+    }
+
+    pub fn corner_radius(mut self, radius: f32) -> Self {
+        self.button = self.button.corner_radius(radius);
+        self
+    }
+
+    pub fn min_size(mut self, size: egui::Vec2) -> Self {
+        self.button = self.button.min_size(size);
+        self
+    }
+}
+
+impl egui::Widget for Filled {
+    fn ui(self, ui: &mut egui::Ui) -> egui::Response {
+        let response = ui.add(self.button);
+        hover_outline(ui, &response, response.rect, Some(self.fill));
+        response
+    }
+}
+
+/// The blue outline around the button under the pointer. `on` is the button's own color,
+/// where it has one: blue on blue would not show, so it gets a paler blue.
+pub fn hover_outline(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    rect: egui::Rect,
+    on: Option<Color32>,
+) {
+    if !response.hovered() || !response.enabled() {
+        return;
+    }
+    let p = colors(ui);
+    let color = if on == Some(p.accent) {
+        p.accent.lerp_to_gamma(Color32::WHITE, 0.55)
+    } else {
+        ui.visuals().widgets.hovered.bg_stroke.color
+    };
+    ui.painter().rect_stroke(
+        rect,
+        ui.visuals().widgets.hovered.corner_radius,
+        Stroke::new(1.0, color),
+        egui::StrokeKind::Inside,
+    );
 }

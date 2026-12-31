@@ -5,6 +5,7 @@
 //! An open window keeps its widths in memory, so besides editing the file a reset leaves a
 //! small request file that the window picks up on its next frame.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -95,6 +96,17 @@ pub struct ViewChange {
     pub ask_before_unloading: Option<bool>,
     /// The Assistant tab's character (`crate::avatars`); empty means none.
     pub avatar: Option<String>,
+    /// The gestures (`crate::gestures`) that replies do not set off, for an avatar
+    /// without its own list in `gestures_by`.
+    pub gestures_off: Option<Vec<String>>,
+    /// The same by avatar.
+    pub gestures_by: Option<BTreeMap<String, Vec<String>>>,
+    /// By avatar, which gestures (`crate::gestures::CASTS`) it uses; `both` when not here.
+    pub gesture_casts: Option<BTreeMap<String, String>>,
+    /// MCP wrote the personalities file; the open window reads it again. Not saved.
+    pub personalities_changed: Option<bool>,
+    /// As `personalities_changed`, for `background.json`.
+    pub background_changed: Option<bool>,
     /// Expand (`true`) or collapse every tool call in the open window; not saved.
     pub tool_calls_open: Option<bool>,
     /// Open this saved chat in the open window; not saved.
@@ -112,12 +124,21 @@ impl ViewChange {
             internet: newer.internet.or(self.internet),
             ask_before_unloading: newer.ask_before_unloading.or(self.ask_before_unloading),
             avatar: newer.avatar.clone().or(self.avatar),
+            gestures_off: newer.gestures_off.clone().or(self.gestures_off),
+            gestures_by: newer.gestures_by.clone().or(self.gestures_by),
+            gesture_casts: newer.gesture_casts.clone().or(self.gesture_casts),
+            personalities_changed: newer.personalities_changed.or(self.personalities_changed),
+            background_changed: newer.background_changed.or(self.background_changed),
             tool_calls_open: newer.tool_calls_open.or(self.tool_calls_open),
             open_chat: newer.open_chat.clone().or(self.open_chat),
         }
     }
 }
 
+/// The key in the settings file.
+const GESTURES_OFF: &str = "avatar_gestures_off";
+const GESTURE_CASTS: &str = "avatar_gesture_casts";
+const GESTURES_BY: &str = "avatar_gestures_by";
 const VIEW_REQUEST: &str = "view_request.json";
 
 fn saved_settings(data_dir: &Path) -> std::io::Result<Value> {
@@ -152,6 +173,32 @@ pub fn view(data_dir: &Path) -> std::io::Result<ViewChange> {
             .get("avatar")
             .and_then(Value::as_str)
             .map(str::to_owned),
+        gestures_off: Some(
+            saved
+                .get(GESTURES_OFF)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|name| name.as_str().map(str::to_owned))
+                .collect(),
+        ),
+        gesture_casts: Some(
+            saved
+                .get(GESTURE_CASTS)
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .filter_map(|(name, cast)| Some((name.clone(), cast.as_str()?.to_owned())))
+                .collect(),
+        ),
+        gestures_by: Some(
+            saved
+                .get(GESTURES_BY)
+                .and_then(|by| serde_json::from_value(by.clone()).ok())
+                .unwrap_or_default(),
+        ),
+        personalities_changed: None,
+        background_changed: None,
         tool_calls_open: None,
         open_chat: None,
     })
@@ -190,6 +237,15 @@ pub fn change_view(data_dir: &Path, change: &ViewChange) -> std::io::Result<View
         } else {
             map.insert("avatar".into(), avatar.clone().into());
         }
+    }
+    if let Some(off) = &change.gestures_off {
+        map.insert(GESTURES_OFF.into(), off.clone().into());
+    }
+    if let Some(casts) = &change.gesture_casts {
+        map.insert(GESTURE_CASTS.into(), serde_json::to_value(casts)?);
+    }
+    if let Some(by) = &change.gestures_by {
+        map.insert(GESTURES_BY.into(), serde_json::to_value(by)?);
     }
     std::fs::write(
         data_dir.join(SETTINGS),

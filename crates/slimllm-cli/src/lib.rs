@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use clap::{Parser, Subcommand};
-use engine_hooks::{load_mode_hook, models_folder_hook, start_engine_hook, stop_engine_hook};
+use engine_hooks::{models_folder_hook, release_all_hook, start_engine_hook, stop_engine_hook};
 use slimllm_core::client::{ClientOverrides, resolve_client};
 use slimllm_core::config::Config;
 use slimllm_core::paths::AppPaths;
@@ -354,6 +354,12 @@ fn gui(
     let _running = running_guard("gui");
     let log = ctx.paths.logs_dir().join("slimllm-gui.log");
     logging::to_file(&log).with_context(|| format!("cannot open '{}'", log.display()))?;
+    // Before the app starts the engine, which reads the file again.
+    if let Some(path) = slimllm_core::config::config_file_path(ctx.config_path.as_deref())
+        && let Err(error) = slimllm_core::config::return_to_default_mode(&path)
+    {
+        tracing::warn!(%error, "could not go back to the Default load mode");
+    }
     let options = slimllm_gui::GuiOptions {
         entries: ctx.config.mcp.clone(),
         logs_dir: ctx.paths.logs_dir(),
@@ -363,10 +369,11 @@ fn gui(
             .max_tool_rounds
             .unwrap_or(slimllm_mcp::toolloop::DEFAULT_MAX_TOOL_ROUNDS),
         change_models_folder: Some(models_folder_hook(ctx.config_path.clone())),
-        apply_load_mode: Some(load_mode_hook(ctx.config_path.clone())),
+        own_engine: true,
         start_engine: Some(start_engine_hook(ctx.config_path.clone())),
         stop_engine: Some(stop_engine_hook(ctx.config_path.clone())),
         open_cli: Some(full_access::open_cli_hook(ctx.config_path.clone())),
+        release_all: Some(release_all_hook(ctx.config_path.clone())),
         work_dir: ctx.config.client.work_dir(),
         models_folder: Some(ctx.paths.models_dir().to_path_buf()),
         setup: Some(setup_loader(ctx.config_path.clone())),

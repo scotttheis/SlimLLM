@@ -26,7 +26,8 @@ tracing.workspace = true
 [target.'cfg(windows)'.dependencies]
 # `std`: cuda_libs.rs makes an HSTRING from an OsStr; without it core does not build alone.
 # Globalization + Com: the Windows spelling checker (spell_system.rs).
-windows = { workspace = true, features = ["std", "Win32_Globalization", "Win32_System_Com"] }
+# ToolHelp: the name a process started with (engine/process_windows.rs).
+windows = { workspace = true, features = ["std", "Win32_Globalization", "Win32_System_Com", "Win32_System_Diagnostics_ToolHelp"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 flate2 = "1"

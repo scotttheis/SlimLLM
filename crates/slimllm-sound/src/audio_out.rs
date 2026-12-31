@@ -1,6 +1,5 @@
 //! CPAL-backed playback with a bounded queue shared with the audio callback.
 
-use std::any::Any;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
@@ -11,9 +10,10 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample};
 
 use crate::SoundError;
+use crate::current_device::{self, Held, Running, Side};
 use crate::output_queue::SampleQueue;
 pub use crate::output_stream::IDLE_CLOSE;
-use crate::output_stream::{self, Control, Opener, Shared};
+use crate::output_stream::{self, Control, LIMITS, Limits, Opener, Shared};
 use crate::resample::resample_mono;
 
 /// Mono f32 output. `play` queues samples and does not wait for playback to finish.
@@ -45,8 +45,9 @@ pub(crate) fn should_wait(output: &dyn AudioOut, drain: bool) -> bool {
 }
 
 /// Real output through the operating system's default or named CPAL device. The device
-/// stream is open only while there is sound: it closes after [`IDLE_CLOSE`] of silence or a
-/// device error, and the next `play` opens it again (on the current default device).
+/// stream is open only while there is sound: it closes after [`IDLE_CLOSE`] of silence, and
+/// the next `play` opens it again. When the device changes while there is sound, the rest of
+/// it plays on the new one.
 pub struct CpalOut {
     shared: Arc<Shared>,
     control: Sender<Control>,
@@ -54,15 +55,16 @@ pub struct CpalOut {
 }
 
 impl CpalOut {
-    /// Opens the default device when `device_name` is empty, or an exactly named output device.
+    /// Opens the default device when `device_name` is empty, or an exactly named output device
+    /// (the default one while that is not connected).
     pub fn new(device_name: &str) -> Result<Self, SoundError> {
-        Self::with_opener(device_name, open_stream, IDLE_CLOSE)
+        Self::with_opener(device_name, open_stream, LIMITS)
     }
 
     pub(crate) fn with_opener(
         device_name: &str,
         opener: Opener,
-        idle_close: Duration,
+        limits: Limits,
     ) -> Result<Self, SoundError> {
         let selected_name = device_name.to_owned();
         let shared = Arc::new(Shared::new()?);
@@ -71,13 +73,7 @@ impl CpalOut {
         let thread = thread::Builder::new()
             .name("slimllm-cpal-output".into())
             .spawn(move || {
-                output_stream::run(
-                    &selected_name,
-                    opener,
-                    idle_close,
-                    &control_rx,
-                    &thread_shared,
-                );
+                output_stream::run(&selected_name, opener, limits, &control_rx, &thread_shared);
             })
             .map_err(|error| {
                 SoundError::StreamConfig(format!("Could not start audio output: {error}"))
@@ -117,6 +113,11 @@ impl CpalOut {
     /// Sample rate selected by the device's default output configuration.
     pub fn device_sample_rate(&self) -> u32 {
         self.shared.state().rate
+    }
+
+    /// True while the device is gone and its sound waits for the next one.
+    pub fn is_waiting(&self) -> bool {
+        self.shared.state().waiting
     }
 
     /// True while the device stream is open.
@@ -190,10 +191,7 @@ pub fn output_device_names() -> Vec<String> {
     let host = cpal::default_host();
     match host.output_devices() {
         Ok(devices) => devices
-            .map(|device| match device.description() {
-                Ok(description) => description.name().to_owned(),
-                Err(_) => device.to_string(),
-            })
+            .map(|device| current_device::name(&device))
             .collect(),
         Err(error) => {
             tracing::warn!(%error, "could not list audio output devices");
@@ -202,12 +200,14 @@ pub fn output_device_names() -> Vec<String> {
     }
 }
 
-type Opened = (Box<dyn Any>, Arc<SampleQueue>, u32);
+type Opened = (Box<dyn Held>, Arc<SampleQueue>, u32);
 
 /// The real [`Opener`]: builds and starts a stream on the device.
 fn open_stream(device_name: &str, lost: Arc<AtomicBool>) -> Result<Opened, SoundError> {
     let host = cpal::default_host();
-    let device = select_device(&host, device_name)?;
+    let device = current_device::select(&host, Side::Output, device_name).ok_or_else(|| {
+        SoundError::NoOutputDevice("connect an audio output device and try again".into())
+    })?;
     let supported = device.default_output_config().map_err(|error| {
         SoundError::StreamConfig(format!(
             "Could not read the output device configuration: {error}"
@@ -253,28 +253,8 @@ fn open_stream(device_name: &str, lost: Arc<AtomicBool>) -> Result<Opened, Sound
     stream.play().map_err(|error| {
         SoundError::StreamConfig(format!("Could not start the audio stream: {error}"))
     })?;
-    Ok((Box::new(stream), queue, rate))
-}
-fn select_device(host: &cpal::Host, device_name: &str) -> Result<cpal::Device, SoundError> {
-    if device_name.is_empty() {
-        return host.default_output_device().ok_or_else(|| {
-            SoundError::NoOutputDevice("connect an audio output device and try again".into())
-        });
-    }
-
-    let devices = host.output_devices().map_err(|error| {
-        SoundError::StreamConfig(format!("Could not list output devices: {error}"))
-    })?;
-    for device in devices {
-        if let Ok(description) = device.description()
-            && description.name() == device_name
-        {
-            return Ok(device);
-        }
-    }
-    Err(SoundError::NoOutputDevice(format!(
-        "no output device is named '{device_name}'"
-    )))
+    let running = Running::new(stream, Side::Output, device_name, &device);
+    Ok((Box::new(running), queue, rate))
 }
 
 fn build_stream<T>(
@@ -291,8 +271,10 @@ where
         config,
         move |samples: &mut [T], _| fill_output(samples, channels, &queue),
         move |error| {
-            tracing::error!(%error, "audio output stream failed");
-            lost.store(true, Ordering::SeqCst);
+            if crate::ends_stream(error.kind()) {
+                tracing::warn!(%error, "audio output stream ended");
+                lost.store(true, Ordering::SeqCst);
+            }
         },
         None,
     )

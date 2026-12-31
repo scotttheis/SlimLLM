@@ -20,7 +20,10 @@ impl Backend {
         // Apps come with the Assistant only.
         let manager = outgoing.assistant.as_ref().and(self.manager.clone());
         let tools = !outgoing.continue_last
-            && (web.is_some() || outgoing.picture || outgoing.assistant.is_some());
+            && (web.is_some()
+                || outgoing.picture
+                || outgoing.avatar.is_some()
+                || outgoing.assistant.is_some());
         let task = if tools {
             self.rt.spawn(answer_with_tools(
                 client,
@@ -30,6 +33,7 @@ impl Backend {
                 outgoing,
                 tx,
                 self.max_tool_rounds,
+                self.router.clone(),
             ))
         } else {
             self.rt.spawn(answer(client, settings, outgoing, tx))
@@ -73,7 +77,8 @@ async fn propose(
         tx.send(id, Reply::ModelChosen(model));
     }
     let model = request.model.unwrap_or_default();
-    let prompt = picture::write_prompt(&client, &model, &ask.request).await;
+    let prompt =
+        picture::write_prompt_from_chat(&client, &model, &ask.conversation, &ask.request).await;
     // Unique across restarts: a reopened chat finds a result's call by its id.
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)

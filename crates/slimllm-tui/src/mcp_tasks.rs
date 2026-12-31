@@ -175,6 +175,7 @@ pub async fn answer_with_tools(
         enabled: Some(&enabled),
         web: None,
         computer: full_access.as_ref().map(|full| &full.tools),
+        avatar: None,
         picture: false,
         disabled: Some(&outgoing.disabled_tools),
     };

@@ -24,6 +24,9 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 if [ -d "$SRC/narrators" ]; then
   cp -R "$SRC/narrators" "$APP/Contents/Resources/narrators"
 fi
+if [ -d "$SRC/avatars" ]; then
+  cp -R "$SRC/avatars" "$APP/Contents/Resources/avatars"
+fi
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -45,8 +48,14 @@ codesign --force --sign - "$APP/Contents/MacOS/slimllm"
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 
+# What "Update and restart" downloads: the same app, whole (crates/slimllm-core/src/updates_app.rs).
+UPDATE="$PWD/dist/${NAME}-update.zip"
+rm -f "$UPDATE"
+(cd "$STAGE" && zip -q -r -X "$UPDATE" SlimLLM.app)
+echo "Mac update: $UPDATE"
+
 for item in "$SRC"/*; do
-  case "$(basename "$item")" in slimllm|INSTALL.txt|narrators) ;; *) cp -R "$item" "$STAGE/Guides and licences/" ;; esac
+  case "$(basename "$item")" in slimllm|INSTALL.txt|narrators|avatars) ;; *) cp -R "$item" "$STAGE/Guides and licences/" ;; esac
 done
 cat > "$STAGE/READ ME FIRST.txt" <<NOTE
 SlimLLM ${VERSION} for Mac (Apple Silicon) - beta

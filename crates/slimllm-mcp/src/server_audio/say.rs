@@ -30,13 +30,9 @@ impl AudioRuntime {
                 .next()
                 .ok_or_else(|| "No ready Audio speech model is installed.".to_owned())?
         };
-        let device = params.device.map_or(
-            match config.audio.device {
-                AudioDevice::Gpu => Device::Gpu,
-                AudioDevice::Cpu => Device::Cpu,
-            },
-            Device::from,
-        );
+        let device = params
+            .device
+            .map_or_else(|| config.audio.run_on(), Device::from);
         let request = SayRequest {
             text: params.text,
             output: params.output,

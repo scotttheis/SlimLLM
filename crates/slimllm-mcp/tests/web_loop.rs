@@ -64,6 +64,7 @@ async fn run(web: Option<&WebTools>, script: &str) -> (LoopOutcome, Vec<LoopEven
         enabled: Some(&enabled),
         web,
         computer: None,
+        avatar: None,
         picture: false,
         disabled: None,
     };

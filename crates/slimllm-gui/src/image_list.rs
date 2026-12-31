@@ -65,6 +65,7 @@ pub(crate) fn conversation_list(
         });
     });
     ui.add_space(theme::SP2);
+    crate::image_queue::waiting_list(ui, image, actions);
     if image.conversations.is_empty() {
         ui.label(theme::muted(ui, "No pictures yet."));
         return;

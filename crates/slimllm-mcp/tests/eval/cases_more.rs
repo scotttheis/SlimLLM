@@ -1,6 +1,6 @@
 //! The cases that no longer fit in `cases.rs`.
 
-use super::Area::{Chat as C, Images as I};
+use super::Area::{Chat as C, Extras as X, Images as I};
 use super::Effect::{Adds, Destructive as Del, Read};
 use super::Need::{Engine, Gpu};
 use super::{Case, c};
@@ -18,6 +18,44 @@ pub fn cases() -> Vec<Case> {
         c("view_settings", C, Adds, "{}")
             .idempotent()
             .expect(&["Theme"]),
+        c("avatar_get", C, Read, "{}")
+            .idempotent()
+            .expect(&["Avatar: none"]),
+        c("avatar_set", C, Adds, r#"{"avatar":"","voice":""}"#)
+            .idempotent()
+            .expect(&["Avatar: none"]),
+        c(
+            "save_personality",
+            C,
+            Del,
+            r#"{"name":"eval","words":"Be brief."}"#,
+        )
+        .idempotent()
+        .expect(&["Saved the personality"]),
+        c("delete_personality", C, Del, r#"{"name":"eval"}"#).expect(&["eval"]),
+        c("avatar_picture", X, Read, "{}")
+            .idempotent()
+            .expect(&["as it is seen"])
+            .not_real("needs an open window"),
+        c("avatar_list", X, Read, "{}")
+            .idempotent()
+            .expect(&["of this avatar"])
+            .not_real("needs an open window"),
+        c("avatar_pose", X, Adds, r#"{"bones":{"head":[20,0,0]}}"#)
+            .idempotent()
+            .expect(&["Posed"])
+            .not_real("needs an open window"),
+        c("avatar_motion", X, Del, r#"{"play":"wave"}"#)
+            .expect(&["Playing"])
+            .not_real("needs an open window"),
+        c("avatar_look", X, Adds, r#"{"reset":true}"#)
+            .idempotent()
+            .expect(&["Changed"])
+            .not_real("needs an open window"),
+        c("avatar_outfit", X, Adds, r#"{"outfit":"Yoga"}"#)
+            .idempotent()
+            .expect(&["Wearing"])
+            .not_real("needs an open window"),
         c("image_models", I, Read, "{}").expect(&["selected", "models"]),
         c("image_select_model", I, Del, built_in).expect(&["selected"]),
         c(

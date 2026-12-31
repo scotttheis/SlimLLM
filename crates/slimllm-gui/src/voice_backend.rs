@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
+use slimllm_avatar::speech::Cue;
 use slimllm_core::voice_config::VoiceConfig;
 use slimllm_voice::manifest::{Manifest, model_folder};
 use slimllm_voice::prepare::{EncoderFactory, list_prepared};
@@ -95,7 +96,7 @@ impl VoiceBackend {
             on: true,
             listen: prefs.listen,
             speak: prefs.speak,
-            voice: prefs.voice.clone(),
+            voice: state.voice.speaking_voice().to_string(),
             auto_send: prefs.auto_send,
         };
         let (tx, rx) = mpsc::channel();
@@ -115,6 +116,7 @@ impl VoiceBackend {
         if std::mem::take(&mut state.voice.refresh_setup) {
             self.setup_state(state);
         }
+        state.sync_avatar_voice();
         for command in state.voice.take_commands() {
             match command {
                 VoiceCommand::Start => self.start(state),
@@ -159,6 +161,8 @@ impl VoiceBackend {
     /// Hands the runtime's events to the window; a heard sentence may become a request.
     pub fn poll(&mut self, state: &mut GuiState) -> Vec<Action> {
         self.poll_folder(state);
+        let lips = self.runtime.as_ref().map(VoiceRuntime::lips);
+        state.avatar_view.lips = lips.into_iter().flatten().map(cue).collect();
         let Some(events) = self.events.as_ref() else {
             return Vec::new();
         };
@@ -178,6 +182,16 @@ impl VoiceBackend {
             let _ = handle.join();
         }
         self.events = None;
+    }
+}
+
+/// The avatar knows nothing of Voice, so each has its own.
+fn cue(heard: slimllm_voice::lips::Cue) -> Cue {
+    Cue {
+        sound: heard.sound,
+        start: heard.start,
+        end: heard.end,
+        loud: heard.loud,
     }
 }
 

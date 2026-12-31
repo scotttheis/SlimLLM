@@ -42,8 +42,13 @@ pub(crate) fn tools_menu(
     } else {
         guards.save
     };
-    if item(ui, "Save (Ctrl+S)", save_book_id(), save_blocked)
-        && let Some(action) = saved.request_save(has_book, guards.save)
+    // Export is what keeps the sound.
+    if item(
+        ui,
+        "Save Without Audio (Ctrl+S)",
+        save_book_id(),
+        save_blocked,
+    ) && let Some(action) = saved.request_save(has_book, guards.save)
     {
         saved_actions.push(action);
     }

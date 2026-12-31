@@ -10,14 +10,14 @@ Audit for Phase 10.1; updated for Phase 10.6 Audio coverage progress on 2026-11-
 - **Planned -> task**: the feature is planned but not built; its MCP work is assigned to the named Phase 10 task.
 - **UI-only**: presentation/navigation affordance with no product operation to expose.
 
-The MCP server offers 138 tools over stdio (136 over HTTP) with Audio, Voice and Images enabled and engine control on; 128 with engine control off (SlimLLM 1.0.0 release build, counted 2026-12-15; the table is in [MCP.md](MCP.md); seven window tools were added on 2026-12-20 and the two sampler preset tools removed on 2026-12-21). The ten tools `load_model`, `unload_model`, `start_engine`, `stop_engine`, `set_load_mode`, `set_models_folder`, `refresh_models`, `update_install`, `open_cli` and `set_chat_tools` require `[mcp_server].allow_engine_control = true`. Audio tools are omitted when `[audio].enabled = false` and Voice tools when `[voice].enabled = false`. State-changing tools are marked destructive and tell the MCP caller to obtain user approval. Configured outbound MCP calls remain refused unless the selected tool is in that server's `auto_approve` list.
+The MCP server offers 143 tools over stdio (138 over HTTP) with Audio, Voice and Images enabled and engine control on; 131 with engine control off (SlimLLM 1.0.0 release build, counted 2026-12-15; the table is in [MCP.md](MCP.md); seven window tools were added on 2026-12-20 and the two sampler preset tools removed and three avatar tools added on 2026-12-21; four more, `avatar_list`, `avatar_pose`, `avatar_motion` and `avatar_look`, on 2026-12-24, stdio only; and `avatar_outfit` the same day, stdio only). The ten tools `load_model`, `unload_model`, `start_engine`, `stop_engine`, `set_load_mode`, `set_models_folder`, `refresh_models`, `update_install`, `open_cli` and `set_chat_tools` require `[mcp_server].allow_engine_control = true`. Audio tools are omitted when `[audio].enabled = false` and Voice tools when `[voice].enabled = false`. State-changing tools are marked destructive and tell the MCP caller to obtain user approval. Configured outbound MCP calls remain refused unless the selected tool is in that server's `auto_approve` list.
 
 ## CLI command coverage
 
 | CLI command or operation | MCP equivalent | Status / owner |
 |---|---|---|
 | `serve` (foreground engine lifecycle) | `start_engine`, `stop_engine`, `engine_status` | Covered: engine lifecycle is exposed; a terminal foreground session is presentation and process ownership |
-| `.MD` button (`Background` in the Assistant tab), Tools menu, Assistant button (in the Assistant tab) and its Rename | `chat_tools`, `set_chat_tools` | Covered; setting needs the engine-control opt-in, never over HTTP |
+| `.MD` button (`Agents.md` in the Assistant tab), Tools menu, `Access` button (in the Assistant tab, full access) and the **Name** field of the Default personality (`assistant_name`) | `chat_tools`, `set_chat_tools` | Covered; setting needs the engine-control opt-in, never over HTTP |
 | `tui --full-access` (the CLI button) | `open_cli` | Covered; engine-control opt-in. Opens the window; the person types in it |
 | `start`, `stop`, `status` | `start_engine`, `stop_engine`, `engine_status` | Covered; engine controls are opt-in |
 | `models` | `list_models` | Covered for GGUF models |
@@ -45,7 +45,7 @@ The MCP server offers 138 tools over stdio (136 over HTTP) with Audio, Voice and
 | `image stop`, `image release` | `image_stop`, `image_release` | `slimllm image release` (no CLI stop command); stop cancels the running job, release hands the GPU back (needs `force` for a live other owner) |
 | `image list`, `image show`, `image export` | `image_list`, `image_get`, `image_export` | `slimllm image list`, `show`, `export`; export needs a full path and an `overwrite` flag to replace a file |
 | `image rename`, `image delete`; Clear history and Undo (window) | `image_manage` | `slimllm image rename`, `delete`; delete and `clear_all` need `confirm: true` and an Output folder |
-| Draw this button, picture proposal (Chat) | `image_prompt`, `image_create` | `image_prompt` only writes the prompt; approving is `image_create` |
+| Draw this button, the icon under an answer, picture proposal with Yes, Change and Cancel (Chat) | `image_prompt`, `image_create` | `image_prompt` only writes the prompt; approving is `image_create`, cancelling is not calling it |
 | Output folder (Images tab) | `image_output` | No CLI command; `get`, `set`, `copy` |
 | Folder button (Images tab) | `image_folder` | No CLI command; `open: true` shows the folder in the file manager |
 | Global `--config`, `--help`, `--version` | MCP server config path, protocol discovery and server implementation version | Covered as invocation/discovery metadata; these options do not mutate application state |
@@ -54,33 +54,48 @@ The MCP server offers 138 tools over stdio (136 over HTTP) with Audio, Voice and
 
 | GUI area / visible action | MCP equivalent | Status / owner |
 |---|---|---|
-| Assistant tab: choosing the avatar, its **Folder** button | `view_settings` (`avatar`; returns `avatars` and `avatars_folder`) | Covered (2026-12-21) |
+| Assistant tab: choosing the avatar, its **Folder** button | `view_settings` or `avatar_set` (`avatar`; `view_settings` and `avatar_get` return `avatars` and `avatars_folder`) | Covered (2026-12-21) |
+| The character: drag to turn, right-drag to move, wheel to zoom, double-click for the front view; seeing it | `avatar_set` (`turn`, `tilt`, `zoom`, `move_x`, `move_y`, `reset_view`), `avatar_get`, `avatar_picture` | Covered (2026-12-22); needs an open window; `avatar_set` and `avatar_picture` never over HTTP |
+| The mouth follows Voice (no control of its own) | `avatar_get` (`window.talking`), `avatar_picture`; speech with `window_voice` | Covered (2026-12-22); needs an open window |
+| The mouse key on the character (follow the mouse or not) | `avatar_set` (`follow_mouse`), `avatar_get` (`window.follow_mouse`) | Covered (2026-12-22); needs an open window |
+| **Pause character** under Personality | `avatar_set` (`paused`), `avatar_get` (`window.paused`) | Covered (2026-12-22); needs an open window |
+| **BACKGROUND** group: None / Picture / Slideshow, the picture, folders, Change every, By time of day and its folders, Drift slowly | `avatar_set` (`background`), `avatar_get` (`background`) | Covered (2026-12-23); no window needed |
+| The four app moods (no control in the window since 2026-12-24) | `avatar_set` (`mood`), `avatar_get` (`moods`) | Covered (2026-12-23); needs an open window |
+| Moving the character by asking the model in the Assistant tab (no control of its own) | `avatar_list`, `avatar_pose`, `avatar_motion`, `avatar_look`, `avatar_outfit`, seen with `avatar_picture` | Covered (2026-12-24); needs an open window |
+| The hanger key before **Gestures** and the closet in the left pane, with **Folder** | `avatar_outfit` (`outfit`), `avatar_get` (`window.outfit`, `window.outfits`); **Folder** only shows the closet folder | Covered (2026-12-24); needs an open window |
+| **Gestures** button and its panel in the character's upper left corner (43 ready-made motions, the 8 gestures, 67 moods, Stop) | `avatar_motion` (`play`, `stop`), `avatar_pose` (`release`) | Covered (2026-12-24); needs an open window |
+| **Natural Movements** under Personality | `avatar_set` (`model_moves`), `avatar_get` (`window.model_moves`) | Covered (2026-12-24); needs an open window |
+| The character's name, authors and license under **Avatar** (information only) | `avatar_get` (`window.title`, `window.authors`, `window.license`) | Covered (2026-12-24); needs an open window |
+| **Personality** picker, **New**, **Edit** and **Close**; in the second pane **Name**, **Personality in words**, **Delete** | `avatar_set` (`personality`), `save_personality`, `delete_personality`, `avatar_get` (`personality`, `personalities`) | Covered (2026-12-23) |
+| **Animations** in the personality's pane: **Male** / **Female** / **Both**, **Try**, and the switches | `avatar_set` (`gesture_cast`, `gesture`, `gestures_off`), `avatar_get` (`gesture_cast`, `gestures`, `gestures_off`, `window.gesture`) | Covered (2026-12-23); **Try** needs an open window |
 | Tool switch: Assistant / Chat / Audio / Images | `view_settings` (`tab`) | Covered (2026-12-20; Assistant 2026-12-21) |
 | Chat ribbon: **New** | `create_saved_chat` | Covered |
 | Chat ribbon: **Rename**, **Delete** | `rename_saved_chat`, `delete_saved_chat` | Covered; ask user approval before changing saved data |
 | Chat ribbon: read-only **Details** | `get_saved_chat`, `list_saved_chats`, `slimllm://config` | Covered |
-| Apps through the **Assistant** button (the MCP ribbon was removed 2026-12-19) | `set_chat_tools`, `list_configured_mcp`, `call_configured_mcp_tool` | Covered |
+| Apps through the **Access** button (the MCP ribbon was removed 2026-12-19) | `set_chat_tools`, `list_configured_mcp`, `call_configured_mcp_tool` | Covered |
 | **View**: **Expand all**, **Collapse all** tool calls | `view_settings` (`tool_calls`) | Covered (2026-12-20); needs an open window |
 | Favorite (heart) in the Chat and Audio model pickers: favorites listed first | `favorite_model`, `list_models`, `audio_list_models` | Covered (2026-12-07): same `favorite_models.json` as the window |
-| **Default** button at the bottom of each right pane (Chat incl. Voice, Audio, Images, Assistant) | `reset_pane_widths` | Covered (2026-12-11): the same `gui_settings.json` widths; an open window applies it the next time it redraws |
+| **Default** button (`Put this tab's panes back to their default widths`) at the bottom of each right pane (Chat incl. Voice, Audio, Images, Assistant) | `reset_pane_widths` | Covered (2026-12-11): the same `gui_settings.json` widths; an open window applies it the next time it redraws |
 | "A newer SlimLLM is available": the check on opening, **Update and restart** | `update_status`, `update_install` | Covered (2026-12-13): the same `updates.rs` as the window; MCP installs but does not restart programs |
 | **Compact** (the context gauge button) | `compact_saved_chat` | Covered (2026-12-13): the same wording as the window (`compact.rs`) |
 | View tab: light/dark, show or hide the side panels | `view_settings` | Covered (2026-12-13): the same `gui_settings.json`; an open window applies it when it next redraws |
-| **Keep loaded** minutes box under Load and Unload (Chat, Images, Audio) | `keep_loaded` | Covered (2026-12-13): the same `keep_loaded.json` as the window |
+| **Keep loaded** minutes box in the Tools menu (Chat, Images, Audio) | `keep_loaded` | Covered (2026-12-13): the same `keep_loaded.json` as the window |
 | First-run panel: missing engine and model, starter model choice, Download with progress, Cancel, Not now | `setup_status`, `setup_install`, `setup_cancel` | Covered (2026-12-08, task 18.1); "Not now" only hides the panel |
 | Model lists (Chat, Audio, Voice): Ready / Suggested / More, found models, "Look in another folder", Load downloads first with progress and Stop, Hugging Face chip and connect dialog, Disconnect | `models_list`, `models_scan`, `models_get`, `models_get_status`, `models_cancel`, `hf_status`, `hf_connect`, `hf_disconnect` | Covered (task 18.10): the same `models_hub::Hub` and `slimllm_core::hf` code as the app; `audio_forget_token` runs the same code as `hf_disconnect`; a Chat download ends with "call refresh_models, then load_model" because only the app restarts the engine itself |
 | Spelling in the message and edit boxes: red underline, right-click suggestions, Add to dictionary | `spell_check`, `add_spelling_word` | Covered (2026-12-01): same checker and `spelling_words.txt` as the window |
 | Chat answer and model selection | `chat`, `send_saved_chat`, `list_models`, `load_model`, `unload_model` | Covered; engine controls are opt-in |
 | Personality (system prompt) selection and editing | `list_system_prompts`, `save_system_prompt`, `delete_system_prompt` | Covered |
-| Profile and model folder/load-mode settings | `list_profiles`, `set_load_mode`, `set_models_folder`, `refresh_models` | Covered; changes require approval and engine controls enabled |
-| Chat **Stop**, **Redo**, **Continue**, remove a turn, edit a user/assistant message | MCP request cancellation, `redo_saved_chat`, `continue_saved_chat`, `remove_saved_chat_turn`, `edit_saved_chat_message` | Continue appends to the final assistant answer. |
-| Saved-chat panel: **New chat**, open, save, **Rename**, **Delete** | `create_saved_chat`, `get_saved_chat`, `list_saved_chats`, `save_saved_chat`, `rename_saved_chat`, `delete_saved_chat` | Covered |
+| Profile and model folder settings (the load mode has no button any more; the window always goes back to Default) | `list_profiles`, `set_load_mode`, `set_models_folder`, `refresh_models` | Covered; changes require approval and engine controls enabled |
+| Chat **Stop**, **Redo**, **Continue**, remove a turn, edit a user/assistant message | MCP request cancellation, `redo_saved_chat`, `continue_saved_chat`, `remove_saved_chat_turn`, `edit_saved_chat_message` | Continue appends to the final assistant answer, or answers a question or tool results left open. |
+| Saved-chat panel: **New chat**, the Assistant tab's `New Chat`, open, save, **Rename**, **Delete** | `create_saved_chat`, `get_saved_chat`, `list_saved_chats`, `save_saved_chat`, `rename_saved_chat`, `delete_saved_chat` | Covered |
 | Saved-chat panel: **Clear history** | `delete_saved_chat` with `all` | Covered; ask user approval first |
 | Internet search and fetch | `internet_search`, `internet_fetch` | Covered; direct MCP tools are available to the caller; the GUI's saved toggle is a UI preference |
 | View ribbon: **Show/Hide chat history**, **Show/Hide right bar**, the right-bar icon | `view_settings` | Covered |
 | Help ribbon: **Keyboard shortcuts**, **About** (version, **Copy info**, license, notices, links) | `app_info` | Covered (2026-12-20) |
 | **Report a problem**, **Support Me**, GitHub link, **Open the token page**, **Open its page** | `open_link` | Covered (2026-12-20); only those addresses, not over HTTP |
 | **Stop** (answer, picture, audiobook) in the open window | `stop_window` | Covered (2026-12-20) |
+| **Queue** in Images | `queue_picture` | Covered (2026-12-30); needs an open window; always a history of its own |
+| **Anonymous** in Chat and the Assistant tab | `set_chat_tools` (`anonymous`) | Covered (2026-12-30); needs an open window, never over HTTP |
 | **Internet** switch, **Don't ask again**, opening a saved chat | `view_settings` (`internet`, `ask_before_unloading`, `open_chat`) | Covered (2026-12-20) |
 | Pop-ups from outside apps: **Answer**/**Refuse**, **Send**/**Decline**/**Cancel** | `window_popups`, `answer_popup` | Covered (2026-12-20); an AI using them can approve requests itself (user decision) |
 | Right bar: model and engine status/load/unload | `list_models`, `engine_status`, `load_model`, `unload_model`, `start_engine`, `stop_engine` | Covered; controls require engine-control opt-in |
@@ -99,7 +114,7 @@ The MCP server offers 138 tools over stdio (136 over HTTP) with Audio, Voice and
 | Narrators: filter, add preset/clip/prompt, rename, edit voice/speed/pitch/tags/color, delete | `audio_list_narrators`, `audio_add_preset_narrator`, `audio_add_clip_narrator`, `audio_add_prompt_narrator`, `audio_update_narrator`, `audio_delete_narrator`, `audio_set_narrator` | Covered for listing, preset/clip/prompt creation, settings and voice updates, clip `clone_mode` (auto/voice only/voice and words), rename, assignment and delete. The accent/gender filters are GUI presentation; callers can filter the returned list. |
 | Export: choose MP3/M4B and pauses, export, progress/cancel | `audio_set_pauses`, `audio_export`, `audio_status`, `audio_cancel_export` | Covered for MP3/M4B export and progress/cancel |
 | Tools: Word Replacer rule lists (add/edit/remove/load/save/apply); save/open book | `audio_open_book`, `audio_get_book`, `audio_rename_book`, `audio_save_book`, `audio_list_word_lists`, `audio_load_word_list`, `audio_save_word_list`, `audio_apply_word_rules` | Covered for ordered rule-list persistence and application, book details and rename/save/open. |
-| Audio model load/unload, device selection, GPU lease status/release | `audio_generate`, `audio_regenerate_all`, `audio_regenerate_line`, `audio_say`, `audio_live_stream`, `audio_status`, `audio_stop`, `audio_release_lease` | Covered: MCP selects CPU/GPU, reports its lease and returns it when work stops; `audio_release_lease` recovers an orphaned lease (2026-11-19). |
+| Audio model load/unload, device selection, GPU lease status/release | `audio_generate`, `audio_regenerate_all`, `audio_regenerate_line`, `audio_say`, `audio_live_stream`, `audio_status`, `audio_stop`, `audio_release_lease` | Covered: MCP selects CPU/GPU (in the window: Audio > Tools > Run on), reports its lease and returns it when work stops; `audio_release_lease` recovers an orphaned lease (2026-11-19). |
 | Audio View/Help and Chat/Audio selector | None | UI-only; underlying state and operations remain 10.3 scope |
 
 ## Voice actions
@@ -113,7 +128,7 @@ Built in tasks 8.18-8.30; MCP tools added in task 10.5 (2026-11-26).
 | `voice transcribe` | `voice_transcribe` | Covered |
 | `voice record`; `voice listen` | `voice_record` (with `transcribe=true` for listening) | Covered: 1-120 s per call; the description asks the host to get the user's permission each time. |
 | `voice prepare` | `voice_prepare` | Covered: clips are never changed; `force=true` replaces existing voices. |
-| GUI Voice switch, Listen/Speak toggles, voice picker and Preview, read-aloud keys, device and pause settings | `window_voice` | Covered (2026-12-20); the switch and keys need an open window; Esc is `stop_window` |
+| GUI Voice switch, Listen/Speak toggles, voice picker and Preview, read-aloud keys, device and pause settings | `window_voice` | Covered (2026-12-20); the switch and keys need an open window; Esc is `stop_window`. With an avatar in the Assistant tab the voice picker is under Personality instead (`avatar_set` `voice`, 2026-12-24) |
 
 ## Every button
 
@@ -128,23 +143,35 @@ label is missing here, so a new one cannot arrive without its MCP route (Rule 17
 | `Manage Narrators…`, `Add preset`, `Add WAV clip…`, `Add converted prompt…`, `Apply changes`, `Delete`, `Rename`, `Really delete` | the `audio_*_narrator`, `*_saved_chat`, preset and prompt tools |
 | `Clear filters` | `audio_list_narrators` returns every narrator |
 | `Add my own model...`, `Forget token`, `Open its page` | `audio_add_own_model`, `audio_forget_token`, `open_link` |
-| `Open Saved Book…`, `Save (Ctrl+S)`, `Word Replacer…`, `Add rule`, `Load`, `Save list`, `Match case`, `Whole word` | `audio_open_book`, `audio_save_book`, the `audio_*_word_list` tools and `audio_apply_word_rules` |
+| `Open Saved Book…`, `Save Without Audio (Ctrl+S)`, `Word Replacer…`, `Add rule`, `Load`, `Save list`, `Match case`, `Whole word` | `audio_open_book`, `audio_save_book`, the `audio_*_word_list` tools and `audio_apply_word_rules` |
+| `Try` (under **Animations**) | `avatar_set` (`gesture`) |
+| `PERSONALITY` heading (shows or hides the group; nothing is set) | view only |
+| `History` (bottom of the Assistant tab; shows the saved chats) | `list_saved_chats`, `get_saved_chat`; opening the pane sets nothing |
+| `Natural Movements` | `avatar_set` (`model_moves`) |
+| `Gestures` (the character's upper left corner) | `avatar_motion` (`play`, `stop`), `avatar_pose` (`release`) |
+| `Background`, `None`, `Picture`, `Slideshow`, `Choose picture or video`, `Add folder`, `Folder`, `×`, `\u{d7}`, `Drift slowly`, `By time of day` | `avatar_set` (`background`) |
+| `Male`, `Female`, `Both` (under **Animations**) | `avatar_set` (`gesture_cast`) |
+| **Voice** picker and **Preview** in the personality's pane | `avatar_set` (`voice`), `save_personality` (`voice`), `voice_list`, `voice_say`, `avatar_get` (`voice`) |
+| `New`, `Delete` (personalities) | `save_personality`, `delete_personality`, `avatar_set` (`personality`) |
 | `Folder...`, `Folder`, `Refresh`, `Pick folder`, `Change` | `set_models_folder`, `refresh_models`, `models_scan`, `audio_add_own_model`, `voice_prepare`, `image_folder`, `image_output` |
 | `About`, `Quick start`, `Keyboard shortcuts`, `Check for updates`, `Copy the version and computer details, for a bug report.`, `Free and open source · MIT License`, `Third-party notices` | `app_info`, `update_status` |
 | `Report a problem`, `Support Me`, `github.com/scotttheis/SlimLLM`, `Open the token page` | `open_link` |
 | `Don't ask again` | `view_settings` (`ask_before_unloading`) |
 | `Release`, `Release Audio model`, `Release Images model`, `Release Chat model`, `Release and continue` | `unload_model` (Chat), `audio_release_lease`, `audio_stop`, `image_release`; `image_load` and `image_create` do not ask |
+| Tools > `Release all models` | `release_all_models` | Unloads every Chat model and breaks an Images or Audio hold; another running program needs `force` |
 | `Add to dictionary` | `add_spelling_word` |
 | `Copy`, `Copy code`, `Paste` | The caller already has the text (`get_saved_chat`) or passes its own file (`image_edit`) |
-| `Fork`, `Attach`, `Start from scratch`, `Retry`, `Undo`, `Save`, `Improve`, `Upscale…`, `New`, `Open`, `Clear history`, `Clear` | `image_edit`, `image_create`, `image_retry`, `image_manage`, `image_export`, `image_improve`, `image_upscale`, `image_list`, `image_get`; for chats `create_saved_chat`, `delete_saved_chat` |
+| `Edit this` (`image_edit` with `turn`), `Fork`, `Attach`, `Start from scratch`, `Retry`, `Undo`, `Save`, `Improve`, `Upscale…`, `New`, `Open`, `Clear history`, `Clear` | `image_edit`, `image_create`, `image_retry`, `image_manage`, `image_export`, `image_improve`, `image_upscale`, `image_list`, `image_get`; for chats `create_saved_chat`, `delete_saved_chat` |
 | `Browse…`, `Yes, install it here` | `set_install_folder` |
 | `Update and restart` | `update_install` |
 | `Import...`, `Save .json`, `Save file`, `Save this chat to your Downloads folder` | `get_saved_chat`, `save_saved_chat` |
-| `Edit`, `Redo`, `Remove`, `Draw this`, `Compact` | `edit_saved_chat_message`, `redo_saved_chat`, `remove_saved_chat_turn`, `image_prompt`, `compact_saved_chat` |
+| `Edit`, `Redo`, `Remove`, `Continue this answer`, `Draw this`, `Compact` | `edit_saved_chat_message`, `redo_saved_chat`, `continue_saved_chat`, `remove_saved_chat_turn`, `image_prompt`, `compact_saved_chat` |
 | `Stop` | `stop_window` |
+| `Queue`, `Continue`, `×` (the picture queue) | `queue_picture`; a stopped queue goes on, and a waiting picture is taken out, only in the window |
+| `Anonymous` | `set_chat_tools` |
 | `Connect to Hugging Face`, `Connect`, `Disconnect` | `hf_connect`, `hf_disconnect` (the token itself is typed only in the app) |
 | `CLI`, `Change file…`, `Forget file` | `open_cli`, `set_chat_tools` |
-| `Length`, `Default`, `Smart` | `set_load_mode` (also the Default pane-width button: `reset_pane_widths`) |
+| `Default` | The pane-width button: `reset_pane_widths` |
 | `Always this chat`, `Approve once`, `Deny` | Not reachable since Assistant acts without asking; no pop-up appears |
 | `Answer`, `Refuse`, `Send`, `Decline` | `answer_popup` |
 | `Internet` | `view_settings` (`internet`) |

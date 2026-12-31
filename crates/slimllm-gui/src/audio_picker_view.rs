@@ -214,7 +214,7 @@ fn row(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>, entry
             let button = if entry.availability == Availability::Download {
                 theme::primary_button(ui, label)
             } else {
-                Button::new(label)
+                theme::Filled::plain(Button::new(label))
             };
             let response = ui.add_enabled(!busy, button).on_hover_text(hint);
             ui.interact(response.rect, download_id(&entry.id), Sense::hover());

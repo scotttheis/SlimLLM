@@ -35,8 +35,15 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
         for tab in state.ribbon_tabs() {
             let response = crate::view_widgets::tab(ui, tab.label(), false);
             ui.interact(response.rect, tab_id(tab), Sense::hover());
-            egui::Popup::menu(&response).show(|ui| match tab {
-                RibbonTab::Tools => tools_menu(ui, state, actions),
+            let menu = egui::Popup::menu(&response);
+            if tab == RibbonTab::Tools {
+                crate::idle_unload::tools_popup(menu, state, |ui, state| {
+                    tools_menu(ui, state, actions);
+                });
+                continue;
+            }
+            menu.show(|ui| match tab {
+                RibbonTab::Tools => {}
                 RibbonTab::View => view_menu(ui, state),
                 RibbonTab::Help => help_menu(ui, state),
             });
@@ -51,7 +58,7 @@ pub fn top_bar(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
     });
 }
 
-/// Which file .MD points to.
+/// Which file .MD points to, and how long the model stays loaded.
 fn tools_menu(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
     let file = state.switches.tools.agents_file.clone();
     match &file {
@@ -65,6 +72,9 @@ fn tools_menu(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>
     if item(ui, "Forget file", none) {
         state.forget_agents_file();
     }
+    ui.separator();
+    crate::idle_unload::keep_loaded_row(ui, state, crate::idle_unload::Tab::Chat);
+    crate::release_all::menu_item(ui, state, actions);
 }
 
 /// A dropdown entry that closes the menu when clicked.

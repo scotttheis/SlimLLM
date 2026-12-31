@@ -54,32 +54,32 @@ pub(crate) fn stop_engine_hook(config_path: Option<PathBuf>) -> slimllm_gui::Sta
     })
 }
 
-/// What the GUI's Length / Smart buttons run: save the profile to the config file, then
-/// restart the background server so the model loads with it.
-pub(crate) fn load_mode_hook(config_path: Option<PathBuf>) -> slimllm_gui::LoadModeHook {
-    std::sync::Arc::new(move |mode| {
-        let run = || -> anyhow::Result<String> {
-            let path = slimllm_core::config::config_file_path(config_path.as_deref())
-                .context("no config file location")?;
-            slimllm_core::config::save_default_profile(&path, &mode.profile())?;
+/// Tools > Release all models in the window: the same as the MCP `release_all_models`.
+pub(crate) fn release_all_hook(config_path: Option<PathBuf>) -> slimllm_gui::ReleaseAllHook {
+    std::sync::Arc::new(move |force| {
+        use slimllm_core::engine::{handoff::SlimHost, release_all};
+        let run = || -> anyhow::Result<slimllm_gui::Released> {
             let config = Config::load(config_path.as_deref()).context("cannot load the config")?;
             let paths = AppPaths::resolve(&config)?;
-            let exe = std::env::current_exe().context("cannot find the slimllm executable")?;
-            block_on_own(async {
-                slimllm_core::engine::control::stop(&paths).await?;
-                slimllm_core::engine::control::start(&config, config_path.as_deref(), &paths, &exe)
-                    .await
-            })??;
-            Ok(match mode {
-                slimllm_core::config::LoadMode::Length => "Length mode: longest context that fits.",
-                slimllm_core::config::LoadMode::Balanced => "Default mode: 32768 context.",
-                slimllm_core::config::LoadMode::Smart => {
-                    "Smart mode: 8192 context, full-quality cache."
-                }
+            if !force && let Some(held) = release_all::held_elsewhere(&paths) {
+                return Ok(slimllm_gui::Released::Ask(format!(
+                    "Another program is using the graphics card for {} ({}). Releasing stops \
+                     whatever it is doing.",
+                    held.owner_name(),
+                    held.model
+                )));
             }
-            .to_owned())
+            let exe = std::env::current_exe().context("cannot find the slimllm executable")?;
+            let host = SlimHost {
+                config,
+                config_path: config_path.clone(),
+                paths: paths.clone(),
+                exe,
+            };
+            let done = block_on_own(release_all::release_all(&host, &paths, force))??;
+            Ok(slimllm_gui::Released::Done(done.message()))
         };
-        run().map_err(|error| format!("{error:#}"))
+        run().unwrap_or_else(|error| slimllm_gui::Released::Failed(format!("{error:#}")))
     })
 }
 

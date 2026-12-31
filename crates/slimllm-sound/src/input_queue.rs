@@ -1,9 +1,8 @@
 //! Bounded hand-over between the microphone callback and the worker that resamples it. When the
-//! worker falls behind, the oldest samples are dropped (and counted), never the newest and
+//! worker falls behind, the oldest samples are dropped, never the newest and
 //! never by blocking the audio callback for long.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -11,7 +10,6 @@ pub(crate) struct InputQueue {
     samples: Mutex<VecDeque<f32>>,
     ready: Condvar,
     capacity: usize,
-    dropped: AtomicU64,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -26,7 +24,6 @@ impl InputQueue {
             samples: Mutex::new(VecDeque::new()),
             ready: Condvar::new(),
             capacity: capacity.max(1),
-            dropped: AtomicU64::new(0),
         }
     }
 
@@ -36,7 +33,6 @@ impl InputQueue {
         let overflow = samples.len().saturating_sub(self.capacity);
         if overflow > 0 {
             samples.drain(..overflow);
-            self.dropped.fetch_add(overflow as u64, Ordering::Relaxed);
         }
         drop(samples);
         self.ready.notify_one();
@@ -53,10 +49,6 @@ impl InputQueue {
         }
         samples.drain(..).collect()
     }
-
-    pub(crate) fn dropped_samples(&self) -> u64 {
-        self.dropped.load(Ordering::Relaxed)
-    }
 }
 
 #[cfg(test)]
@@ -64,11 +56,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn overflow_drops_the_oldest_samples_and_counts_them() {
+    fn overflow_drops_the_oldest_samples() {
         let queue = InputQueue::new(4);
         queue.push(&[1.0, 2.0, 3.0]);
         queue.push(&[4.0, 5.0, 6.0]);
-        assert_eq!(queue.dropped_samples(), 2);
         assert_eq!(queue.take(Duration::ZERO), vec![3.0, 4.0, 5.0, 6.0]);
         assert!(queue.take(Duration::from_millis(1)).is_empty());
     }

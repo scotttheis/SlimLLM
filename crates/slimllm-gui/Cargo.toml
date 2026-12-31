@@ -14,6 +14,7 @@ voice = ["dep:slimllm-voice"]
 slimllm-core = { path = "../slimllm-core" }
 slimllm-mcp = { path = "../slimllm-mcp" }
 slimllm-image = { path = "../slimllm-image" }
+slimllm-avatar = { path = "../slimllm-avatar" }
 # Decodes finished pictures for the Images view (already used by slimllm-image).
 image.workspace = true
 slimllm-audio = { path = "../slimllm-audio", optional = true, default-features = false }

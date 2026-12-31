@@ -1,0 +1,14 @@
+[package]
+name = "slimllm-avatar"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+# Reads character files (.vrm) and works out poses; no drawing and no window needed.
+[dependencies]
+glam.workspace = true
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

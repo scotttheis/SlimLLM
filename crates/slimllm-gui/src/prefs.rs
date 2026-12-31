@@ -1,6 +1,7 @@
 //! Window settings that survive a restart: light/dark theme, the last model, which side
 //! panels are open, and the Internet button. Kept in `gui_settings.json` in the data
-//! folder; a missing or broken file just means the defaults.
+//! folder. A missing file means the defaults; in a broken one only what cannot be read is lost,
+//! and the file is kept as it was beside it.
 
 use std::path::{Path, PathBuf};
 
@@ -10,10 +11,14 @@ use serde::{Deserialize, Serialize};
 use crate::state::{GuiState, Tool};
 
 const FILE: &str = "gui_settings.json";
+/// The settings as they were when a part of them could not be read.
+const KEPT: &str = "gui_settings.unreadable.json";
 
 #[path = "pane_widths.rs"]
 mod pane_widths;
-pub use pane_widths::{PaneWidths, apply_resets, edge_drag_ended, remember_width, right_pane};
+pub use pane_widths::{
+    PaneWidths, RIGHT_EDGES, apply_resets, edge_drag_ended, remember_width, right_pane,
+};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -41,9 +46,34 @@ pub struct Prefs {
     /// The picture model chosen in Images' right bar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image_model: Option<String>,
+    /// The speech model chosen in Audio's right bar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio_model: Option<String>,
     /// The Assistant tab's character.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    /// That character stands still.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub avatar_paused: bool,
+    /// It looks at the viewer, not at the mouse.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub avatar_ignores_mouse: bool,
+    /// How the character is lit.
+    pub avatar_lighting: crate::avatar_lighting::Lighting,
+    /// The model that chats may not move it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub avatar_hands_off: bool,
+    /// Gestures that replies do not set off.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub avatar_gestures_off: Vec<String>,
+    /// By avatar, the male gestures, the female ones or both.
+    pub avatar_gesture_casts: std::collections::BTreeMap<String, String>,
+    pub avatar_gestures_by: std::collections::BTreeMap<String, Vec<String>>,
+    /// By avatar, the outfit it wears; its usual clothes are not written.
+    pub avatar_outfits: std::collections::BTreeMap<String, String>,
+    /// The Assistant tab's PERSONALITY and BACKGROUND groups that are closed.
+    pub avatar_personality_folded: bool,
+    pub avatar_background_folded: bool,
 }
 
 /// The window's size in points (without the title bar) and whether it was maximized.
@@ -107,7 +137,18 @@ impl Default for Prefs {
             window: None,
             panes: PaneWidths::default(),
             image_model: None,
+            audio_model: None,
             avatar: None,
+            avatar_paused: false,
+            avatar_gestures_off: Vec::new(),
+            avatar_gesture_casts: Default::default(),
+            avatar_gestures_by: Default::default(),
+            avatar_outfits: Default::default(),
+            avatar_ignores_mouse: false,
+            avatar_lighting: Default::default(),
+            avatar_hands_off: false,
+            avatar_personality_folded: false,
+            avatar_background_folded: true,
         }
     }
 }
@@ -129,9 +170,24 @@ pub fn apply_view(
     if let Some(ask) = change.ask_before_unloading {
         state.audio.confirm_unload = ask;
     }
+    if change.personalities_changed == Some(true) {
+        state.avatar.personas.reload();
+    }
+    if change.background_changed == Some(true) {
+        state.avatar.background.reload();
+    }
     if let Some(avatar) = &change.avatar {
         state.avatar.refresh();
         state.avatar.choose(Some(avatar.clone()));
+    }
+    if let Some(off) = &change.gestures_off {
+        state.avatar_view.gestures.off = off.iter().cloned().collect();
+    }
+    if let Some(by) = &change.gestures_by {
+        state.avatar_view.gestures.by = gesture_sets(by);
+    }
+    if let Some(casts) = &change.gesture_casts {
+        state.avatar_view.gestures.casts.clone_from(casts);
     }
     state.ribbon.tools_open = change.tool_calls_open.or(state.ribbon.tools_open);
     if let Some(id) = &change.open_chat {
@@ -184,17 +240,41 @@ impl Prefs {
             window: None,
             panes: state.pane_widths,
             image_model: state.image.chosen_model.clone(),
+            #[cfg(feature = "audio")]
+            audio_model: state.audio.selected_model.clone(),
+            #[cfg(not(feature = "audio"))]
+            audio_model: None,
             avatar: state.avatar.chosen.clone(),
+            avatar_paused: state.avatar_view.paused,
+            avatar_ignores_mouse: state.avatar_view.ignore_mouse,
+            avatar_lighting: state.avatar_view.lighting,
+            avatar_hands_off: state.avatar_view.hands_off,
+            avatar_gestures_off: state.avatar_view.gestures.off.iter().cloned().collect(),
+            avatar_gesture_casts: state.avatar_view.gestures.casts.clone(),
+            avatar_gestures_by: (state.avatar_view.gestures.by.iter())
+                .map(|(name, off)| (name.clone(), off.iter().cloned().collect()))
+                .collect(),
+            avatar_outfits: state.avatar_view.worn.clone(),
+            avatar_personality_folded: state.avatar.personality_folded,
+            avatar_background_folded: state.avatar.background_ui.folded(),
         }
     }
 
-    /// Reads the file; defaults if it is missing or unreadable.
+    /// Reads the file; defaults for what is missing or unreadable.
     pub fn load(data_dir: &Path) -> Self {
-        let Some(mut prefs) = std::fs::read_to_string(data_dir.join(FILE))
-            .ok()
-            .and_then(|text| serde_json::from_str::<Self>(&text).ok())
-        else {
+        let Ok(bytes) = std::fs::read(data_dir.join(FILE)) else {
             return Self::default();
+        };
+        let text = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+        let mut prefs = match serde_json::from_slice::<Self>(text) {
+            Ok(prefs) => prefs,
+            Err(error) => {
+                tracing::warn!("{FILE}: {error}; the rest is used, and it is kept as {KEPT}");
+                if let Err(error) = std::fs::write(data_dir.join(KEPT), &bytes) {
+                    tracing::warn!("cannot save {KEPT}: {error}");
+                }
+                return readable(text);
+            }
         };
         if !prefs.side_fix_101 {
             prefs.show_side = true;
@@ -218,9 +298,30 @@ impl Prefs {
         state.show_side = self.show_side;
         state.pane_widths = self.panes.cleaned();
         state.avatar.choose(self.avatar.clone());
+        state.avatar_view.paused = self.avatar_paused;
+        state.avatar_view.ignore_mouse = self.avatar_ignores_mouse;
+        state.avatar_view.lighting = self.avatar_lighting;
+        state.avatar_view.hands_off = self.avatar_hands_off;
+        state.avatar_view.gestures.off = self.avatar_gestures_off.iter().cloned().collect();
+        state
+            .avatar_view
+            .gestures
+            .casts
+            .clone_from(&self.avatar_gesture_casts);
+        state.avatar_view.gestures.by = gesture_sets(&self.avatar_gestures_by);
+        state.avatar_view.worn.clone_from(&self.avatar_outfits);
+        state.avatar.personality_folded = self.avatar_personality_folded;
+        state
+            .avatar
+            .background_ui
+            .set_folded(self.avatar_background_folded);
         state.internet = self.internet;
         if let Some(model) = self.image_model.as_ref().filter(|m| !m.trim().is_empty()) {
             state.image.chosen_model = Some(model.clone());
+        }
+        #[cfg(feature = "audio")]
+        if self.audio_model.is_some() {
+            state.audio.selected_model.clone_from(&self.audio_model);
         }
         let selected_tool = Tool::from_preference(&self.tool);
         #[cfg(feature = "audio")]
@@ -249,180 +350,56 @@ impl Prefs {
         let Ok(text) = serde_json::to_string_pretty(self) else {
             return;
         };
+        // Renamed into place: a crash never leaves half a file.
         let path: PathBuf = data_dir.join(FILE);
-        if let Err(error) = std::fs::write(&path, text) {
+        let new = path.with_extension("json.new");
+        let saved = std::fs::write(&new, text).and_then(|()| std::fs::rename(&new, &path));
+        if let Err(error) = saved {
             tracing::warn!("cannot save {}: {error}", path.display());
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+#[path = "prefs_tests.rs"]
+mod tests;
 
-    #[test]
-    fn missing_or_broken_file_gives_defaults() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(Prefs::load(dir.path()), Prefs::default());
-        std::fs::write(dir.path().join(FILE), "not json").unwrap();
-        assert_eq!(Prefs::load(dir.path()), Prefs::default());
+fn gesture_sets(
+    saved: &std::collections::BTreeMap<String, Vec<String>>,
+) -> std::collections::BTreeMap<String, std::collections::BTreeSet<String>> {
+    let sets = saved.iter();
+    sets.map(|(name, off)| (name.clone(), off.iter().cloned().collect()))
+        .collect()
+}
+
+/// The settings that can be read, one by one; the others are the defaults.
+fn readable(text: &[u8]) -> Prefs {
+    use serde_json::{Map, Value};
+    let fits = |all: &Map<String, Value>| {
+        serde_json::from_value::<Prefs>(Value::Object(all.clone())).is_ok()
+    };
+    let Ok(Value::Object(saved)) = serde_json::from_slice(text) else {
+        return Prefs::default();
+    };
+    let mut good = Map::new();
+    for (name, value) in saved {
+        good.insert(name.clone(), value.clone());
+        if fits(&good) {
+            continue;
+        }
+        // Of a group, what can be read of it.
+        good.insert(name.clone(), Value::Object(Map::new()));
+        if !value.is_object() || !fits(&good) {
+            good.remove(&name);
+            continue;
+        }
+        for (inner, value) in value.as_object().into_iter().flatten() {
+            let before = good[&name].clone();
+            good[&name][inner] = value.clone();
+            if !fits(&good) {
+                good[&name] = before;
+            }
+        }
     }
-
-    #[test]
-    fn older_settings_restore_the_right_panel_and_save_the_fix() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(FILE), r#"{"show_side":false}"#).unwrap();
-
-        let prefs = Prefs::load(dir.path());
-        assert!(prefs.show_side);
-        assert!(prefs.side_fix_101);
-
-        let saved: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.path().join(FILE)).unwrap()).unwrap();
-        assert_eq!(saved["show_side"], true);
-        assert_eq!(saved["side_fix_101"], true);
-    }
-
-    #[test]
-    fn a_saved_hidden_panel_stays_hidden_after_the_fix() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(
-            dir.path().join(FILE),
-            r#"{"show_side":false,"side_fix_101":true}"#,
-        )
-        .unwrap();
-
-        let prefs = Prefs::load(dir.path());
-        assert!(!prefs.show_side);
-        assert!(prefs.side_fix_101);
-    }
-
-    #[test]
-    fn saved_settings_come_back() {
-        let dir = tempfile::tempdir().unwrap();
-        let prefs = Prefs {
-            theme: "dark".into(),
-            model: Some("chimera".into()),
-            show_chats: false,
-            show_side: true,
-            side_fix_101: true,
-            internet: true,
-            tool: "audio".into(),
-            audio_confirm_unload: Some(false),
-            voice: VoicePrefs::default(),
-            window: Some(WindowPrefs {
-                width: 1280.0,
-                height: 800.0,
-                maximized: false,
-            }),
-            panes: PaneWidths {
-                chats: Some(300.0),
-                audio_left: Some(350.0),
-                images_list: Some(250.0),
-                chat_side: Some(360.0),
-                audio_side: Some(370.0),
-                images_side: Some(380.0),
-                assistant_left: Some(500.0),
-                assistant_side: None,
-            },
-            image_model: Some("z-image".into()),
-            avatar: Some("Kyle".into()),
-        };
-        prefs.save(dir.path());
-        assert_eq!(Prefs::load(dir.path()), prefs);
-    }
-
-    #[test]
-    fn pane_widths_are_saved_and_broken_ones_ignored() {
-        use crate::theme::{AUDIO_LEFT_MAX, AUDIO_LEFT_MIN, LEFT_WIDTH, SIDE_MAX, SIDE_MIN};
-        let dir = tempfile::tempdir().unwrap();
-        let settings = slimllm_core::client::ClientSettings {
-            base_url: "http://localhost".into(),
-            api_key: None,
-            model: None,
-        };
-        // A dragged width comes back after a restart.
-        let mut state = GuiState::new(settings.clone());
-        state.pane_widths.chats = Some(333.0);
-        state.pane_widths.audio_left = Some(380.0);
-        Prefs::capture(&state, &egui::Context::default()).save(dir.path());
-        let mut restored = GuiState::new(settings.clone());
-        Prefs::load(dir.path()).apply(&mut restored, &egui::Context::default());
-        assert_eq!(restored.pane_widths.chats, Some(333.0));
-        assert_eq!(restored.pane_widths.audio_left, Some(380.0));
-        // Out-of-range or nonsense widths are dropped; the pane opens at the default.
-        std::fs::write(
-            dir.path().join(FILE),
-            r#"{"panes":{"chats":5000.0,"audio_left":-3.0}}"#,
-        )
-        .unwrap();
-        let mut broken = GuiState::new(settings.clone());
-        Prefs::load(dir.path()).apply(&mut broken, &egui::Context::default());
-        assert_eq!(broken.pane_widths, PaneWidths::default());
-        std::fs::write(dir.path().join(FILE), r#"{"panes":{"chats":"wide"}}"#).unwrap();
-        assert_eq!(Prefs::load(dir.path()), Prefs::default());
-        // The left panes share one default, inside both panes' limits.
-        assert_eq!(
-            PaneWidths::open_width(None, SIDE_MIN, SIDE_MAX, LEFT_WIDTH),
-            LEFT_WIDTH
-        );
-        assert_eq!(
-            PaneWidths::open_width(None, AUDIO_LEFT_MIN, AUDIO_LEFT_MAX, LEFT_WIDTH),
-            LEFT_WIDTH
-        );
-        assert_eq!(
-            PaneWidths::open_width(Some(f32::NAN), SIDE_MIN, SIDE_MAX, LEFT_WIDTH),
-            LEFT_WIDTH
-        );
-        assert_eq!(
-            PaneWidths::open_width(Some(200.0), SIDE_MIN, SIDE_MAX, LEFT_WIDTH),
-            200.0
-        );
-    }
-
-    #[test]
-    fn audio_tool_is_kept_in_gui_settings() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(FILE), r#"{"tool":"audio"}"#).unwrap();
-        let prefs = Prefs::load(dir.path());
-        let saved = serde_json::to_value(prefs).unwrap();
-        assert_eq!(saved["tool"], "audio");
-    }
-
-    #[test]
-    fn older_and_unknown_tool_values_default_to_chat() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(FILE), r#"{"theme":"dark"}"#).unwrap();
-        let old = Prefs::load(dir.path());
-        assert_eq!(old.tool, "chat");
-        std::fs::write(dir.path().join(FILE), r#"{"tool":"video"}"#).unwrap();
-        let mut state = GuiState::new(slimllm_core::client::ClientSettings {
-            base_url: "http://localhost".into(),
-            api_key: None,
-            model: None,
-        });
-        Prefs::load(dir.path()).apply(&mut state, &egui::Context::default());
-        assert_eq!(state.tool, Tool::Chat);
-    }
-
-    #[cfg(feature = "audio")]
-    #[test]
-    fn the_last_tool_and_confirm_preference_round_trip() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut state = GuiState::new(slimllm_core::client::ClientSettings {
-            base_url: "http://localhost".into(),
-            api_key: None,
-            model: None,
-        });
-        state.audio.enabled = true;
-        state.audio.confirm_unload = false;
-        state.select_tool(Tool::Audio);
-        let prefs = Prefs::capture(&state, &egui::Context::default());
-        prefs.save(dir.path());
-        let mut restored = GuiState::new(state.settings.clone());
-        restored.audio.enabled = true;
-        Prefs::load(dir.path()).apply(&mut restored, &egui::Context::default());
-        assert_eq!(restored.tool, Tool::Audio);
-        assert!(!restored.audio.confirm_unload);
-    }
+    serde_json::from_value(Value::Object(good)).unwrap_or_default()
 }

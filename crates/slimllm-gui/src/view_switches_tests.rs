@@ -51,6 +51,34 @@ fn the_tools_menu_offers_change_and_forget() {
 }
 
 #[test]
+fn keep_loaded_is_in_the_tools_menu_and_takes_the_number_when_it_closes() {
+    use crate::idle_unload::{Tab, box_id};
+    let ctx = egui::Context::default();
+    let mut state = state();
+    frame(&ctx, &mut state, sized(1200.0, 900.0));
+    let minutes = box_id(Tab::Chat);
+    assert!(ctx.read_response(minutes).is_none(), "not in the right bar");
+    click(&ctx, &mut state, tab_id(RibbonTab::Tools));
+    click(&ctx, &mut state, minutes);
+    assert!(ctx.memory(|m| m.has_focus(minutes)), "the menu stays open");
+    let mut typed = sized(1200.0, 900.0);
+    typed.events = vec![egui::Event::Text("5".into())];
+    frame(&ctx, &mut state, typed);
+    // A click beside the menu closes it.
+    let beside = egui::pos2(600.0, 600.0);
+    for down in [None, Some(true), Some(false), None] {
+        frame(&ctx, &mut state, pointer(beside, down));
+    }
+    frame(&ctx, &mut state, sized(1200.0, 900.0));
+    assert!(ctx.read_response(minutes).is_none(), "closed");
+    assert!(
+        [5, 50].contains(&state.idle.keep.chat),
+        "{}",
+        state.idle.keep.chat
+    );
+}
+
+#[test]
 fn a_tool_title_says_what_was_done_on_one_short_line() {
     assert_eq!(
         call_title("computer__run", r#"{"command":"dir\ndel x"}"#),
@@ -65,6 +93,11 @@ fn a_tool_title_says_what_was_done_on_one_short_line() {
         "draw__line"
     );
     assert_eq!(call_title("mock__echo", "{}"), "mock__echo");
+    assert_eq!(
+        call_title("avatar_outfit", r#"{"outfit":"Yoga"}"#),
+        "Changed into: Yoga"
+    );
+    assert_eq!(call_title("avatar_outfit", "{}"), "Looked in the closet");
     let long = format!(r#"{{"command":"{}"}}"#, "x".repeat(200));
     assert!(call_title("computer__run", &long).chars().count() <= 61);
 }

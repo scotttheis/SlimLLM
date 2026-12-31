@@ -88,7 +88,9 @@ impl ComputerTools {
             ),
             tool(
                 READ,
-                "Read a text file. Long files are cut; continue with start_line.".into(),
+                "Read a text file. Long files are cut; continue with start_line. What you read \
+                 stays in this conversation: do not read it again unless it has changed."
+                    .into(),
                 json!({"path": path, "start_line": number}),
                 &["path"],
             ),

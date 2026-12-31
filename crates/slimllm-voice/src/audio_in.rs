@@ -1,7 +1,7 @@
 //! The real microphone for the voice runtime: `slimllm-sound`'s capture behind [`AudioIn`].
 //! When the consumer is slow the newest frame is dropped and counted (the audio callback
-//! itself already drops its oldest samples first); a lost device ends the frame stream, so the
-//! receiver sees the channel close.
+//! itself already drops its oldest samples first). When the microphone changes, the capture moves
+//! to the current one by itself; until there is one the receiver gets silence.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -19,7 +19,8 @@ pub struct MicIn {
 }
 
 impl MicIn {
-    /// `device` empty means the default microphone.
+    /// `device` empty means the default microphone; it is also used while a named one is not
+    /// connected.
     #[must_use]
     pub fn new(device: &str) -> Self {
         Self {
@@ -35,6 +36,7 @@ impl MicIn {
         self.dropped_frames.load(Ordering::Relaxed)
     }
 
+    /// True while there is no microphone to hear.
     pub fn is_lost(&self) -> bool {
         self.capture.as_ref().is_some_and(MicCapture::is_lost)
     }

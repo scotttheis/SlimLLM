@@ -197,6 +197,8 @@ fn listed() -> Vec<Case> {
             .needs(&[Engine, Gpu]).expect(&["Loaded"]),
         c("unload_model", E, Adds, r#"{"model":"{model}"}"#).control().idempotent()
             .needs(&[Engine]).expect(&["Unloaded"]),
+        c("release_all_models", E, Del, "{}").control().idempotent()
+            .expect(&["released"]),
         c("start_engine", E, Adds, "{}").control().idempotent().expect(&["running"])
             .mock_error(NO_PROGRAM),
         c("stop_engine", E, Del, "{}").control().idempotent().expect(&["was_running"]),
@@ -298,6 +300,8 @@ fn listed() -> Vec<Case> {
             .expect(&["answered"]).not_real("needs a pop-up from an outside app in an open window"),
         c("stop_window", X, Del, r#"{"what":"answer"}"#).idempotent()
             .expect(&["Stop"]).not_real("needs an open window"),
+        c("queue_picture", X, Adds, r#"{"prompt":"a red fox"}"#)
+            .expect(&["Queued"]).not_real("needs an open window"),
         c("set_install_folder", X, Adds, r#"{"folder":"relative"}"#)
             .expect(&["Saved"]).not_real("writes the user's own settings"),
         c("reset_pane_widths", C, Adds, r#"{"tab":"chat"}"#).idempotent()
@@ -392,7 +396,7 @@ fn listed() -> Vec<Case> {
         c("audio_export", A, Del, r#"{"output":"{tmp}/book.mp3","format":"mp3"}"#)
             .expect(&["export"]),
         c("audio_cancel_export", A, Del, "{}").expect(&["cancel"]),
-        c("audio_status", A, Read, "{}").expect(&["generation", "playback"]),
+        c("audio_status", A, Read, "{}").expect(&["default_device", "generation", "playback"]),
         c("audio_release_lease", A, Del, "{}").idempotent().expect(&["lease"]),
     ]
 }

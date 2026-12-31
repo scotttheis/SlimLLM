@@ -210,6 +210,7 @@ pub async fn chat_with_tools(
         enabled: None,
         web: None,
         computer: None,
+        avatar: None,
         picture: false,
         disabled: None,
     };

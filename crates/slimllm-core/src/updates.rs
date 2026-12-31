@@ -1,7 +1,7 @@
 //! Updates from this project's GitHub releases: is there a newer version, and put it in place.
 //!
 //! A release is tagged `v<major>.<minor>.<patch>` and carries `slimllm-<version>-<os>-update.zip`
-//! holding the program files. Nothing is downloaded until the person asks. The file must match
+//! holding the program files (on a Mac the whole app: `updates_app.rs`). Nothing is downloaded until the person asks. The file must match
 //! the size and SHA-256 GitHub reports for it. Each file it replaces is first renamed aside
 //! (Windows allows that while the program runs) and put back if anything fails. Running programs
 //! keep the old version until they are started again.
@@ -14,10 +14,10 @@ use serde_json::Value;
 
 use crate::download::{self, Cancel, DownloadFile, Progress};
 
+#[path = "updates_app.rs"]
+mod app;
+
 /// Where the newest release is described.
-#[cfg(target_os = "macos")]
-pub const DEFAULT_FEED: &str = "";
-#[cfg(not(target_os = "macos"))]
 pub const DEFAULT_FEED: &str = "https://api.github.com/repos/scotttheis/SlimLLM/releases/latest";
 
 /// What a replaced program file is renamed to (plus a number).
@@ -42,7 +42,7 @@ impl Default for UpdatesConfig {
     }
 }
 
-/// A newer version that has a download for this computer.
+/// A newer version.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Offer {
     pub version: String,
@@ -50,9 +50,19 @@ pub struct Offer {
     pub notes: String,
     /// The release's web page.
     pub page: String,
+    /// The update file for this computer. Empty: this release has none, so it can only be
+    /// fetched by hand from `page`.
     pub url: String,
     pub bytes: u64,
     pub sha256: String,
+}
+
+impl Offer {
+    /// Whether [`install`] has a file to work with.
+    #[must_use]
+    pub fn can_install(&self) -> bool {
+        !self.url.is_empty()
+    }
 }
 
 /// The three numbers, and whether it is a pre-release ("0.1.0-beta.1" is a beta of 0.1.0).
@@ -80,8 +90,8 @@ pub fn newer(latest: &str, current: &str) -> bool {
     )
 }
 
-/// The offer in a release description, if it is newer than `current` and has this computer's
-/// file. Drafts and pre-releases are never offered.
+/// The offer in a release description, if it is newer than `current`. Drafts and pre-releases
+/// are never offered.
 #[must_use]
 pub fn offer_from(release: &Value, current: &str) -> Option<Offer> {
     let flag = |key: &str| release.get(key).and_then(Value::as_bool).unwrap_or(false);
@@ -95,20 +105,24 @@ pub fn offer_from(release: &Value, current: &str) -> Option<Offer> {
     }
     let version = tag.trim_start_matches('v').to_owned();
     let wanted = format!("slimllm-{version}-{}-update.zip", std::env::consts::OS);
-    let asset = release
-        .get("assets")?
-        .as_array()?
-        .iter()
-        .find(|a| text(a, "name").as_deref() == Some(wanted.as_str()))?;
-    let sha256 = text(asset, "digest")?
-        .strip_prefix("sha256:")?
-        .to_ascii_lowercase();
+    let file = || {
+        let assets = release.get("assets")?.as_array()?;
+        let asset = assets
+            .iter()
+            .find(|a| text(a, "name").as_deref() == Some(wanted.as_str()))?;
+        let sha256 = text(asset, "digest")?
+            .strip_prefix("sha256:")?
+            .to_ascii_lowercase();
+        let bytes = asset.get("size")?.as_u64()?;
+        Some((text(asset, "browser_download_url")?, bytes, sha256))
+    };
+    let (url, bytes, sha256) = file().unwrap_or_default();
     Some(Offer {
         version,
         notes: text(release, "body").unwrap_or_default(),
         page: text(release, "html_url").unwrap_or_default(),
-        url: text(asset, "browser_download_url")?,
-        bytes: asset.get("size")?.as_u64()?,
+        url,
+        bytes,
         sha256,
     })
 }
@@ -120,7 +134,7 @@ pub async fn check(
     feed: &str,
     current: &str,
 ) -> Result<Option<Offer>, String> {
-    if cfg!(target_os = "macos") || feed.is_empty() {
+    if feed.is_empty() {
         return Ok(None);
     }
     let response = client
@@ -156,7 +170,7 @@ pub fn program_dir() -> Result<PathBuf, String> {
 }
 
 /// Downloads the offer into `staging` (emptied first) and replaces the files in `program_dir`.
-/// Returns the names replaced. The new version runs from the next start.
+/// On a Mac it replaces the app that folder is in. Returns the names replaced. The new version runs from the next start.
 pub async fn install(
     client: &reqwest::Client,
     offer: &Offer,
@@ -165,9 +179,12 @@ pub async fn install(
     cancel: &Cancel,
     progress: &(dyn Fn(Progress) + Send + Sync),
 ) -> Result<Vec<String>, String> {
-    if cfg!(target_os = "macos") {
-        return Err("Automatic updates are disabled on macOS.".into());
+    if !offer.can_install() {
+        return Err("This release has no update file for this computer.".into());
     }
+    let mac_app = cfg!(target_os = "macos")
+        .then(|| app::check_place(program_dir))
+        .transpose()?;
     let io = |e: std::io::Error| format!("the update could not be prepared: {e}");
     if staging.exists() {
         std::fs::remove_dir_all(staging).map_err(io)?;
@@ -196,8 +213,20 @@ pub async fn install(
     let staging = staging.to_path_buf();
     tokio::task::spawn_blocking(move || {
         let main = format!("slimllm{}", std::env::consts::EXE_SUFFIX);
-        let names = unpack(&archive, &unpacked, &main)?;
-        swap(&unpacked, &program_dir, &names)?;
+        let names = if let Some(old) = mac_app {
+            let new = app::unpack(&archive, &unpacked, &main)?;
+            app::swap(&new, &old, app::check_signature)?;
+            vec![
+                old.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+            ]
+        } else {
+            let names = unpack(&archive, &unpacked, &main)?;
+            swap(&unpacked, &program_dir, &names)?;
+            names
+        };
         let _ = std::fs::remove_dir_all(&staging);
         Ok(names)
     })
@@ -205,8 +234,58 @@ pub async fn install(
     .map_err(|e| format!("the update stopped: {e}"))?
 }
 
+/// How to start the program again after an update to it (`program` is where it was started
+/// from). On Linux `start-slimllm.sh` first looks after the NVIDIA files a new version needs;
+/// a Mac app is opened the way Finder does it.
+#[must_use]
+pub fn restart_command(
+    program: &Path,
+    args: impl IntoIterator<Item = std::ffi::OsString>,
+) -> std::process::Command {
+    let folder = program.parent().unwrap_or(Path::new(""));
+    let script = folder.join(START_SCRIPT);
+    let mac_app = app::bundle(folder).filter(|_| cfg!(target_os = "macos"));
+    if let Some(app) = mac_app {
+        let mut open = std::process::Command::new("/usr/bin/open");
+        open.arg("-n").arg(app).arg("--args");
+        // The app adds "gui" itself.
+        open.args(args.into_iter().skip_while(|arg| arg == "gui"));
+        return open;
+    }
+    let start = if cfg!(target_os = "linux") && script.is_file() {
+        &script
+    } else {
+        program
+    };
+    let mut command = std::process::Command::new(start);
+    command.args(args);
+    command
+}
+
+fn damaged(error: &dyn std::fmt::Display) -> String {
+    format!("the update file is damaged: {error}")
+}
+
+/// Files from an archive are not programs until this is done. Windows needs nothing.
+#[cfg_attr(not(unix), allow(clippy::unnecessary_wraps, unused_variables))]
+fn make_runnable(file: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755))?;
+    }
+    Ok(())
+}
+
+/// Program files outside Windows, which have no telling end to their name.
+const UNIX_PROGRAMS: [&str; 3] = ["slimllm", "slimllm-app", START_SCRIPT];
+const START_SCRIPT: &str = "start-slimllm.sh";
+
 /// A plain program file name: no folders, no drive, only what an update is made of.
 fn plain_name(name: &str) -> bool {
+    if cfg!(unix) && UNIX_PROGRAMS.contains(&name) {
+        return true;
+    }
     !name.contains(['/', '\\', ':'])
         && !name.starts_with('.')
         && [".exe", ".dll", ".txt"]
@@ -216,7 +295,7 @@ fn plain_name(name: &str) -> bool {
 
 /// Unpacks the archive into `into`. It must hold the main program and nothing but plain files.
 fn unpack(archive: &Path, into: &Path, main: &str) -> Result<Vec<String>, String> {
-    let bad = |e: &dyn std::fmt::Display| format!("the update file is damaged: {e}");
+    let bad = damaged;
     let file = std::fs::File::open(archive).map_err(|e| bad(&e))?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| bad(&e))?;
     let mut names = Vec::new();
@@ -226,8 +305,12 @@ fn unpack(archive: &Path, into: &Path, main: &str) -> Result<Vec<String>, String
         if !plain_name(&name) {
             return Err(bad(&format!("unexpected file {name}")));
         }
-        let mut out = std::fs::File::create(into.join(&name)).map_err(|e| bad(&e))?;
+        let target = into.join(&name);
+        let mut out = std::fs::File::create(&target).map_err(|e| bad(&e))?;
         std::io::copy(&mut entry.take(MAX_FILE), &mut out).map_err(|e| bad(&e))?;
+        if UNIX_PROGRAMS.contains(&name.as_str()) {
+            make_runnable(&target).map_err(|e| bad(&e))?;
+        }
         names.push(name);
     }
     if !names.iter().any(|name| name == main) {
@@ -276,6 +359,12 @@ fn swap(from: &Path, program_dir: &Path, names: &[String]) -> Result<(), String>
 
 /// Deletes files an earlier update moved aside. One still in use stays for next time.
 pub fn remove_leftovers(program_dir: &Path) {
+    if cfg!(target_os = "macos")
+        && let Some(app) = app::bundle(program_dir)
+    {
+        app::remove_leftovers(&app);
+        return;
+    }
     let Ok(entries) = std::fs::read_dir(program_dir) else {
         return;
     };

@@ -76,7 +76,7 @@ pub fn draw(ui: &mut egui::Ui, state: &mut GuiState) -> Vec<Action> {
                 return;
             }
             if state.tool == crate::state::Tool::Assistant {
-                crate::assistant_view::central(ui, state);
+                crate::assistant_view::central(ui, state, &mut actions);
                 return;
             }
             #[cfg(feature = "audio")]
@@ -94,6 +94,7 @@ pub fn draw(ui: &mut egui::Ui, state: &mut GuiState) -> Vec<Action> {
     crate::view_tools::approval_modal(&ctx, state);
     crate::view_requests::request_modal(&ctx, state);
     crate::view_ribbon::help_window(&ctx, state, &mut actions);
+    crate::release_all::dialog(&ctx, state, &mut actions);
     crate::update_ui::dialog(&ctx, state, &mut actions);
     #[cfg(feature = "audio")]
     crate::audio_view::confirm_modal(&ctx, state, &mut actions);
@@ -127,6 +128,7 @@ fn side_panels(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
             ui,
             "images-side",
             theme::CENTER_MIN,
+            crate::prefs::RIGHT_EDGES,
             &mut width,
             &mut side,
             |ui| {
@@ -159,6 +161,7 @@ fn side_panels(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
             ui,
             "audio-side",
             theme::CENTER_MIN,
+            crate::prefs::RIGHT_EDGES,
             &mut width,
             &mut side,
             |ui| {
@@ -171,9 +174,19 @@ fn side_panels(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
     }
     if state.tool == crate::state::Tool::Assistant {
         crate::assistant_view::chat_panel(ui, state, |ui, state| {
+            crate::assistant_view::foot(ui, state, actions);
+            // The saved chats take the conversation's place while History is on.
+            if state.closet_shows() {
+                crate::avatar_closet_panel::closet(ui, state, actions);
+                return;
+            }
+            if state.avatar.history_open {
+                crate::view_chats::chats_panel(ui, state, actions);
+                return;
+            }
             #[cfg(feature = "audio")]
             crate::audio_view::chat_reload_buttons(ui, state, actions);
-            column(ui, state, actions);
+            feed_column(ui, state, actions);
         });
         let mut side = state.show_side;
         let mut width = state.pane_widths.assistant_side;
@@ -181,6 +194,7 @@ fn side_panels(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
             ui,
             "assistant-side",
             theme::CHARACTER_MIN,
+            0.0,
             &mut width,
             &mut side,
             |ui| {
@@ -189,6 +203,12 @@ fn side_panels(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
         );
         state.pane_widths.assistant_side = width;
         state.show_side = side;
+        if side && state.avatar.personas.open {
+            egui::Panel::right("assistant-personality")
+                .exact_size(theme::RIGHT_MIN)
+                .frame(theme::panel_frame(ui))
+                .show(ui, |ui| crate::avatar_personality::pane(ui, state));
+        }
         return;
     }
     let mut chats = state.show_chats;
@@ -214,9 +234,17 @@ fn side_panels(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action
     state.show_chats = chats;
     let mut side = state.show_side;
     let mut width = state.pane_widths.chat_side;
-    right_pane(ui, "side", theme::CENTER_MIN, &mut width, &mut side, |ui| {
-        crate::view_side::side_panel(ui, state, actions);
-    });
+    right_pane(
+        ui,
+        "side",
+        theme::CENTER_MIN,
+        0.0,
+        &mut width,
+        &mut side,
+        |ui| {
+            crate::view_side::side_panel(ui, state, actions);
+        },
+    );
     state.pane_widths.chat_side = width;
     state.show_side = side;
 }
@@ -290,11 +318,7 @@ fn column(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
     let width = (space.width() - 2.0 * theme::SP4).max(0.0);
     let rect = Rect::from_center_size(space.center(), egui::vec2(width, space.height()));
     ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-        egui::Panel::bottom("input")
-            .frame(Frame::NONE.inner_margin(egui::Margin::symmetric(0, theme::SP3 as i8)))
-            .show_separator_line(false)
-            .resizable(false)
-            .show(ui, |ui| crate::view_input::input_area(ui, state, actions));
+        input_panel(ui, state, actions, 0.0);
         let inset = crate::view_input::side_inset(width);
         // The ribbon tabs start at the left edge of the center area (where the gauge is).
         remember_center_left(ui.ctx(), rect.left());
@@ -302,6 +326,33 @@ fn column(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
             .frame(Frame::NONE.inner_margin(egui::Margin::symmetric(inset as i8, 0)))
             .show(ui, |ui| crate::view_feed::feed(ui, state, actions));
     });
+}
+
+/// The message box, pinned to the bottom of `ui` with `side` points free left and right.
+pub(crate) fn input_panel(
+    ui: &mut egui::Ui,
+    state: &mut GuiState,
+    actions: &mut Vec<Action>,
+    side: f32,
+) {
+    egui::Panel::bottom("input")
+        .frame(Frame::NONE.inner_margin(egui::Margin::symmetric(side as i8, theme::SP3 as i8)))
+        .show_separator_line(false)
+        .resizable(false)
+        .show(ui, |ui| crate::view_input::input_area(ui, state, actions));
+}
+
+/// The conversation alone: in the Assistant tab the message box is under the character.
+fn feed_column(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) {
+    remember_center_left(
+        ui.ctx(),
+        ui.available_rect_before_wrap().left() + theme::SP4,
+    );
+    egui::CentralPanel::default()
+        .frame(
+            Frame::NONE.inner_margin(egui::Margin::symmetric(theme::SP4 as i8, theme::SP3 as i8)),
+        )
+        .show(ui, |ui| crate::view_feed::feed(ui, state, actions));
 }
 
 #[cfg(test)]

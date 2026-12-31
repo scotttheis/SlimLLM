@@ -45,7 +45,14 @@ pub enum Icon {
     Regenerate,
     Export,
     Live,
+    /// A computer mouse, seen from above.
+    Mouse,
+    /// A clothes hanger.
+    Hanger,
 }
+
+/// The small keys outside Audio: reading aloud, and those on the character.
+pub const KEY: Vec2 = vec2(30.0, 24.0);
 
 /// One button: label, light color, icon and size. A zero width means "fill the row".
 #[derive(Clone, Copy)]
@@ -94,6 +101,43 @@ impl<'a> Metal<'a> {
         self.glow = glow;
         self
     }
+}
+
+/// A key with a white picture: dark, outlined in blue under the pointer, blue while `on`.
+/// For keys that lie over a scene, not on a panel.
+pub fn picture_key(ui: &mut egui::Ui, icon: Icon, on: bool) -> Response {
+    sized_picture_key(ui, icon, on, KEY)
+}
+
+/// A [`picture_key`] of another size, to stand level with what is beside it.
+pub fn sized_picture_key(ui: &mut egui::Ui, icon: Icon, on: bool, size: Vec2) -> Response {
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let colors = crate::theme::colors(ui);
+    let mut fill = if on {
+        colors.accent
+    } else if ui.visuals().dark_mode {
+        colors.pressed
+    } else {
+        // White needs something darker than a light page's own buttons.
+        Color32::from_rgb(104, 110, 122)
+    };
+    if response.is_pointer_button_down_on() {
+        fill = fill.lerp_to_gamma(Color32::BLACK, 0.12);
+    }
+    let edge = match (response.hovered(), on) {
+        // Blue on blue would not show.
+        (true, true) => Stroke::new(1.5, colors.accent.lerp_to_gamma(Color32::WHITE, 0.55)),
+        (true, false) => Stroke::new(1.5, colors.accent),
+        (false, _) => Stroke::new(1.0, fill.lerp_to_gamma(Color32::WHITE, 0.15)),
+    };
+    let painter = ui.painter();
+    painter.rect(rect, 8.0, fill, edge, StrokeKind::Inside);
+    let pen = Pen {
+        color: Color32::WHITE,
+        grow: 0.0,
+    };
+    paint_icon(painter, icon, rect, pen);
+    response
 }
 
 /// Draws the button; the response clicks only when `enabled`.
@@ -198,7 +242,14 @@ pub fn metal_button(ui: &mut egui::Ui, spec: Metal<'_>, enabled: bool) -> Respon
     painter.rect_stroke(
         rect,
         radius,
-        Stroke::new(1.0, f.outline),
+        // Under the pointer the edge turns blue, as on the app's other buttons.
+        Stroke::new(
+            1.0,
+            f.outline.lerp_to_gamma(
+                palette.border_strong.lerp_to_gamma(palette.accent, 0.55),
+                hover,
+            ),
+        ),
         StrokeKind::Inside,
     );
     let next = ui.ctx().animate_bool_with_time(

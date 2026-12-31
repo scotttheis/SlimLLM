@@ -11,6 +11,16 @@ use slimllm_mcp::computer::assistant_instructions;
 
 use crate::state::{Action, GuiState, Role, Tool};
 
+/// What the model in the Assistant tab is told while the Access button is off. Without it, it
+/// tries other tools for files, or says that a tool is missing. It must also say when to keep
+/// quiet: a model once mentioned the button while the character changed into pajamas.
+const NO_ACCESS: &str = "The user's Access button is off, so you cannot use this computer's \
+    files, folders, programs or commands now, even if you did earlier in this chat. Never \
+    bring this up yourself: small talk, playing along, and your own clothes, movements and \
+    feelings have nothing to do with it. Only if the user's latest message asks for something \
+    on this computer, do not try other tools and do not talk about missing tools; say in one \
+    sentence that they can click Access in the right pane and ask again.";
+
 #[derive(Debug, Default)]
 pub struct ChatSwitches {
     /// `.MD` is lit.
@@ -24,7 +34,7 @@ pub struct ChatSwitches {
     pub data_dir: Option<PathBuf>,
     /// The folder Assistant starts in (`[client] work_dir`).
     pub work_dir: PathBuf,
-    /// The name being typed after Rename.
+    /// The Assistant's name while it is being typed.
     pub renaming: Option<String>,
     /// The agents file as read for the request about to be built.
     text: Option<String>,
@@ -56,7 +66,17 @@ impl GuiState {
     /// Whether a message sent now may use this computer: the button is lit and the message
     /// comes from the Assistant tab. An answer already running keeps what it was sent with.
     pub fn full_access(&self) -> bool {
-        self.switches.assistant && self.tool == Tool::Assistant
+        self.switches.assistant && self.tool == Tool::Assistant && !self.anonymous
+    }
+
+    /// The app's data folder, when the model that answers may move the character: a message
+    /// from the Assistant tab with an avatar that is not paused.
+    pub(crate) fn avatar_moves(&self) -> Option<PathBuf> {
+        let may = self.tool == Tool::Assistant
+            && self.avatar.source().is_some()
+            && !self.avatar_view.hands_off
+            && !self.avatar_view.paused;
+        self.switches.data_dir.clone().filter(|_| may)
     }
 
     pub fn load_chat_tools(&mut self, data_dir: PathBuf, work_dir: PathBuf) {
@@ -70,7 +90,7 @@ impl GuiState {
     /// What the agents-file button is called in the tab that is showing.
     pub(crate) fn md_label(&self) -> &'static str {
         if self.tool == Tool::Assistant {
-            "Background"
+            "Agents.md"
         } else {
             ".MD"
         }
@@ -209,10 +229,27 @@ impl GuiState {
     /// What goes in front of the conversation for the lit buttons.
     pub(crate) fn switch_instructions(&mut self) -> Option<String> {
         let agents = self.switches.text.take();
-        let assistant = self
-            .full_access()
-            .then(|| assistant_instructions(&self.switches.work_dir));
-        let parts: Vec<String> = assistant.into_iter().chain(agents).collect();
+        let assistant = if self.full_access() {
+            Some(assistant_instructions(&self.switches.work_dir))
+        } else {
+            let click = "they can click Access in the right pane and ask again";
+            let words = if self.anonymous {
+                NO_ACCESS.replace(click, "Access does not work in an anonymous chat")
+            } else {
+                NO_ACCESS.to_owned()
+            };
+            (self.tool == Tool::Assistant).then_some(words)
+        };
+        let avatar = self.avatar_moves();
+        let avatar = avatar.map(|_| {
+            let tools = slimllm_mcp::server_avatar_tools::INSTRUCTIONS;
+            format!("{tools} {}", slimllm_core::feelings::instructions())
+        });
+        // Only with the tools, and never what is worn now.
+        let closet = avatar.as_ref().and(self.avatar_view.closet_words());
+        let parts = assistant.into_iter().chain(avatar).chain(closet);
+        let parts = parts.chain(agents);
+        let parts: Vec<String> = parts.collect();
         (!parts.is_empty()).then(|| parts.join("\n\n"))
     }
 }

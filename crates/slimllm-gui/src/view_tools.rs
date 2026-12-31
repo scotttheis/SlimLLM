@@ -72,6 +72,12 @@ pub(crate) fn internet_button_id() -> egui::Id {
 }
 
 pub fn internet_button(ui: &mut egui::Ui, state: &mut GuiState) {
+    if state.anonymous {
+        let off = ui.add_enabled(false, egui::Button::new("Internet"));
+        let off = off.on_disabled_hover_text(crate::anonymous::NO_INTERNET);
+        ui.interact(off.rect, internet_button_id(), egui::Sense::hover());
+        return;
+    }
     let colors = theme::colors(ui);
     let button = if state.internet {
         egui::Button::new(RichText::new("Internet").color(colors.accent_text)).fill(colors.accent)

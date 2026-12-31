@@ -47,6 +47,11 @@ Linux computer, follow these steps** and explain things to the owner in plain wo
 6. Ask the owner before pushing, then run `git push -u origin linux-changes`.
    **Never push to `main`**, and do not create tags or releases.
 
+## The Assistant tab
+
+It has not been drawn on a real Linux computer. Try what [MAC_BETA.md](MAC_BETA.md) lists
+under "The Assistant tab", and say which desktop (X11 or Wayland) and graphics driver it was.
+
 ## Known Linux findings
 
 - The program is linked to `libcudart.so.12`, `libcublas.so.12` and `libcurand.so.10`, which the

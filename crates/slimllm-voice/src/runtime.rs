@@ -12,6 +12,7 @@ use std::time::Duration;
 use slimllm_core::voice_config::VoiceConfig;
 
 use crate::error::Result;
+use crate::lips::Cue;
 use crate::listen::ListenWorker;
 use crate::settings::VoiceSettings;
 use crate::speaker::{Speaker, SpeechKind};
@@ -137,6 +138,13 @@ impl VoiceRuntime {
         if let Some(speaker) = self.current_speaker() {
             speaker.set_paused(paused);
         }
+    }
+
+    /// The sounds of the speech heard around now, timed from now; empty when it is silent.
+    #[must_use]
+    pub fn lips(&self) -> Vec<Cue> {
+        self.current_speaker()
+            .map_or_else(Vec::new, |speaker| speaker.lips())
     }
 
     /// Esc/Stop: silence now and drop the rest of the answer.

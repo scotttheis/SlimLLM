@@ -9,6 +9,7 @@ pub(crate) enum AnswerAction {
     Edit,
     Redo,
     Remove,
+    Draw,
     Resume,
 }
 
@@ -18,7 +19,8 @@ impl AnswerAction {
             Self::Edit => "Edit",
             Self::Redo => "Redo",
             Self::Remove => "Remove",
-            Self::Resume => "Resume",
+            Self::Draw => "Draw this",
+            Self::Resume => "Continue",
         }
     }
 
@@ -60,8 +62,16 @@ impl AnswerAction {
                 path(&[(-4., -4.), (-3., 6.), (3., 6.), (4., -4.)]);
                 path(&[(0., -1.), (0., 3.)]);
             }
+            // A framed landscape: a hill and the sun.
+            Self::Draw => {
+                path(&[(-7., -6.), (7., -6.), (7., 6.), (-7., 6.), (-7., -6.)]);
+                path(&[(-7., 4.), (-2., -1.), (1., 2.), (3., 0.), (7., 4.)]);
+                ui.painter()
+                    .circle_filled(point(3.5, -3.), 1.3, stroke.color);
+            }
             Self::Resume => {
-                let points = [(-4., -6.), (5., 0.), (-4., 6.)].map(|(x, y)| point(x, y));
+                let start = response.rect.left_center() + vec2(12.0, 0.0);
+                let points = [(-3., -5.), (4., 0.), (-3., 5.)].map(|(x, y)| start + vec2(x, y));
                 ui.painter().add(Shape::convex_polygon(
                     points.to_vec(),
                     stroke.color,
@@ -78,9 +88,15 @@ pub(crate) fn icon_button(
     blocked: Option<&str>,
 ) -> egui::Response {
     let title = action.title();
+    // Continue says its name: its arrow alone looks like Voice's Play key.
+    let label = if matches!(action, AnswerAction::Resume) {
+        "\u{2003}Continue"
+    } else {
+        ""
+    };
     let response = ui.add_enabled(
         blocked.is_none(),
-        egui::Button::new("").min_size(vec2(26.0, 24.0)),
+        egui::Button::new(label).min_size(vec2(26.0, 24.0)),
     );
     response
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, response.enabled(), title));

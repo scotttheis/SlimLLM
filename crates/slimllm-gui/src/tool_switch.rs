@@ -8,10 +8,9 @@ pub(crate) fn tool_id(tool: Tool) -> egui::Id {
     egui::Id::unique(("tool-switch", tool.preference_name()))
 }
 
-/// Lists only the tabs this window has. The first one carries the assistant's own name.
+/// Lists only the tabs this window has.
 pub(crate) fn tool_selector(ui: &mut egui::Ui, state: &mut GuiState) {
-    let name = state.switches.tools.assistant_label().to_owned();
-    let mut tools = vec![(Tool::Assistant, name.as_str()), (Tool::Chat, "Chat")];
+    let mut tools = vec![(Tool::Assistant, "Assistant"), (Tool::Chat, "Chat")];
     #[cfg(feature = "audio")]
     if state.audio.enabled {
         tools.push((Tool::Audio, "Audio"));

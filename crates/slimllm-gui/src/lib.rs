@@ -36,7 +36,9 @@ mod audio_lease;
 mod audio_left;
 #[cfg(feature = "audio")]
 mod audio_left_export;
-#[cfg(any(feature = "audio", feature = "voice"))]
+// Shared by Audio, Voice and Assistant: a build without one of them leaves some items unused.
+mod anonymous;
+#[cfg_attr(not(all(feature = "audio", feature = "voice")), allow(dead_code))]
 mod audio_metal;
 #[cfg(feature = "audio")]
 mod audio_narr;
@@ -68,10 +70,31 @@ mod audio_view;
 mod audio_words;
 #[cfg(feature = "audio")]
 mod audio_words_view;
+mod avatar_alive;
+mod avatar_camera;
+mod avatar_closet_panel;
+mod avatar_feel;
+mod avatar_gesture_panel;
+mod avatar_gestures;
+mod avatar_gl;
+mod avatar_gl_back;
+mod avatar_gl_material;
+mod avatar_gl_model;
+mod avatar_gl_program;
+mod avatar_gl_shadow;
+mod avatar_lighting;
+mod avatar_menus;
+mod avatar_mood;
+mod avatar_personality;
 mod avatar_pick;
+mod avatar_shader;
+mod avatar_shader_light;
+mod avatar_state;
 mod backend;
 mod backend_mcp;
 mod backend_setup;
+mod background_show;
+mod background_ui;
 mod chat_switches;
 mod chats;
 mod context;
@@ -81,6 +104,10 @@ mod engine_state;
 mod export;
 mod folder_dialog;
 mod gpu_handback;
+mod image_pick;
+mod image_queue;
+mod release_all;
+pub use release_all::Released;
 #[allow(dead_code)]
 mod hub_state;
 mod idle_unload;
@@ -114,6 +141,8 @@ mod ribbon;
 mod server_requests;
 mod setup_ui;
 mod shot;
+mod shot_avatar;
+mod shot_bmp;
 mod shot_images;
 mod shot_png;
 mod spell_ui;
@@ -192,9 +221,8 @@ pub struct GuiOptions {
     /// Saves a new models folder and restarts the engine so it uses it; returns a short
     /// message. `None` hides the "Models folder..." button (the engine is not ours).
     pub change_models_folder: Option<ModelsFolderHook>,
-    /// Saves the Length / Smart choice, restarts the engine with it; returns a short
-    /// message. `None` hides the two buttons.
-    pub apply_load_mode: Option<LoadModeHook>,
+    /// The engine on this PC is the app's own: it may unload its models.
+    pub own_engine: bool,
     /// Starts the engine in the background (same as `slimllm start`, no model loaded). The
     /// app runs it when it opens and when the engine stops, if the server address is on
     /// this PC. `None`: the app never starts it.
@@ -205,6 +233,8 @@ pub struct GuiOptions {
     /// Opens the full-access terminal chat with the chosen model. `None` hides the "CLI"
     /// button.
     pub open_cli: Option<OpenCliHook>,
+    /// Tools > Release all models. `None`: it only reports that it cannot.
+    pub release_all: Option<ReleaseAllHook>,
     /// The folder the Assistant button starts in (`[client] work_dir`).
     pub work_dir: PathBuf,
     /// The models folder now in use, where the folder dialog starts.
@@ -235,9 +265,6 @@ pub struct GuiOptions {
 pub type ModelsFolderHook =
     Arc<dyn Fn(PathBuf) -> std::result::Result<String, String> + Send + Sync>;
 
-/// See [`GuiOptions::apply_load_mode`]. Blocking: it runs on a worker thread.
-pub type LoadModeHook = Arc<dyn Fn(LoadMode) -> std::result::Result<String, String> + Send + Sync>;
-
 /// See [`GuiOptions::start_engine`]. Blocking: it runs on a worker thread.
 pub type StartEngineHook = Arc<dyn Fn() -> std::result::Result<(), String> + Send + Sync>;
 
@@ -246,6 +273,10 @@ pub type StartEngineHook = Arc<dyn Fn() -> std::result::Result<(), String> + Sen
 pub type OpenCliHook = Arc<
     dyn Fn(Option<String>, Option<PathBuf>) -> std::result::Result<String, String> + Send + Sync,
 >;
+
+/// Releases every model (Tools > Release all models); `true` breaks another program's hold.
+/// Blocking: it runs on a worker thread.
+pub type ReleaseAllHook = Arc<dyn Fn(bool) -> Released + Send + Sync>;
 
 /// Services the GUI needs to load Audio models and coordinate GPU ownership.
 #[cfg(feature = "audio")]
@@ -259,7 +290,6 @@ pub struct AudioOptions {
 }
 
 pub use backend_setup::SetupLoader;
-pub use slimllm_core::config::LoadMode;
 
 mod gui_app;
 pub use gui_app::run;

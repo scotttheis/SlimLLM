@@ -18,7 +18,8 @@ use slimllm_core::window::{self, PopupReply, Request, Speech, StopWhat, VoiceCha
 use crate::http::over_http;
 use crate::server::SlimServer;
 
-const NO_WINDOW: &str = "No SlimLLM window is open on this computer. Open the app first.";
+pub(crate) const NO_WINDOW: &str =
+    "No SlimLLM window is open on this computer. Open the app first.";
 /// How long to wait for the window to act before answering anyway.
 const WINDOW_WAIT: Duration = Duration::from_secs(5);
 
@@ -128,23 +129,29 @@ pub struct StopWindowParams {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+pub struct QueuePictureParams {
+    /// What to draw.
+    pub prompt: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct InstallFolderParams {
     /// Full path of the folder for the downloaded engines and models.
     pub folder: String,
 }
 
-fn said(text: impl Into<String>, data: serde_json::Value) -> CallToolResult {
+pub(crate) fn said(text: impl Into<String>, data: serde_json::Value) -> CallToolResult {
     let mut result = CallToolResult::success(vec![ContentBlock::text(text.into())]);
     result.structured_content = Some(data);
     result
 }
 
-fn failed(text: impl Into<String>) -> CallToolResult {
+pub(crate) fn failed(text: impl Into<String>) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(text.into())])
 }
 
 /// Waits until the window shows what `done` asks for; returns the last state seen.
-async fn wait_for_window(
+pub(crate) async fn wait_for_window(
     dir: &std::path::Path,
     done: impl Fn(&WindowState) -> bool,
 ) -> Option<WindowState> {
@@ -501,6 +508,37 @@ impl SlimServer {
                 json!({ "install_folder": params.folder }),
             ),
             Err(error) => failed(format!("Could not save the folder: {error}")),
+        }
+    }
+
+    #[tool(
+        description = "Queue a new picture in the open desktop window's Images tab: it is made, as a history of its own, when the pictures before it are done. Call it several times for several pictures. The queue is lost when the window closes. To make a picture without the window, use image_create.",
+        annotations(
+            title = "Queue a picture",
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn queue_picture(
+        &self,
+        Parameters(params): Parameters<QueuePictureParams>,
+    ) -> CallToolResult {
+        let prompt = params.prompt.trim().to_owned();
+        if prompt.is_empty() {
+            return failed("Say what to draw in `prompt`.");
+        }
+        let dir = self.ctx.paths.data_dir();
+        let Some(open) = window::read_state(dir) else {
+            return failed(NO_WINDOW);
+        };
+        match window::push_request(dir, &Request::QueuePicture { prompt }) {
+            Ok(()) => said(
+                "Queued in the window's Images tab.",
+                json!({ "queued": true, "waiting_before": open.pictures_waiting }),
+            ),
+            Err(error) => failed(format!("Could not ask the window: {error}")),
         }
     }
 

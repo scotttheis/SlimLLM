@@ -8,6 +8,16 @@
 //! - `SLIMLLM_GUI_SHOT_WINDOW=keys|about|personalities` opens that window or section;
 //! - `SLIMLLM_GUI_SHOT_INPUT=<text>` puts that text in the message box (spelling shots);
 //! - `SLIMLLM_GUI_SHOT_TOOL=audio|chat|images|assistant` selects that tool;
+//! - `SLIMLLM_GUI_SHOT_AVATAR=<file or name>` shows that character in the Assistant tab, and
+//!   `SLIMLLM_GUI_SHOT_FACE=<name>` gives it that face;
+//! - `SLIMLLM_GUI_SHOT_OUTFIT=<name>` dresses it in that outfit from its closet, and
+//!   `SLIMLLM_GUI_SHOT_CLOSET=1` opens the list of its outfits;
+//!   `SLIMLLM_GUI_SHOT_PERSONALITY=1` opens the pane its personality is written in;
+//! - `SLIMLLM_GUI_SHOT_GESTURE=<name>` catches it in the middle of that gesture, and
+//!   `SLIMLLM_GUI_SHOT_STYLE=male|female` says in which way;
+//! - `SLIMLLM_GUI_SHOT_MOTION=<name>@<seconds>` catches it that far into a motion, and
+//!   `SLIMLLM_GUI_SHOT_MOOD=<name>` in that mood;
+//! - `SLIMLLM_GUI_SHOT_LOOK=<x,y>` is where it looks: 0,0 the viewer, 1,1 the top right corner;
 //! - `SLIMLLM_GUI_SHOT_IMAGES_DEMO=true` fills Images with demo turns and pictures (temp folder);
 //! - `SLIMLLM_GUI_SHOT_IMAGES_MENU=true` opens Images' Tools menu;
 //! - `SLIMLLM_GUI_SHOT_IMAGES_LIST=menu|rename|delete|clear` shows that part of the list;
@@ -22,7 +32,6 @@
 //! After saving, the window closes the normal way (so `on_exit` still runs). PNG and BMP
 //! are written with std only (no image crate).
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -33,6 +42,8 @@ use eframe::egui;
 use crate::audio_state::{AudioRibbonTab, ConfirmUnload};
 use crate::chats::ChatsAction;
 use crate::ribbon::RibbonTab;
+use crate::shot_avatar::AvatarShot;
+use crate::shot_bmp::write_bmp;
 use crate::state::{Action, GuiState};
 use crate::tool::Tool;
 
@@ -47,6 +58,8 @@ pub struct ShotPlan {
     /// `SLIMLLM_GUI_SHOT_INPUT=<text>` puts that text in the message box.
     pub input: Option<String>,
     pub tool: Option<Tool>,
+    /// `SLIMLLM_GUI_SHOT_AVATAR` and what goes with it.
+    pub avatar: AvatarShot,
     /// `SLIMLLM_GUI_SHOT_IMAGES_DEMO=true`: Images with a finished and a running turn.
     pub images_demo: bool,
     /// `SLIMLLM_GUI_SHOT_IMAGES_LOAD=true`: press Images' Load first.
@@ -115,6 +128,7 @@ impl ShotPlan {
                     _ => None,
                 }
             }),
+            avatar: AvatarShot::from_vars(&var),
             images_load: var("SLIMLLM_GUI_SHOT_IMAGES_LOAD")
                 .is_some_and(|value| value.trim().eq_ignore_ascii_case("true")),
             images_menu: var("SLIMLLM_GUI_SHOT_IMAGES_MENU")
@@ -216,6 +230,7 @@ impl Shot {
             if let Some(tool) = self.plan.tool {
                 state.select_tool(tool);
             }
+            self.plan.avatar.begin(state);
             state.image.open_tools = self.plan.images_menu;
             if self.plan.update_demo {
                 state
@@ -294,7 +309,7 @@ impl Shot {
                 .map(|id| Action::Chats(ChatsAction::Open(id)))
                 // Audio and Images show whether Chat has a model in memory.
                 .or_else(|| {
-                    matches!(state.tool, Tool::Audio | Tool::Images)
+                    (!matches!(state.tool, Tool::Chat | Tool::Assistant))
                         .then_some(Action::RefreshModels)
                 });
         };
@@ -306,6 +321,8 @@ impl Shot {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return None;
         }
+        let left = self.plan.delay.saturating_sub(started.elapsed());
+        self.plan.avatar.before(state, left);
         if !self.requested && started.elapsed() >= self.plan.delay {
             self.requested = true;
             let path = self.plan.path.clone();
@@ -353,48 +370,6 @@ fn write_image(path: &Path, image: &egui::ColorImage) -> std::io::Result<()> {
             "screenshot path must end in .png or .bmp",
         )),
     }
-}
-
-/// Writes `image` as a 24-bit bottom-up BMP.
-pub fn write_bmp(path: &Path, image: &egui::ColorImage) -> std::io::Result<()> {
-    let bytes = bmp_bytes(image);
-    let mut file = std::fs::File::create(path)?;
-    file.write_all(&bytes)?;
-    file.flush()
-}
-
-fn bmp_bytes(image: &egui::ColorImage) -> Vec<u8> {
-    let [width, height] = image.size;
-    let row = (width * 3).div_ceil(4) * 4;
-    let data_len = row * height;
-    let header_len = 14 + 40;
-    let mut out = Vec::with_capacity(header_len + data_len);
-    let u32le = |out: &mut Vec<u8>, v: usize| {
-        out.extend_from_slice(&u32::try_from(v).unwrap_or(u32::MAX).to_le_bytes());
-    };
-    out.extend_from_slice(b"BM");
-    u32le(&mut out, header_len + data_len);
-    u32le(&mut out, 0);
-    u32le(&mut out, header_len);
-    u32le(&mut out, 40);
-    u32le(&mut out, width);
-    u32le(&mut out, height);
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&24u16.to_le_bytes());
-    u32le(&mut out, 0); // no compression
-    u32le(&mut out, data_len);
-    u32le(&mut out, 2835); // 72 dpi
-    u32le(&mut out, 2835);
-    u32le(&mut out, 0);
-    u32le(&mut out, 0);
-    for y in (0..height).rev() {
-        let start = out.len();
-        for pixel in &image.pixels[y * width..(y + 1) * width] {
-            out.extend_from_slice(&[pixel.b(), pixel.g(), pixel.r()]);
-        }
-        out.resize(start + row, 0);
-    }
-    out
 }
 
 #[cfg(test)]

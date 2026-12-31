@@ -1,5 +1,5 @@
 //! "Keep loaded N minutes": each tab's model is unloaded once it has gone unused for the
-//! time set under its Load and Unload buttons (`slimllm_core::keep_loaded`; 0, the default,
+//! time set in its Tools menu (`slimllm_core::keep_loaded`; 0, the default,
 //! means never). It unloads through the same actions as the buttons.
 
 use std::path::{Path, PathBuf};
@@ -78,6 +78,13 @@ impl IdleUnload {
         }
     }
 
+    /// Takes a number still being typed when the Tools menu closed around it.
+    pub(crate) fn finish_typing(&mut self) {
+        if let Some((tab, text)) = self.typing.take() {
+            self.set(tab, text.parse().unwrap_or(0));
+        }
+    }
+
     /// Picks up a value set over MCP.
     fn reread(&mut self, now: Instant) {
         let Some(dir) = &self.data_dir else { return };
@@ -123,7 +130,7 @@ impl GuiState {
     /// An engine on this PC that the app may unload from; a server over the network is
     /// someone else's.
     fn chat_engine_is_ours(&self) -> bool {
-        self.can_set_load_mode && crate::backend::exit::is_local(&self.settings.base_url)
+        self.own_engine && crate::backend::exit::is_local(&self.settings.base_url)
     }
 
     fn model_loaded(&self, tab: Tab) -> bool {
@@ -210,7 +217,22 @@ pub(crate) fn box_id(tab: Tab) -> egui::Id {
     egui::Id::unique(("keep-loaded", tab as usize))
 }
 
-/// The row under Load and Unload. The value is taken when the box is left or Enter is
+/// Shows a Tools menu that stays open while the box in it is used, and takes the number in
+/// it when the menu is closed.
+pub(crate) fn tools_popup(
+    menu: egui::Popup<'_>,
+    state: &mut GuiState,
+    contents: impl FnOnce(&mut egui::Ui, &mut GuiState),
+) {
+    let shown = menu
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| contents(ui, state));
+    if shown.is_none() {
+        state.idle.finish_typing();
+    }
+}
+
+/// The row in the Tools menu. The value is taken when the box is left or Enter is
 /// pressed, so typing "15" never counts as 1 on the way.
 pub(crate) fn keep_loaded_row(ui: &mut egui::Ui, state: &mut GuiState, tab: Tab) {
     let hover = "Minutes without use before the model is unloaded by itself. 0 keeps it \
@@ -226,6 +248,8 @@ pub(crate) fn keep_loaded_row(ui: &mut egui::Ui, state: &mut GuiState, tab: Tab)
                 egui::TextEdit::singleline(&mut text)
                     .id(box_id(tab))
                     .char_limit(5)
+                    .align(egui::Align2::CENTER_CENTER)
+                    .min_size(egui::vec2(0.0, ui.spacing().interact_size.y))
                     .desired_width(48.0),
             )
             .on_hover_text(hover);

@@ -898,6 +898,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "color_quant"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
+
+[[package]]
 name = "colorchoice"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2544,6 +2550,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gif"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159"
+dependencies = [
+ "color_quant",
+ "weezl",
+]
+
+[[package]]
 name = "gl_generator"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2553,6 +2569,12 @@ dependencies = [
  "log",
  "xml-rs",
 ]
+
+[[package]]
+name = "glam"
+version = "0.34.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b93da4f759d49f7398a60c73c09a2a417115ca8056950037a3a7a8fa236ae73c"
 
 [[package]]
 name = "glifo"
@@ -2989,6 +3011,8 @@ checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
+ "color_quant",
+ "gif",
  "image-webp",
  "moxcms",
  "num-traits",
@@ -3677,7 +3701,7 @@ dependencies = [
 
 [[package]]
 name = "mock-engine"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
  "axum",
  "clap",
@@ -6266,7 +6290,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "slimllm-audio"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
  "any-tts",
  "axum",
@@ -6299,8 +6323,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "slimllm-avatar"
+version = "1.1.0"
+dependencies = [
+ "glam",
+ "image",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "slimllm-cli"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -6321,7 +6356,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-core"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
  "directories",
  "flate2",
@@ -6344,7 +6379,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-gui"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
  "directories",
  "eframe",
@@ -6355,6 +6390,7 @@ dependencies = [
  "serde",
  "serde_json",
  "slimllm-audio",
+ "slimllm-avatar",
  "slimllm-core",
  "slimllm-image",
  "slimllm-mcp",
@@ -6368,7 +6404,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-image"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "candle-core",
@@ -6394,7 +6430,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-mcp"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -6417,7 +6453,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-sound"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
  "cpal",
  "hound",
@@ -6429,7 +6465,7 @@ dependencies = [
 
 [[package]]
 name = "slimllm-tui"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
  "arboard",
  "crossterm",
@@ -6445,11 +6481,13 @@ dependencies = [
 
 [[package]]
 name = "slimllm-voice"
-version = "1.0.8"
+version = "1.1.0"
 dependencies = [
+ "flate2",
  "hex",
  "hound",
  "ptts",
+ "rustfft",
  "serde",
  "serde_json",
  "sha2 0.10.9",

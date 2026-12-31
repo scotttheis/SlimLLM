@@ -114,7 +114,7 @@ fn bmp_is_bottom_up_bgr_with_padded_rows() {
     let red = egui::Color32::from_rgb(255, 0, 0);
     let blue = egui::Color32::from_rgb(0, 0, 255);
     let image = egui::ColorImage::new([1, 2], vec![red, blue]);
-    let bytes = bmp_bytes(&image);
+    let bytes = crate::shot_bmp::bmp_bytes(&image);
     assert_eq!(&bytes[..2], b"BM");
     assert_eq!(bytes.len(), 54 + 8);
     assert_eq!(u32::from_le_bytes(bytes[2..6].try_into().unwrap()), 62);
@@ -146,4 +146,21 @@ fn images_demo_is_read_and_fills_the_screen_state() {
     assert_eq!(turns.len(), 2);
     assert!(state.image.attached.iter().all(|path| path.exists()));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn view_and_look_need_the_right_number_of_numbers() {
+    let with = |view, look| {
+        plan(&[
+            ("SLIMLLM_GUI_SHOT", "a.png"),
+            ("SLIMLLM_GUI_SHOT_VIEW", view),
+            ("SLIMLLM_GUI_SHOT_LOOK", look),
+        ])
+        .unwrap()
+    };
+    let good = with("30, 0, 4", "-1,0.5");
+    assert_eq!(good.avatar.view, Some([30.0, 0.0, 4.0]));
+    assert_eq!(good.avatar.look, Some([-1.0, 0.5]));
+    let bad = with("30,0", "left");
+    assert_eq!((bad.avatar.view, bad.avatar.look), (None, None));
 }

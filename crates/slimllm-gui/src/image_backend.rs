@@ -72,6 +72,8 @@ pub enum ImageReply {
     Pasted(Result<PathBuf, String>),
     /// The graphics card is big enough for Improve.
     ImproveOk,
+    /// The next picture of the queue started, or could not (it is given back).
+    QueueStarted(Option<Box<(slimllm_image::ops_types::SendRequest, ImageError)>>),
     /// Improve waits for its model to be downloaded.
     NeedsImproveModel(crate::image_improve::Pending),
     /// Whether another SlimLLM program has the model loaded.
@@ -198,6 +200,13 @@ impl ImageBackend {
                     self.improve(state, id, turn, true);
                 }
             }
+            ImageAction::Enqueue => state.image.enqueue(),
+            ImageAction::Queue { prompt } => {
+                let request = crate::image_queue::new_picture(&prompt);
+                state.image.queue.push(request);
+            }
+            ImageAction::Unqueue(index) => state.image.unqueue(index),
+            ImageAction::QueueGo => self.start_queued(state),
             ImageAction::Stop => self.images.stop(),
             ImageAction::Fork { turn } => self.fork(state, &turn),
             ImageAction::Load => {
@@ -206,6 +215,7 @@ impl ImageBackend {
                 self.hold(async move { images.load().await });
             }
             ImageAction::Unload => {
+                state.image.queue.pause();
                 let images = Arc::clone(&self.images);
                 self.hold(async move { images.release().await });
             }
@@ -372,6 +382,11 @@ impl ImageBackend {
     }
 }
 
+/// The saved list and the conversation on screen, as they are now.
+pub(crate) fn shown(images: &Images, open: &Mutex<Option<String>>) -> ImageReply {
+    ops::reload(images, open, None)
+}
+
 /// A new turn is being made: its conversation is the one on screen.
 pub(crate) fn show_started(
     images: &Images,
@@ -386,4 +401,4 @@ pub(crate) fn show_started(
 
 #[cfg(test)]
 #[path = "image_backend_tests.rs"]
-mod tests;
+pub(crate) mod tests;

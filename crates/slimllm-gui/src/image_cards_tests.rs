@@ -63,7 +63,7 @@ fn a_finished_picture_is_copied_by_its_button_and_by_right_click() {
 }
 
 #[test]
-fn a_clicked_picture_is_shown_large_until_clicked_away() {
+fn a_picture_is_shown_large_until_a_click_and_a_drag_keeps_it() {
     let dir = tempfile::tempdir().unwrap();
     let mut state = state();
     crate::shot_images::install(&mut state, dir.path()).unwrap();
@@ -86,8 +86,39 @@ fn a_clicked_picture_is_shown_large_until_clicked_away() {
     assert_eq!(shown.size(), egui::vec2(512.0, 150.0));
     assert!((shown.center() - egui::pos2(600.0, 400.0)).length() < 2.0);
 
-    // A click on it keeps it; a click beside it puts it away.
+    // Longer than a double-click takes.
+    let wait = |state: &mut GuiState| {
+        for _ in 0..40 {
+            frame(&ctx, state, sized(1200.0, 800.0));
+        }
+    };
+    // A drag keeps it.
+    for (x, pressed) in [
+        (600.0, None),
+        (600.0, Some(true)),
+        (660.0, None),
+        (700.0, Some(false)),
+    ] {
+        copied(&ctx, &mut state, pointer(egui::pos2(x, 400.0), pressed));
+    }
+    wait(&mut state);
+    assert_eq!(big().expect("a drag keeps it").size(), shown.size());
+
+    // A double-click zooms in, a click then only puts it back to fitted.
+    for pressed in [Some(true), Some(false), Some(true), Some(false)] {
+        copied(&ctx, &mut state, pointer(egui::pos2(600.0, 400.0), pressed));
+    }
+    wait(&mut state);
+    assert!(big().expect("still there").width() > shown.width());
     click(&ctx, &mut state, preview_id(), PointerButton::Primary);
+    wait(&mut state);
+    assert_eq!(big().expect("still there").size(), shown.size());
+
+    // A click on the fitted picture puts it away, and so does one beside it.
+    click(&ctx, &mut state, preview_id(), PointerButton::Primary);
+    wait(&mut state);
+    assert!(big().is_none());
+    click(&ctx, &mut state, picture, PointerButton::Primary);
     frames(&mut state);
     assert!(big().is_some());
     for pressed in [None, Some(true), Some(false), None] {

@@ -1,4 +1,4 @@
-//! "Keep loaded" over MCP (Rule 17): the minutes box under Load and Unload on each tab of the
+//! "Keep loaded" over MCP (Rule 17): the minutes box in the Tools menu of each tab of the
 //! desktop app (`slimllm_core::keep_loaded`).
 
 use std::collections::HashSet;

@@ -195,3 +195,71 @@ pub fn result_text(result: &CallToolResult) -> String {
         parts.join("\n")
     }
 }
+
+/// Shorter results are sent again as they are.
+const REPEAT_MIN: usize = 600;
+
+const REPEATED: &str = "Unchanged: this is exactly what the same call gave you earlier in this \
+    conversation. Use that result above; there is no need to call it again.";
+
+/// Models sometimes read the same document again and again, which fills the context with
+/// copies. A long result that an earlier, identical call already put there is replaced by a
+/// short note. The call itself still runs, so a changed file is sent in full.
+pub(super) fn unless_repeated(messages: &[WireMessage], call: &ToolCall, text: String) -> String {
+    if text.len() < REPEAT_MIN {
+        return text;
+    }
+    let same = |earlier: &ToolCall| {
+        earlier.function.name == call.function.name
+            && parse_arguments(&earlier.function.arguments).ok()
+                == parse_arguments(&call.function.arguments).ok()
+    };
+    let seen = messages.iter().enumerate().any(|(at, turn)| {
+        turn.tool_calls.iter().filter(|c| same(c)).any(|earlier| {
+            messages[at + 1..]
+                .iter()
+                .take_while(|m| m.role == "tool")
+                .any(|m| m.tool_call_id.as_ref() == Some(&earlier.id) && m.content == text)
+        })
+    });
+    if seen { REPEATED.to_owned() } else { text }
+}
+
+#[cfg(test)]
+mod repeat_tests {
+    use super::*;
+
+    fn call(id: &str, arguments: &str) -> ToolCall {
+        ToolCall {
+            id: id.into(),
+            kind: "function".into(),
+            function: ToolFunction {
+                name: "computer__read_file".into(),
+                arguments: arguments.into(),
+            },
+        }
+    }
+
+    #[test]
+    fn only_the_same_call_with_the_same_long_result_is_shortened() {
+        let document = "line\n".repeat(200);
+        let mut turn = WireMessage::new("assistant", "");
+        turn.tool_calls = vec![call("a", r#"{"path":"doc.md"}"#)];
+        let mut result = WireMessage::new("tool", document.clone());
+        result.tool_call_id = Some("a".into());
+        let messages = [turn, result];
+        let again = call("b", r#"{ "path": "doc.md" }"#);
+        assert_eq!(
+            unless_repeated(&messages, &again, document.clone()),
+            REPEATED
+        );
+        let changed = format!("{document}more");
+        assert_eq!(unless_repeated(&messages, &again, changed.clone()), changed);
+        let other = call("b", r#"{"path":"other.md"}"#);
+        assert_eq!(
+            unless_repeated(&messages, &other, document.clone()),
+            document
+        );
+        assert_eq!(unless_repeated(&[], &again, document.clone()), document);
+    }
+}

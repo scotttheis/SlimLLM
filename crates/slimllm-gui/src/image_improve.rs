@@ -52,7 +52,8 @@ impl ImageState {
             return None;
         }
         self.input.clear();
-        Some(ImageAction::Improve { turn: None })
+        let turn = self.take_picked();
+        Some(ImageAction::Improve { turn })
     }
 }
 

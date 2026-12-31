@@ -4,7 +4,8 @@ use slimllm_core::chat_tools::Switch;
 use crate::state::{Action, GuiState, Outgoing, Role, Tool};
 use crate::tool_switch::tool_id;
 use crate::view::tests::{frame, pointer, sized, state};
-use crate::view_switches::{assistant_button_id, rename_id};
+use crate::view_switches::{assistant_button_id, md_button_id, name_id};
+use crate::view_tools::internet_button_id;
 
 fn click(ctx: &egui::Context, state: &mut GuiState, id: egui::Id) {
     for _ in 0..8 {
@@ -78,8 +79,27 @@ fn the_tab_shows_chats_conversation_and_has_the_button() {
     assert!(state.switches.assistant);
     click(&ctx, &mut state, assistant_button_id());
     assert!(!state.switches.assistant);
-    click(&ctx, &mut state, rename_id());
-    assert_eq!(state.switches.renaming.as_deref(), Some("Assistant"));
+    let rect = |id| ctx.read_response(id).unwrap().rect;
+    let (internet, button, background) = (
+        rect(internet_button_id()),
+        rect(assistant_button_id()),
+        rect(md_button_id()),
+    );
+    assert!(internet.right() < button.left() && button.right() < background.left());
+
+    // Default's name field is in the personality's pane.
+    state.avatar.personas.open = true;
+    // The name is typed in its field and kept when the field is left.
+    click(&ctx, &mut state, name_id());
+    let typed = egui::RawInput {
+        events: vec![egui::Event::Text(" Two".into())],
+        ..sized(1280.0, 800.0)
+    };
+    frame(&ctx, &mut state, typed);
+    assert!(state.switches.renaming.is_some());
+    click(&ctx, &mut state, internet_button_id());
+    assert_eq!(state.switches.renaming, None);
+    assert!(state.switches.tools.assistant_label().contains("Two"));
 }
 
 #[test]
@@ -88,6 +108,7 @@ fn switching_it_on_over_mcp_opens_the_tab_and_off_stays_put() {
     state.apply_switch(Switch {
         md: None,
         assistant: Some(true),
+        anonymous: None,
     });
     assert_eq!(state.tool, Tool::Assistant);
     assert!(state.full_access());
@@ -96,6 +117,7 @@ fn switching_it_on_over_mcp_opens_the_tab_and_off_stays_put() {
     state.apply_switch(Switch {
         md: None,
         assistant: Some(false),
+        anonymous: None,
     });
     assert_eq!(state.tool, Tool::Chat);
     assert!(!state.switches.assistant);
@@ -129,9 +151,85 @@ fn the_tab_comes_first_and_has_no_cli_button() {
 }
 
 #[test]
-fn the_agents_file_button_is_called_background_only_here() {
+fn the_agents_file_button_is_called_agents_md_only_here() {
     let mut state = state();
     assert_eq!(state.md_label(), ".MD");
     state.select_tool(Tool::Assistant);
-    assert_eq!(state.md_label(), "Background");
+    assert_eq!(state.md_label(), "Agents.md");
+}
+
+#[test]
+fn the_message_box_is_under_the_character() {
+    let ctx = egui::Context::default();
+    let mut state = state();
+    state.select_tool(Tool::Assistant);
+    // A small window first: the pane gets its room back afterwards.
+    frame(&ctx, &mut state, sized(500.0, 500.0));
+    for _ in 0..30 {
+        frame(&ctx, &mut state, sized(1200.0, 800.0));
+    }
+    let rect = |id| ctx.read_response(id).unwrap().rect;
+    let (text, frame_rect) = (
+        rect(crate::view_input::input_id()),
+        rect(crate::view_input::input_frame_id()),
+    );
+    assert!(text.width() > 200.0, "text: {text}");
+    let feed = rect(crate::view::feed_id());
+    assert!(feed.right() <= frame_rect.left(), "beside the chat");
+    assert!(frame_rect.right() <= 1200.0 - crate::theme::RIGHT_MIN);
+    assert!(frame_rect.bottom() <= 800.0 && frame_rect.top() > 500.0);
+
+    // A chat once made very wide, in smaller windows: the box never reaches the settings.
+    state.pane_widths.assistant_left = Some(1200.0);
+    for width in [1400.0, 1000.0] {
+        for _ in 0..30 {
+            frame(&ctx, &mut state, sized(width, 700.0));
+        }
+        let frame_rect = ctx
+            .read_response(crate::view_input::input_frame_id())
+            .unwrap()
+            .rect;
+        let settings = width - crate::theme::RIGHT_MIN;
+        assert!(frame_rect.right() <= settings, "{width}: {frame_rect}");
+    }
+}
+
+#[test]
+fn the_face_follows_the_answer() {
+    use crate::state::Reply;
+    use slimllm_avatar::Mood;
+    use slimllm_core::chat::StreamEvent;
+    let mut state = GuiState::new(slimllm_core::client::ClientSettings {
+        base_url: "http://127.0.0.1:8080".into(),
+        api_key: None,
+        model: None,
+    });
+    assert_eq!(state.mood(), Mood::Neutral);
+    state.input = "hello".into();
+    state.submit().expect("a message to send");
+    let id = state.streaming.expect("streaming");
+    assert_eq!(state.mood(), Mood::Thinking);
+    state.on_reply(id, Reply::Event(StreamEvent::Content("Hi".into())));
+    assert_eq!(state.mood(), Mood::Answering);
+    state.on_reply(id, Reply::Failed("broke".into()));
+    assert_eq!(state.mood(), Mood::Error);
+}
+
+#[test]
+fn history_shows_the_saved_chats_in_the_left_pane_and_back() {
+    let ctx = egui::Context::default();
+    let mut state = state();
+    state.select_tool(Tool::Assistant);
+    let button = crate::assistant_view::history_button_id();
+    click(&ctx, &mut state, button);
+    assert!(state.avatar.history_open);
+    frame(&ctx, &mut state, sized(1200.0, 800.0));
+    assert!(ctx.read_response(crate::view_chats::clear_id()).is_some());
+    let place = ctx.read_response(button).unwrap().rect;
+    assert!(place.right() < 600.0, "in the left pane: {place}");
+
+    click(&ctx, &mut state, button);
+    assert!(!state.avatar.history_open);
+    frame(&ctx, &mut state, sized(1200.0, 800.0));
+    assert!(ctx.read_response(crate::view_chats::clear_id()).is_none());
 }

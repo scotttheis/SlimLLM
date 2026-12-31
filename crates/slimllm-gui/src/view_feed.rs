@@ -26,6 +26,11 @@ pub(crate) fn resume_button_id() -> egui::Id {
     egui::Id::unique("slimllm-feed-resume")
 }
 
+/// Id of the Draw this icon under answer `index`, so tests can find it.
+pub(crate) fn draw_answer_id(index: usize) -> egui::Id {
+    egui::Id::unique(("slimllm-draw-answer", index))
+}
+
 fn resume_button(ui: &mut egui::Ui) -> bool {
     let response = icon_button(ui, AnswerAction::Resume, None);
     ui.interact(response.rect, resume_button_id(), Sense::hover());
@@ -49,7 +54,11 @@ pub fn feed(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
     let mut finish_edit = None;
     let mut redo = None;
     let mut remove = None;
+    let mut draw = None;
+    let draw_blocked = state.picture_ready().then(|| state.draw_line_blocked());
     let mut resume = false;
+    #[cfg(feature = "voice")]
+    let (transport, mut voice_key) = (state.transport(), None);
     let can_edit = state.edit_blocked_for_buttons();
     let redo_reasons: Vec<Option<&'static str>> = (0..state.lines.len())
         .map(|i| state.redo_line_blocked(i))
@@ -93,6 +102,8 @@ pub fn feed(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
                     finish: &mut finish_edit,
                     redo: &mut redo,
                     remove: &mut remove,
+                    draw: &mut draw,
+                    draw_blocked: draw_blocked.as_ref().map(Option::as_deref),
                     resume: &mut resume,
                     redo_blocked: redo_reasons[i],
                     can_resume_answer: resume_under_answer == Some(i),
@@ -101,6 +112,10 @@ pub fn feed(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
                     spelling: &state.spelling,
                     open_picture: open_picture.as_ref().map(|(at, _)| *at),
                     picked: &mut picked,
+                    #[cfg(feature = "voice")]
+                    transport: transport.filter(|keys| keys.line == i),
+                    #[cfg(feature = "voice")]
+                    voice_key: &mut voice_key,
                 };
                 chat_line(ui, line, i, model, &mut edit);
                 previous = Some(if is_ai_side(line) {
@@ -119,6 +134,10 @@ pub fn feed(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
     if let Some((choice, (at, prompt))) = picked.zip(open_picture) {
         crate::view_picture::apply(ui, state, actions, choice, at, prompt);
     }
+    #[cfg(feature = "voice")]
+    if let Some(key) = voice_key {
+        state.press_voice_key(key);
+    }
     if let Some(index) = begin_edit {
         state.begin_edit_line(index);
     }
@@ -127,6 +146,9 @@ pub fn feed(ui: &mut egui::Ui, state: &mut GuiState, actions: &mut Vec<Action>) 
     }
     if let Some(index) = remove {
         state.remove_line(index);
+    }
+    if let Some(index) = draw {
+        actions.extend(state.draw_line(index, None));
     }
     if let Some(index) = redo {
         actions.extend(state.redo_line(index));
@@ -149,6 +171,9 @@ struct EditUi<'a> {
     finish: &'a mut Option<bool>,
     redo: &'a mut Option<usize>,
     remove: &'a mut Option<usize>,
+    draw: &'a mut Option<usize>,
+    /// `None` when Images is not set up; else why an answer cannot be drawn now, if so.
+    draw_blocked: Option<Option<&'a str>>,
     resume: &'a mut bool,
     /// Why Redo is unavailable for this line, if it is.
     redo_blocked: Option<&'static str>,
@@ -157,6 +182,11 @@ struct EditUi<'a> {
     /// The line of the picture proposal whose buttons work.
     open_picture: Option<usize>,
     picked: &'a mut Option<crate::view_picture::Choice>,
+    /// Play, Pause and Stop, if they belong under this line.
+    #[cfg(feature = "voice")]
+    transport: Option<crate::voice_transport::Transport>,
+    #[cfg(feature = "voice")]
+    voice_key: &'a mut Option<crate::voice_transport::Key>,
 }
 
 /// Answers and tool calls sit on the left.
@@ -281,6 +311,13 @@ fn chat_line(
                 if !editing_this && !line.text.is_empty() {
                     message_menu(ui, &response, |ui| line_context_menu(ui, line, edit, index));
                 }
+                #[cfg(feature = "voice")]
+                let bubble_end = response.rect.right();
+                #[cfg(feature = "voice")]
+                let keys_shown = edit.transport.is_some();
+                #[cfg(not(feature = "voice"))]
+                let keys_shown = false;
+                let can_continue = edit.can_edit && edit.can_resume_answer && !line.text.is_empty();
                 ui.horizontal_wrapped(|ui| {
                     if let Some(model) = model {
                         ui.label(theme::muted(ui, model));
@@ -296,12 +333,29 @@ fn chat_line(
                                     *target = Some(index);
                                 }
                             }
-                            if edit.can_resume_answer {
-                                *edit.resume = resume_button(ui);
+                            if let Some(blocked) = edit.draw_blocked {
+                                let button = icon_button(ui, AnswerAction::Draw, blocked);
+                                ui.interact(button.rect, draw_answer_id(index), Sense::hover());
+                                if button.clicked() {
+                                    *edit.draw = Some(index);
+                                }
+                            }
+                            if can_continue && !keys_shown && resume_button(ui) {
+                                *edit.resume = true;
                             }
                         });
                     }
+                    #[cfg(feature = "voice")]
+                    if let Some(now) = edit.transport
+                        && let Some(key) = crate::voice_transport::keys(ui, now, bubble_end)
+                    {
+                        *edit.voice_key = Some(key);
+                    }
                 });
+                // Voice's keys keep their place at the bubble's end; Continue goes below them.
+                if can_continue && keys_shown && resume_button(ui) {
+                    *edit.resume = true;
+                }
             });
         }
     }

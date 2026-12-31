@@ -8,6 +8,9 @@ use super::*;
 #[path = "handoff_owner_tests.rs"]
 mod owners;
 
+#[path = "release_all_tests.rs"]
+mod everything;
+
 /// Records every call, in order.
 struct FakeHost {
     loaded: Vec<String>,

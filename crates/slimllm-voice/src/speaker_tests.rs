@@ -285,3 +285,55 @@ fn a_pause_ends_with_stop_or_with_a_newer_answer() {
     speaker.speak_delta(2, SpeechKind::Assistant, "A newer answer arrives.");
     assert!(!out.is_paused());
 }
+
+#[test]
+fn the_lips_follow_what_is_heard_and_rest_when_it_is_paused_or_stopped() {
+    let (speaker, _, out) = speaker(100, 0, 1000);
+    assert!(speaker.lips().is_empty());
+    // One second of sound is made, and none of it is heard yet.
+    out.set_queued(Duration::from_secs(1));
+    speaker.speak_delta(1, SpeechKind::Assistant, "Hello there, my friend.");
+    speaker.end_answer(1);
+    wait_idle(&speaker);
+    let first = speaker.lips();
+    assert_eq!(first.first().unwrap().sound, "HH");
+    assert!(first.iter().all(|cue| cue.start > -1e-3), "{first:?}");
+    out.set_queued(Duration::from_millis(900));
+    let later = speaker.lips()[0].start - first[0].start;
+    assert!((later + 0.1).abs() < 1e-3, "{later}");
+    speaker.set_paused(true);
+    assert!(speaker.lips().is_empty());
+    speaker.set_paused(false);
+    assert!(!speaker.lips().is_empty());
+    speaker.stop();
+    assert!(speaker.lips().is_empty());
+}
+
+#[test]
+fn speech_waits_for_an_output_and_the_mouth_rests_meanwhile() {
+    let (speaker, _, out) = speaker(3, 0, 1000);
+    out.set_broken(true);
+    speaker.speak_delta(1, SpeechKind::Assistant, "Hello there, my friend.");
+    speaker.end_answer(1);
+    let start = Instant::now();
+    while speaker.take_error().is_none() {
+        assert!(start.elapsed() < Duration::from_secs(5), "never told");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(speaker.is_busy());
+    assert!(speaker.lips().is_empty());
+    out.set_broken(false);
+    wait_idle(&speaker);
+    assert_eq!(out.played(), [(240, 24_000); 3], "nothing was lost");
+
+    // Stop ends the wait.
+    out.set_broken(true);
+    speaker.speak_delta(2, SpeechKind::Assistant, "Another one for you.");
+    speaker.end_answer(2);
+    while speaker.take_error().is_none() {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    speaker.stop();
+    wait_idle(&speaker);
+    assert!(out.played().is_empty());
+}

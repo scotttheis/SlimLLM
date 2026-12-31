@@ -16,8 +16,8 @@ mod widgets;
 #[cfg(test)]
 use widgets::accent_label;
 pub use widgets::{
-    canvas_frame, card_frame, danger_button, muted, panel_frame, primary_button, section, strong,
-    title,
+    Filled, canvas_frame, card_frame, danger_button, hover_outline, muted, panel_frame,
+    primary_button, section, strong, title,
 };
 
 /// Spacing on a 4 px grid.
@@ -59,7 +59,10 @@ pub const AUDIO_LEFT_MIN: f32 = 260.0;
 pub const AUDIO_LEFT_MAX: f32 = 420.0;
 /// The Assistant tab's character panel.
 pub const ASSISTANT_CHAT_WIDTH: f32 = 420.0;
-pub const CHARACTER_MIN: f32 = 240.0;
+/// The message box under the character needs this much; less would push it over the settings.
+pub const CHARACTER_MIN: f32 = 280.0;
+/// A wide chat gives way until the character has this much.
+pub const CHARACTER_WIDTH: f32 = 460.0;
 pub const ASSISTANT_CHAT_MAX: f32 = 1200.0;
 /// A bubble takes at most this share of the feed width.
 pub const BUBBLE_SHARE: f32 = 0.75;
@@ -78,6 +81,8 @@ pub struct Palette {
     pub signin_text: Color32,
     /// The window behind the feed.
     pub canvas: Color32,
+    /// The light behind the Assistant's character; it fades into the canvas.
+    pub backdrop: Color32,
     /// Side panels and bars.
     pub panel: Color32,
     /// Raised controls (buttons, fields, cards) on a panel.
@@ -113,6 +118,7 @@ pub fn palette(dark: bool) -> Palette {
             signin_text: Color32::WHITE,
             accent_text: Color32::WHITE,
             canvas: c(16, 17, 21),
+            backdrop: c(44, 49, 63),
             panel: c(23, 25, 30),
             surface: c(33, 36, 43),
             border: c(43, 46, 55),
@@ -136,6 +142,7 @@ pub fn palette(dark: bool) -> Palette {
             signin_text: Color32::WHITE,
             accent_text: Color32::WHITE,
             canvas: c(251, 251, 253),
+            backdrop: c(221, 228, 242),
             panel: c(243, 244, 247),
             surface: c(255, 255, 255),
             border: c(224, 226, 232),

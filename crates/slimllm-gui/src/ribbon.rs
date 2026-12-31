@@ -37,6 +37,7 @@ pub enum HelpPage {
 pub struct Ribbon {
     /// The open tab; `None` shows only the tab row.
     pub open: Option<RibbonTab>,
+    pub(crate) release: crate::release_all::Notice,
     /// Help window shown, if any.
     pub help: Option<HelpPage>,
     /// Expand (`true`) or collapse (`false`) every tool block on the next frame.

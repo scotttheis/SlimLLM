@@ -98,6 +98,7 @@ async fn run(
         enabled: None,
         web: None,
         computer: None,
+        avatar: None,
         picture: false,
         disabled: Some(off),
     };

@@ -18,17 +18,23 @@ pub struct Outgoing {
     pub internet: bool,
     /// Sent from the Assistant tab with its button lit: files and commands without asking, starting in this folder.
     pub assistant: Option<std::path::PathBuf>,
+    /// The Assistant tab's character may be moved: the app's data folder.
+    pub avatar: Option<std::path::PathBuf>,
     /// Images is set up, so the picture tool is offered.
     pub picture: bool,
+    /// How full the model's context was, so a long task can summarize before it overflows.
+    pub context: Option<crate::context::ContextUse>,
 }
 
-/// Draw this: the chat model is asked to turn `request` into a picture prompt.
+/// Draw this: the chat model is asked to turn the message `request` into a picture prompt.
 #[derive(Debug)]
 pub struct DrawThis {
     pub id: u64,
     pub keep_model_selection: bool,
     pub model: Option<String>,
     pub request: String,
+    /// The end of the conversation up to that message, which tells what is meant.
+    pub conversation: String,
     pub approvals: ChatApprovals,
 }
 
@@ -51,8 +57,6 @@ pub enum Action {
     /// Rescan the current models folder: restart the engine so `presets.ini` is rebuilt
     /// without models that were moved or deleted, then read the list again.
     RefreshModels,
-    /// Restart the engine for Length or Smart, then load the chosen model again.
-    SetLoadMode(slimllm_core::config::LoadMode, Option<String>),
     /// Try again to start the engine after a failure (`Reply::Engine`). No model is loaded.
     RetryEngine,
     /// First-run setup: check, download the engine and a starter model, or stop (`Reply::Setup`).
@@ -63,6 +67,10 @@ pub enum Action {
     OpenCli(Option<String>, Option<std::path::PathBuf>),
     /// Ask which file .MD points to (`Reply::AgentsFile`).
     PickAgentsFile,
+    /// Tools > Release all models (`Reply::Released`).
+    ReleaseAll {
+        force: bool,
+    },
     /// Ask the router to load or unload a model (`Reply::ModelOp`, then a fresh list).
     LoadModel(String),
     UnloadModel(String),
@@ -72,6 +80,8 @@ pub enum Action {
     ImportChats,
     /// Show the folder of the Assistant tab's characters in the file manager.
     ShowAvatarsFolder,
+    /// Opens the closet of the character that is shown.
+    ShowClosetFolder,
     /// Write `presets` (the personalities) to `chat_presets.json`.
     SavePresets,
     /// Have the model summarize the chat (`Reply::Compacted`).
@@ -118,6 +128,7 @@ pub enum Reply {
     /// The summary Compact asked for.
     Compacted(std::result::Result<String, String>),
     CliOpened(std::result::Result<String, String>),
+    Released(crate::Released),
     /// The file picked for .MD (`None`: cancelled).
     AgentsFile(Option<std::path::PathBuf>),
     /// Chats read from the files the user picked, and a note for each file that failed
